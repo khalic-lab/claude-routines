@@ -1,0 +1,28 @@
+date: 2026-11-29
+applied: false
+patches:
+  - domain: nature.com
+    from: "class: outlet, tier: T2"
+    to: "class: hub, tier: T1"
+    applied: false
+    evidence: >-
+      The 2026-11-28 Weekend anchored 7 primary Nature papers (nature.com/articles/s41586-...) and the
+      publish lint charged them as an outlet over the per-edition cap of 2; the same citations count as
+      T2 in briefs.t1_share. Journal papers are primaries (the AI/ML prompt's Tier rule), like doi.org
+      and arxiv.org, which are already class hub / T1.
+    risk: >-
+      nature.com also hosts Nature news (d41586-...), which is T2 journalism; as a hub those would count
+      T1 too. The writer prompts already forbid a d41586 piece as sole anchor; alternatively keep the
+      domain an outlet and have writers anchor papers on doi.org.
+  - domain: blog.computationalcomplexity.org
+    action: add
+    proposed_status: candidate
+    class: outlet
+    tier: T2
+    reach: proxy
+    stream: weekend
+    applied: false
+    evidence: >-
+      Cited untagged in the 2026-11-28 Weekend (briefs.lint tag_missing); Fortnow/Gasarch's
+      Computational Complexity blog, expert commentary (not a primary). Writer telemetry
+      1 fail ERR:56 / 1 ok via proxy.
