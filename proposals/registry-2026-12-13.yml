@@ -1,0 +1,42 @@
+date: 2026-12-13
+applied: false
+patches:
+  - domain: caselaw.nationalarchives.gov.uk
+    action: add
+    proposed_status: candidate
+    class: institutional
+    tier: T1
+    reach: proxy
+    stream: ai-ml
+    applied: false
+    evidence: >-
+      Tagged [new source] in 2026-12-11-ai-ml (Getty v Stability AI [2026] EWCA Civ 1599, the court's own
+      judgment) but never registered: the bracketed link text hides the link from LINK_RE, so the lint
+      charged the tag to the-decoder.com. Writer telemetry 1 fail ERR:56 / 1 ok via proxy.
+  - domain: swissinfo.ch
+    field: status
+    from: probation
+    to: demoted
+    applied: false
+    evidence: >-
+      HTTP 410 (Gone) in all 6 News editions 2026-12-07..12 (plus one 404 earlier); no probe URL on file,
+      last cited 2026-06-11. The writers spend a fetch on a dead guessed feed every day.
+    risk: >-
+      swissinfo is a useful multilingual Swiss outlet; alternative is to record a working feed/probe URL
+      instead of demoting.
+  - domain: landtag.sachsen-anhalt.de
+    field: class/tier
+    from: "class: outlet, tier: T2"
+    to: "class: institutional, tier: T1"
+    applied: false
+    evidence: "A state parliament's own pages (2026-12-08 news, minister-president election) - an official primary, not an outlet."
+  - domains: [cisa.gov, federalreserve.gov, hawley.senate.gov, srbija.gov.rs, parlament.ch, en.kremlin.ru]
+    field: tier
+    from: T2
+    to: T1
+    applied: false
+    evidence: >-
+      Official government/agency/parliament primaries (registry class institutional) sit at T2 because sync
+      registers every new domain at T2 (parlament.ch and en.kremlin.ru since 2026-11-27). The tier rule
+      makes official releases T1; this misfiling is part of why news t1_share reads 17.5%.
+    risk: "en.kremlin.ru is an official primary of a party to a war; T1 means 'primary', not 'trusted' - writers already attribute its claims."
