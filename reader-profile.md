@@ -112,3 +112,10 @@
   AGI is bullshit until proven wrong"; 2026-10-06 "Trump launches a Super Intelligence Force", whose
   card dropped the source's own "has nothing to do with actual superintelligence" -- "Don't you
   dare call it Super Intelligence..").
+- 2026-12-20: on a model or weights release, say concretely what the model is before what it
+  claims: total and active parameter count, architecture (dense vs mixture-of-experts, attention
+  type, layers/heads where the model card gives them), context length, precision and licence; when
+  the card is silent on a figure, say it is not stated (2x thumbs-down with reasons on distinct
+  ai-ml stories: 2026-12-15 DeepSeek V4.1 Flash, "Dude, size? Number of attention heads? Technical
+  details please"; 2026-10-20 Reflection's Beam weights, "some info about Beam would have been
+  useful").

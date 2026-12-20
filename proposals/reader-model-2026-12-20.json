@@ -1,0 +1,17 @@
+{"date": "2026-12-20", "proposals": [
+  {"id": "rm-1", "target": "routines/src/sports.md",
+   "action": "Line 49 (official-pages rule): append 'For every Swiss club result you run, fetch that club's own news page from the fetch list (fclugano.com, fcb.ch, bscyb.ch, hcd.ch, zsclions.ch, ...) with tools/fetch.py --proxy before tagging the item [single-source]; a Gaps or Discovery line may call a host unreachable only if Feeds hit shows it failing.'",
+   "evidence": "2026-12-14-sports: T1 0/6, single-source 6/6, srf.ch x5 (outlet cap). Its two Super League leads (Lugano, Basel) had their clubs' own domains in the fetch list (fclugano.com, fcb.ch), and neither was tried. Gaps/Discovery say sihf.ch failed, but Feeds hit shows 'sihf.ch {1 ok via proxy}'. Second test week after the 11-27 sports patches with no change.",
+   "applied": false},
+  {"id": "rm-2", "target": "routines/src/ai-ml.md",
+   "action": "Line 142 (vendor PR rule): append 'This covers a lab's research, risk and economics reports as much as product launches, and it covers Anthropic's own posts: a report with no independent check gets the short form, however significant it looks.'",
+   "evidence": "Vendor-ONLY above 20% for a second week (12-13: 31%, 12-20: 47%). The full-length vendor-only items are 2026-12-15-ai-ml 'Anthropic now rates automated AI R&D risk uncertain' and 'Anthropic's Economic Index'. Both say so in their own text ('no outside check'; 'neither is a neutral sample') and still run full paragraphs. Last week's two were Anthropic pretraining-data and BFL/mimic.",
+   "applied": false},
+  {"id": "rm-3", "target": "reader-profile.md",
+   "action": "Append under Learned preferences: '- 2026-12-20: on a model or weights release, say concretely what the model is before what it claims: total and active parameter count, architecture (dense vs mixture-of-experts, attention type, layers/heads where the model card gives them), context length, precision and licence; when the card is silent on a figure, say it is not stated (...)'",
+   "evidence": "2x thumbs-down with reasons on distinct ai-ml stories: st-11337413cb0b (2026-12-15 DeepSeek V4.1 Flash) 'Dude, size? Number of attention heads? Technical details please'; st-e0cc4bc86ef7 (2026-10-20 Reflection's Beam weights, carried) 'some info about Beam would have been useful'.",
+   "applied": true, "applied_by": "evaluator"}
+], "dispositions": [
+  {"fb_id": "2820a610-0d80-4202-a16b-4fae7e294c47", "story_id": "st-e0cc4bc86ef7", "disposition": "applied", "ref": "rm-3"},
+  {"fb_id": "b9b56700-ecb9-475d-a7c5-d55f91b175ef", "story_id": "st-11337413cb0b", "disposition": "applied", "ref": "rm-3"}
+]}
