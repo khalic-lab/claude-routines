@@ -152,7 +152,7 @@ class PricingTest(unittest.TestCase):
                                       "cache_write_1h": 0, "cache_read": 0, "output": 0}}
         c = pricing.cost(models)
         self.assertAlmostEqual(c["total"], (100 * 5 + 200 * 6.25) / 1e6, places=9)
-        self.assertEqual(c["pricing_as_of"], "2026-11-28")
+        self.assertEqual(c["pricing_as_of"], "2026-12-21")
         self.assertEqual(c["missing_models"], [])
 
     def test_fable_cache_read_is_the_low_multiplier(self):
@@ -186,7 +186,9 @@ class PricingTest(unittest.TestCase):
         self.assertEqual(pricing.LONG_PROMPT_THRESHOLD["claude-haiku-5-5"], 100_000)
 
     def test_low_cache_read_models(self):
-        # 0.05x on Opus 5.5 / Sonnet 5.5, 0.025x on Fable 5.2 (pricing page 2026-11-28).
+        # 0.05x on Opus and Sonnet 5.6 / 5.5, 0.025x on Fable 5.2 (pricing page 2026-12-21).
+        self.assertEqual(pricing.PRICING["claude-opus-5-6"], pricing.PRICING["claude-opus-5-5"])
+        self.assertEqual(pricing.PRICING["claude-sonnet-5-6"], pricing.PRICING["claude-sonnet-5-5"])
         self.assertEqual(pricing.PRICING["claude-opus-5-5"]["cache_read"], 0.20)
         self.assertEqual(pricing.PRICING["claude-sonnet-5-5"]["cache_read"], 0.10)
         self.assertEqual(pricing.PRICING["claude-fable-5-2"],

@@ -6,13 +6,13 @@ same tokens would cost at the public Claude API list price -- labelled as such w
 `pricing_as_of` date so a stale table is visible rather than silently wrong.
 
 Prices are USD per MILLION tokens, taken verbatim (never from memory) from the official
-Anthropic pricing page, last checked 2026-11-28:
+Anthropic pricing page, last checked 2026-12-21:
   https://platform.claude.com/docs/en/about-claude/pricing  (Model pricing + Prompt caching)
 
 Cache columns follow the published multipliers relative to base input: 5m write = 1.25x,
 1h write = 2x, cache read = 0.1x -- EXCEPT where the page names a lower cache-read rate:
-0.025x on Claude Fable 5.2 and 5.1 ($0.20 and $0.25/MTok), 0.05x on Claude Opus 5.5 and
-Claude Sonnet 5.5 ($0.20 and $0.10/MTok). Claude Fable 5 keeps the 0.1x default ($1.00).
+0.025x on Claude Fable 5.2 and 5.1 ($0.20 and $0.25/MTok), 0.05x on Claude Opus 5.6 / 5.5 and
+Claude Sonnet 5.6 / 5.5 ($0.20 and $0.10/MTok). Claude Fable 5 keeps the 0.1x default ($1.00).
 
 Claude Haiku 5.5 is priced by prompt length: a REQUEST whose prompt (input + cache reads +
 cache writes) is over 100,000 tokens pays a higher row, each request on its own. A record's
@@ -28,7 +28,7 @@ rewrite index/usage.
 
 import re
 
-PRICING_AS_OF = "2026-11-28"
+PRICING_AS_OF = "2026-12-21"
 
 # model id -> USD / MTok for each token class. Keys match the record's per-model token keys.
 PRICING = {
@@ -36,9 +36,11 @@ PRICING = {
     "claude-opus-4-8": {"input": 5.0, "output": 25.0, "cache_write_5m": 6.25, "cache_write_1h": 10.0, "cache_read": 0.50},
     "claude-opus-4-7": {"input": 5.0, "output": 25.0, "cache_write_5m": 6.25, "cache_write_1h": 10.0, "cache_read": 0.50},
     "claude-opus-5":   {"input": 5.0, "output": 25.0, "cache_write_5m": 6.25, "cache_write_1h": 10.0, "cache_read": 0.50},
-    # Opus 5.5 is cheaper than the rest of the Opus tier ($4 / $20).
+    # Opus 5.6 and 5.5 are cheaper than the rest of the Opus tier ($4 / $20).
+    "claude-opus-5-6": {"input": 4.0, "output": 20.0, "cache_write_5m": 5.00, "cache_write_1h": 8.0, "cache_read": 0.20},
     "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_write_5m": 5.00, "cache_write_1h": 8.0, "cache_read": 0.20},
-    # Sonnet tier. Sonnet 5.5 is priced like Sonnet 5 except its cache read (0.05x, $0.10).
+    # Sonnet tier. Sonnet 5.6 and 5.5 are priced like Sonnet 5 except their cache read (0.05x, $0.10).
+    "claude-sonnet-5-6": {"input": 2.0, "output": 10.0, "cache_write_5m": 2.50, "cache_write_1h": 4.0, "cache_read": 0.10},
     "claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_write_5m": 2.50, "cache_write_1h": 4.0, "cache_read": 0.10},
     "claude-sonnet-5":   {"input": 2.0, "output": 10.0, "cache_write_5m": 2.50, "cache_write_1h": 4.0, "cache_read": 0.20},
     "claude-sonnet-4-6": {"input": 3.0, "output": 15.0, "cache_write_5m": 3.75, "cache_write_1h": 6.0, "cache_read": 0.30},

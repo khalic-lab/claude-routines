@@ -19,7 +19,7 @@ try:
 except Exception:  # pragma: no cover -- every supported Python has zoneinfo + system tzdata
     ZURICH = None
 
-# | News | `news.md` | `trig_…` | `0 12 * * *` (12:00 Zurich, …) | `claude-opus-5-5` | yes |
+# | News | `news.md` | `trig_…` | `0 12 * * *` (12:00 Zurich, …) | `claude-opus-5-6` | yes |
 _ROW_RE = re.compile(
     r"^\|\s*(?P<name>[^|`]+?)\s*\|\s*`(?P<file>[a-z-]+)\.md`\s*\|\s*`(?P<trigger>trig_\w+)`\s*\|"
     r"\s*`(?P<cron>[^`]+)`[^|]*\|\s*`(?P<model>claude-[a-z0-9-]+)`[^|]*\|\s*(?P<shim>[^|]+?)\s*\|\s*$")

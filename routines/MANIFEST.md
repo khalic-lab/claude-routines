@@ -21,12 +21,12 @@ via RemoteTrigger and `routines/watch.md` mirrors it byte-for-byte in spirit (AS
 
 | Routine | prompt file | trigger_id | cron (stored as `CRON_TZ=Europe/Zurich`, so UTC moves with DST) | model | shim? |
 |---|---|---|---|---|---|
-| News | `news.md` | `trig_012KfuF2Fc8KxNRS9KT1iuYb` | `0 12 * * *` (12:00 Zurich, daily; 10:00 UTC summer / 11:00 winter) | `claude-opus-5-5` | yes |
-| AI/ML | `ai-ml.md` | `trig_01QVL6eSmHTUrmnSLHrpNN9Q` | `0 12 * * 2,5` (12:00 Zurich, Tue+Fri — same slot as News; publish.py resolves the registry.yml race) | `claude-opus-5-5` | yes |
-| Science | `science.md` | `trig_01YLiCr5YJ2XNh2QyPbkyzQP` | `0 17 * * 3` (17:00 Zurich, Wed) | `claude-opus-5-5` | yes |
-| Weekend Deep Read | `weekend.md` | `trig_01XKzge4DxP6wTjLwtkoYeqj` | `30 9 * * 6` (09:30 Zurich, Sat) | `claude-opus-5-5` | yes |
-| Sports | `sports.md` | `trig_01PfmuHXkgjhZREW6XfztZrb` | `0 9 * * 1` (09:00 Zurich, Mon) | `claude-sonnet-5-5` | yes |
-| Weekly Evaluator | `weekly-evaluator.md` | `trig_01F5npsKTQTLKekAZ5BczKtG` | `30 11 * * 0` (11:30 Zurich, Sun) | `claude-opus-5-5` | yes |
+| News | `news.md` | `trig_012KfuF2Fc8KxNRS9KT1iuYb` | `0 12 * * *` (12:00 Zurich, daily; 10:00 UTC summer / 11:00 winter) | `claude-opus-5-6` | yes |
+| AI/ML | `ai-ml.md` | `trig_01QVL6eSmHTUrmnSLHrpNN9Q` | `0 12 * * 2,5` (12:00 Zurich, Tue+Fri — same slot as News; publish.py resolves the registry.yml race) | `claude-opus-5-6` | yes |
+| Science | `science.md` | `trig_01YLiCr5YJ2XNh2QyPbkyzQP` | `0 17 * * 3` (17:00 Zurich, Wed) | `claude-opus-5-6` | yes |
+| Weekend Deep Read | `weekend.md` | `trig_01XKzge4DxP6wTjLwtkoYeqj` | `30 9 * * 6` (09:30 Zurich, Sat) | `claude-opus-5-6` | yes |
+| Sports | `sports.md` | `trig_01PfmuHXkgjhZREW6XfztZrb` | `0 9 * * 1` (09:00 Zurich, Mon) | `claude-sonnet-5-6` | yes |
+| Weekly Evaluator | `weekly-evaluator.md` | `trig_01F5npsKTQTLKekAZ5BczKtG` | `30 11 * * 0` (11:30 Zurich, Sun) | `claude-opus-5-6` | yes |
 | Watch | `watch.md` | `trig_01FgrFMfsreu597nKUXEEQMt` | `27 2,6,10,14,18,22 * * *` (every 4h at :27 Zurich) | `claude-haiku-5-5` (since 2026-11-28) | no (full inline) |
 
 > **Retired 2026-06-29** (trigger IDs REUSED above): `morning-overview.md` → retargeted to **News** (daily,
@@ -63,7 +63,7 @@ candidates with `tools/fetch.py`.
 ```json
 {
   "allowed_tools": ["WebFetch", "WebSearch", "Read", "Write", "Bash", "Edit", "Glob", "Grep"],
-  "model": "claude-opus-5-5",
+  "model": "claude-opus-5-6",
   "sources": [{"git_repository": {"url": "https://github.com/khalic-lab/claude-routines"}}]
 }
 ```
@@ -72,7 +72,7 @@ candidates with `tools/fetch.py`.
 ```json
 {
   "allowed_tools": ["WebFetch", "WebSearch", "Read", "Write", "Bash", "Edit", "Glob", "Grep"],
-  "model": "claude-opus-5-5",
+  "model": "claude-opus-5-6",
   "sources": [{"git_repository": {"url": "https://github.com/khalic-lab/claude-routines"}}]
 }
 ```
@@ -81,7 +81,7 @@ candidates with `tools/fetch.py`.
 ```json
 {
   "allowed_tools": ["WebFetch", "WebSearch", "Read", "Write", "Bash", "Edit", "Glob", "Grep"],
-  "model": "claude-opus-5-5",
+  "model": "claude-opus-5-6",
   "sources": [{"git_repository": {"url": "https://github.com/khalic-lab/claude-routines"}}]
 }
 ```
@@ -90,7 +90,7 @@ candidates with `tools/fetch.py`.
 ```json
 {
   "allowed_tools": ["WebFetch", "WebSearch", "Read", "Write", "Bash", "Edit", "Glob", "Grep"],
-  "model": "claude-opus-5-5",
+  "model": "claude-opus-5-6",
   "sources": [{"git_repository": {"url": "https://github.com/khalic-lab/claude-routines"}}]
 }
 ```
@@ -99,7 +99,7 @@ candidates with `tools/fetch.py`.
 ```json
 {
   "allowed_tools": ["WebFetch", "WebSearch", "Read", "Write", "Bash", "Edit", "Glob", "Grep"],
-  "model": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-6",
   "sources": [{"git_repository": {"url": "https://github.com/khalic-lab/claude-routines"}}]
 }
 ```
@@ -111,7 +111,7 @@ candidates with `tools/fetch.py`.
 ```json
 {
   "allowed_tools": ["WebFetch", "WebSearch", "Read", "Write", "Bash", "Edit", "Glob", "Grep"],
-  "model": "claude-opus-5-5",
+  "model": "claude-opus-5-6",
   "sources": [{"git_repository": {"url": "https://github.com/khalic-lab/claude-routines"}}]
 }
 ```

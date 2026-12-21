@@ -20,15 +20,15 @@
 ║                                                                                      ║
 ║  env_018zypSdRSdGdrZ8J5usqCWA   (network settings changed 2026-05-25 → Custom)        ║
 ║  ┌────────────────────────────────────────────────────────────────────────────┐     ║
-║  │ WRITERS (claude-opus-5-5)      cron (Zurich)     output file                    │    ║
+║  │ WRITERS (claude-opus-5-6)      cron (Zurich)     output file                    │    ║
 ║  │  • News (CH + world, noon)    0 12 * * *     _posts/{d}-news.md                  │   ║
 ║  │  • AI/ML (+ arXiv papers)     0 12 * * 2,5   _posts/{d}-ai-ml.md                 │   ║
 ║  │  • Science (non-AI, weekly)   0 17 * * 3     _posts/{d}-science.md               │   ║
 ║  │  • Weekend Deep Read          30 9 * * 6     _posts/{d}-weekend.md              │   ║
-║  │  • Sports (claude-sonnet-5-5) 0 9 * * 1      _posts/{d}-sports.md                │   ║
+║  │  • Sports (claude-sonnet-5-6) 0 9 * * 1      _posts/{d}-sports.md                │   ║
 ║  │  WATCH (claude-haiku-5-5)     27 2-22/4 * * * pending-notifications/             │   ║
 ║  │      reads watches.yml → on match writes stub + updates last_fired              │    ║
-║  │  EVALUATOR (claude-opus-5-5)  30 11 * * 0     _posts/{d}-evaluator.md           │   ║
+║  │  EVALUATOR (claude-opus-5-6)  30 11 * * 0     _posts/{d}-evaluator.md           │   ║
 ║  │  ⮑ all triggers (except Watch) are BOOTSTRAP SHIMS → git pull + read              │   ║
 ║  │     routines/<slug>.md at fire time (see routines/MANIFEST.md)                    │   ║
 ║  │      reads last 7d of _posts → Health table + Patch proposals (human-applied)   │    ║
@@ -143,6 +143,11 @@
 > `ethz.ch`/`epfl.ch`/`psi.ch` (they publish AI research and the desk had no institutional Swiss
 > route to it), and four low-signal bootstrap domains were retired: `deepswe.datacurve.ai`,
 > `hklaw.com`, `macrumors.com`, `wtvbam.com`.
+>
+> **Changed 2026-12-21: Opus 5.6 and Sonnet 5.6.** News, AI/ML, Science, Weekend and the Weekly
+> Evaluator moved `claude-opus-5-5` → `claude-opus-5-6`; Sports moved `claude-sonnet-5-5` →
+> `claude-sonnet-5-6`; Watch stays on `claude-haiku-5-5`. Only `session_context.model` changed. Prices
+> are those of the 5.5 models, and `tools/usage/pricing.py` gains a row for each new ID.
 >
 > **Changed 2026-11-28: writer token tooling (prompts not switched yet).** About 40% of a writer
 > run's list cost is context written to the 1-hour cache and 37% re-reading it every turn (News:
