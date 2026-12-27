@@ -1,0 +1,49 @@
+date: 2026-12-27
+applied: false
+patches:
+  - domain: senate.gov
+    action: add
+    proposed_status: candidate
+    class: institutional
+    tier: T1
+    reach: proxy
+    stream: news
+    applied: false
+    evidence: "US Senate roll-call record; first link of the 2026-12-21 News NDAA item. Cited untagged (briefs.lint tag_missing), so sync never registered it. Writer telemetry: 2 fail ERR:56 / 2 ok via proxy."
+  - domain: x.com
+    field: status
+    from: probation
+    to: retired
+    applied: false
+    evidence: "Social platform, never-cite by policy, yet registered as an active T2 outlet for ai-ml since the bootstrap; anchored a 2026-12-25 AI/ML item and was counted as T2 in its footer."
+  - domain: sfl.ch
+    field: probe
+    from: "https://www.sfl.ch/super-league/spielplan-resultate/"
+    to: "(remove)"
+    applied: false
+    evidence: "The registered probe returned 404 via the proxy on 2026-12-27; the 12-14 and 12-21 Sports editions logged sfl.ch 404 as well. The home and /news/ pages answer 200 but are JavaScript shells. fcvaduz.li prints the full Super League table in HTML and is appended as a candidate."
+  - domain: fis-ski.com
+    field: reach
+    from: proxy
+    to: blocked
+    applied: false
+    evidence: "HTTP 403 in the 2026-12-14 and 2026-12-21 Sports editions, and 403 via the proxy on 2026-12-27 (/en). swiss-ski.ch answers 200 via proxy."
+    risk: "Only the pages tried were tested; a FIS data or RSS endpoint may still work."
+  - domain: congress.gov
+    field: reach
+    from: direct
+    to: blocked
+    applied: false
+    evidence: "3 of 3 attempts returned 403 this window; both AI/ML citations are [via snippet]. govinfo.gov served the same bill text to News on 2026-12-22 and is the better path."
+  - domains: [govinfo.gov, bs.ch, gr.ch, bag.admin.ch, mfa.gov.cn, ec.europa.eu, elysee.fr, fda.gov, governor.ny.gov, mcgovern.mit.edu, news.cornell.edu]
+    field: tier
+    from: T2
+    to: T1
+    applied: false
+    evidence: "Already class institutional; each supplied its own official document or release in the 2026-12-21..26 editions. The tier rule makes official releases T1."
+    risk: "mfa.gov.cn is a government's own voice: T1 means primary, not trusted. The 12-25 item attributes its claims."
+  - domains: [rechtspraak.nl, uitspraken.rechtspraak.nl, fao.org, metr.org, cosmos.isas.jaxa.jp, mediarelations.unibe.ch, ualberta.ca]
+    from: "class: outlet, tier: T2"
+    to: "class: institutional, tier: T1"
+    applied: false
+    evidence: "A court and its judgment database, a UN agency, a non-profit evaluator, a space agency and two universities; each was cited this window for its own document or release."

@@ -1,0 +1,10 @@
+{"date": "2026-12-27", "note": "No reader feedback in the window and feedback.reasoned is empty, so no dispositions are owed. Advice on a prior item: reader-model-2026-12-20 rm-2 should be applied only with an exemption for a lab reporting its own failure or incident (evidence: the two OpenAI EIM1 items, 2026-12-22 and 2026-12-25 ai-ml).", "proposals": [
+  {"id": "rm-1", "target": "routines/_shared/newsroom-ethos.md",
+   "action": "Line 27 (Discovery footer contract), after '... not boilerplate.', add: 'Before writing Gaps or a waiver, do two checks. (1) Grep `/tmp/fetch.log` for every host you are about to call unreachable, blocked or refused: if any line for it says `\"ok\": true`, the host was reached, so write \"reached, but the statement was not found there\". (2) Grep `sources/registry.yml` for the domain of every story's first link: an unregistered official primary is a discovery, so tag it `[new source]` and write `met` once the quota is filled.'",
+   "evidence": "Host called unreachable while Feeds hit shows an ok: 2026-12-21-news (unocha.org), 2026-12-22-news (clerk.house.gov), 2026-12-14-sports (sihf.ch), 2026-12-16-science (bas.ac.uk). 2026-12-21-news also waived discovery while anchoring its first story on the unregistered senate.gov (briefs.lint tag_missing), which therefore was never registered.",
+   "applied": false},
+  {"id": "rm-2", "target": "routines/src/ai-ml.md",
+   "action": "Before line 144 (Deny-list), insert: '- **Social posts and aggregators (X, Reddit, HN, Lobsters, Bluesky, Threads) → never cited, even when the post is the primary statement.** Link the person's or lab's own page if it carries the text; otherwise anchor on the outlet that quotes the post, and say in the item that it was a post.'",
+   "evidence": "2026-12-25-ai-ml anchored st-e8b59eece4c9 on https://x.com/sama/status/2135841878721589325 (briefs.aggregator_leakage); its Gaps line says the post was read only as quoted by TechCrunch and The Decoder.",
+   "applied": false}
+], "dispositions": []}
