@@ -70,7 +70,7 @@ So the lead could have been anchored on two official pages. The rule points writ
 - **12-22:** Gaps calls clerk.house.gov "unreachable"; Feeds hit shows `1 ok via proxy`. The page may not have carried the vote, but that is a different statement.
 - Sports made the same error with sihf.ch on 12-14, and Science with bas.ac.uk on 12-16. **Correction to last week's review:** it called that Science waiver honest and missed the bas.ac.uk mismatch. Four editions in two weeks across three streams makes this a shared-prompt problem (Patch 1).
 
-**News T1 share is not only registry tiering.** Earlier reviews blamed the registry, which files new official sites as T2. That explains part of it: 10 of the 74 stories lead on official sources held at T2 or unregistered (senate.gov, govinfo.gov, fao.org, bs.ch, ec.europa.eu, elysee.fr, mfa.gov.cn, rechtspraak.nl, bag.admin.ch, gr.ch). Retiering them would lift the share from 11% to about 24%. The other three quarters lead on press, with RTS, Al Jazeera, SRF and RFI anchoring 33 of 74. Many of those are foreign breaking stories with no reachable primary, so the 40% target may not suit this desk (Q11).
+**News T1 share is not only registry tiering.** Earlier reviews blamed the registry, which files new official sites as T2. That explains part of it: 10 of the 74 stories lead on official sources held at T2 or unregistered (senate.gov, govinfo.gov, fao.org, bs.ch, ec.europa.eu, elysee.fr, mfa.gov.cn, rechtspraak.nl, bag.admin.ch, gr.ch). Moving them to T1 would lift the share from 11% to about 24%. The other three quarters lead on press, with RTS, Al Jazeera, SRF and RFI anchoring 33 of 74. Many of those are foreign breaking stories with no reachable primary, so the 40% target may not suit this desk (Q11).
 
 **Science** waives less (0.67, down from 1.00) and met its quota with ISAS/JAXA and the University of Bern. Seven unique domains reflects a desk that anchors on doi.org. No patch.
 
@@ -101,12 +101,12 @@ All three were explained in earlier reviews and are ageing out. No edition from 
 **Tagging:** the beats I sampled fit. The 12-23 News edition has no importance-3 story, which the rubric does not allow. Vaud's first-ever budget rejection was the natural lead and scored 2.
 
 ### E. Coverage gap recurrence
-- **Structural: Swiss federal sub-sites fetched by guessed URL.** bwl, astra, seco, bag and edoeb.admin.ch returned 404 on at least one page across four News editions, while admin.ch itself went 30 for 34. The communiqués are on admin.ch/newnsb, and the 12-26 edition found several under the offices' own `/de/newnsb/` paths. This is a URL problem, not a wall.
+- **Structural: Swiss federal sub-sites fetched by guessed URL.** bwl, astra, seco, bag and edoeb.admin.ch returned 404 on at least one page across three News editions (12-23, 12-24, 12-26), while admin.ch itself went 30 for 34. The communiqués are on admin.ch/newnsb, and the 12-26 edition found several under the offices' own `/de/newnsb/` paths. This is a URL problem, not a wall.
 - **Temporary:** nature.com returned 503 on 25 of 25 Weekend attempts after working for Science on 12-23. The edition disclosed it and read abstracts through Europe PMC. That is good degraded behaviour.
 - **congress.gov** failed 3 of 3 (403). AI/ML therefore cited the chip bill by snippet twice, while News read the full text at govinfo.gov on 12-22.
 
 ### F. Triangulation
-Science is at 50% (7/14), above the 25% stream line. All seven are items resting on one paper or one institute release, honestly tagged. Three name no outside reaction where one would help the reader: the forest-floor map, the PROTAC mouse result and the PLACID instrument. Watch item.
+Science is at 50% (7/14), above the 25% stream line. All seven are items resting on one paper or one institute release, honestly tagged. Watch item.
 
 ### G. Tag discipline
 - `[preprint]` and `[vendor PR]`: 5 of each sampled, all correct. Both `[disputed]` uses are apt.
@@ -226,7 +226,7 @@ No reader feedback this week.
 | link sample (measurable) | unmeas. | 20/20 | 18/20 | 18/20 | 19/20 |
 | claim checks consistent | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 |
 
-News diversity recovered as the winter session ended. The T1 fall comes mainly from News (27% to 11%), Science (93% to 71%) and the News desk's larger share of stories.
+News diversity recovered as the winter session ended. The T1 fall comes mainly from News (27% to 11%) and Science (93% to 71%).
 
 ## Open questions for human review
 - **Q11 (new, 2026-12-27):** should News have its own T1 target? With every official source correctly tiered it would sit near 24%, because much foreign breaking news has no reachable primary.
