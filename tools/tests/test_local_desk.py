@@ -162,11 +162,11 @@ class BuildTest(DeskCase):
     def test_only_editions_about_to_start_get_a_sheet(self):
         os.makedirs(os.path.join(self.repo, "routines"))
         shutil.copy(os.path.join(os.path.dirname(TOOLS), "routines", "MANIFEST.md"), os.path.join(self.repo, "routines"))
-        day = dt.datetime(2026, 12, 30, tzinfo=dt.timezone.utc)         # a Wednesday; News starts at 11:00 UTC
-        self.assertEqual(builder.due(self.repo, self.feeds, day.replace(hour=8, minute=17)), [])
-        self.assertEqual(builder.due(self.repo, self.feeds, day.replace(hour=10, minute=17)),
-                         [("news", dt.datetime(2026, 12, 29, 8, 0, tzinfo=dt.timezone.utc))])
-        self.assertEqual(builder.due(self.repo, self.feeds, day.replace(hour=11, minute=17)), [])
+        day = dt.datetime(2026, 12, 30, tzinfo=dt.timezone.utc)         # a Wednesday; News starts at 04:30 UTC
+        self.assertEqual(builder.due(self.repo, self.feeds, day.replace(hour=2, minute=17)), [])
+        self.assertEqual(builder.due(self.repo, self.feeds, day.replace(hour=3, minute=17)),
+                         [("news", dt.datetime(2026, 12, 29, 1, 30, tzinfo=dt.timezone.utc))])
+        self.assertEqual(builder.due(self.repo, self.feeds, day.replace(hour=4, minute=37)), [])
         self.assertEqual(builder.due(self.repo, self.feeds, dt.datetime(2026, 12, 28, 7, 17, tzinfo=dt.timezone.utc)), [],
                          "Sports starts at 08:00 UTC that Monday; its writer does not read a sheet yet")
 
@@ -180,7 +180,7 @@ class BuildTest(DeskCase):
         shutil.copy(os.path.join(os.path.dirname(TOOLS), "routines", "MANIFEST.md"), os.path.join(self.repo, "routines"))
         day = dt.datetime(2026, 12, 30, tzinfo=dt.timezone.utc)
         out = os.path.join(self.repo, "out")
-        builder.write_due(self.conn, self.repo, self.feeds, day.replace(hour=10, minute=17), out, read=lambda u: "")
+        builder.write_due(self.conn, self.repo, self.feeds, day.replace(hour=3, minute=17), out, read=lambda u: "")
         self.assertEqual(os.listdir(out), ["news.json"])
 
 

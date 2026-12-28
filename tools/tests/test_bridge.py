@@ -105,8 +105,8 @@ class TickTest(unittest.TestCase):
         with open(self.code_file, "w") as fh:
             fh.write(str(code))
 
-    def _tick(self):
-        env = {"HOME": self.home, "PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+    def _tick(self, **extra):
+        env = dict({"HOME": self.home, "PATH": os.environ.get("PATH", "/usr/bin:/bin")}, **extra)
         return subprocess.run([BASH, os.path.join(self.bridge_dir, "bridge.sh")], env=env,
                               capture_output=True, text=True, timeout=120).returncode
 
@@ -156,6 +156,21 @@ class TickTest(unittest.TestCase):
         self.assertEqual(self._tick(), 0)
         self.assertEqual(head, subprocess.run(["git", "-C", self.origin, "rev-parse", "main"],
                                               capture_output=True, text=True).stdout, "nothing new, no commit")
+
+    def test_a_quiet_tick_carries_the_sheet_and_notifies_nobody(self):
+        self._sheet("news.json", '{"built": "2026-12-28T04:17:00Z", "stories": []}')
+        stub = os.path.join(self.repo, "pending-notifications", "n.json")
+        os.makedirs(os.path.dirname(stub))
+        with open(stub, "w") as fh:
+            fh.write('{"title": "News", "click": "", "body": "b", "tags": ""}')
+        _git(self.repo, "add", "-A")
+        _git(self.repo, "commit", "-q", "-m", "stub")
+        self.assertEqual(self._tick(BRIDGE_QUIET="1"), 0)
+        self.assertIsNotNone(self._on_main("index/desk/news.json"))
+        self.assertEqual(self._pushes(".*"), 0)
+        self.assertTrue(os.path.exists(stub), "it waits for the first ordinary tick")
+        self.assertEqual(self._tick(), 0)
+        self.assertEqual(self._pushes("News", 200), 1)
 
     def test_an_old_or_broken_desk_sheet_stays_home(self):
         self._sheet("news.json", '{"built": "2026-12-25T10:17:00Z", "stories": []}', age_minutes=200)

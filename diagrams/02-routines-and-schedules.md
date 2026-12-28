@@ -12,7 +12,7 @@ flowchart LR
     direction TB
     subgraph writers["Writers · claude-opus-5-6"]
       direction TB
-      NW["News (CH + world) · routines/news.md<br/>trig_012KfuF2Fc8KxNRS9KT1iuYb<br/>cron 0 12 * * * (daily, 12:00 Zurich)<br/>→ _posts/{d}-news.md · weekday email<br/>MCP: Drive, HuggingFace, Gmail"]
+      NW["News (CH + world) · routines/news.md<br/>trig_012KfuF2Fc8KxNRS9KT1iuYb<br/>cron 30 5 * * * (daily, 05:30 Zurich)<br/>→ _posts/{d}-news.md · weekday email<br/>MCP: Drive, HuggingFace, Gmail"]
       AM["AI/ML (+ arXiv papers) · routines/ai-ml.md<br/>trig_01QVL6eSmHTUrmnSLHrpNN9Q<br/>cron 0 12 * * 2,5 (Tue+Fri, 12:00 Zurich)<br/>→ _posts/{d}-ai-ml.md<br/>MCP: Drive, HuggingFace"]
       SC["Science (non-AI, weekly) · routines/science.md<br/>trig_01YLiCr5YJ2XNh2QyPbkyzQP<br/>cron 0 17 * * 3 (Wed, 17:00 Zurich)<br/>→ _posts/{d}-science.md<br/>MCP: Drive, HuggingFace"]
       WK["Weekend Deep Read · routines/weekend.md<br/>trig_01XKzge4DxP6wTjLwtkoYeqj<br/>cron 30 9 * * 6 (Sat, 09:30 Zurich)<br/>→ _posts/{d}-weekend.md<br/>MCP: Drive, HuggingFace, Gmail"]

@@ -1,5 +1,8 @@
 # News Brief Pipeline — Architecture
 
+> **Purpose.** This is its reader's only contact point with news, Reddit included: it replaces doomscrolling and juggling
+> sources. Design consequences: complete enough to be trusted alone, honest about gaps, and finite (`CLAUDE.md`, Purpose).
+
 > Written 2026-05-25; §1 updated 2026-08-07; §3–§7 status updated 2026-06-22. §1 (current state) is
 > read from live trigger configs, `bridge.sh`, the user crontab, `_config.yml`, and the site's
 > own layouts/includes (`_layouts/`, `_includes/tokens.html`, since the theme drop of 2026-09-24) — not inferred. The two-plane design in §3–§7 is now **partially built**: **Phase 1 — the compose-time
@@ -21,7 +24,7 @@
 ║  env_018zypSdRSdGdrZ8J5usqCWA   (network settings changed 2026-05-25 → Custom)        ║
 ║  ┌────────────────────────────────────────────────────────────────────────────┐     ║
 ║  │ WRITERS (claude-opus-5-6)      cron (Zurich)     output file                    │    ║
-║  │  • News (CH + world, noon)    0 12 * * *     _posts/{d}-news.md                  │   ║
+║  │  • News (CH + world, 05:30)   30 5 * * *     _posts/{d}-news.md                  │   ║
 ║  │  • AI/ML (+ arXiv papers)     0 12 * * 2,5   _posts/{d}-ai-ml.md                 │   ║
 ║  │  • Science (non-AI, weekly)   0 17 * * 3     _posts/{d}-science.md               │   ║
 ║  │  • Weekend Deep Read          30 9 * * 6     _posts/{d}-weekend.md              │   ║
@@ -47,7 +50,7 @@
                      ▼                                   ▼
    ┌──────────────────────────────────┐   ┌──────────────────────────────────────────────┐
    │ GitHub Pages — Jekyll             │   │ LOCAL Mac                                      │
-   │  own layouts, no theme (09-24)    │   │  crontab: */10 7-22 * * *  bridge.sh           │
+   │  own layouts, no theme (09-24)    │   │  crontab: */10 7-22 * * *  bridge.sh (+ 4-5h)  │
    │  khalic-lab.github.io/            │   │   1 git pull --rebase                          │
    │     claude-routines               │   │   2 each pending-notifications/*.json →        │
    │  permalink /:y/:m/:d/:title/      │   │       curl -d body  $NTFY_SERVER/$NTFY_TOPIC   │
@@ -946,6 +949,10 @@ IDs it already cited"). That spanned no days, no other streams, and matched only
 news: mechanical checks, then local embeddings (`Qwen3-Embedding-4B`), then the Mac's resident model for the pairs the
 embeddings cannot settle. Verdicts are `stale`, `same`, `development` and `new`. The last two also get one or two of
 the site's topics, from the feed's entry or from the model.
+
+**Hours.** Every hourly tick reads the feeds. Both models work only from 01:00 to 06:00 (`--model-hours` in `run.sh`), so
+the owner's day is not slowed; what came during the day is settled then. News runs at 05:30, and the bridge carries its
+sheet at 04:25, 04:55, 05:25 without notifying anybody. The News notification goes out at 07:00.
 
 In the two hours before a News edition (the only desk that reads one so far; `DESKS` in the file below, and
 `_shared/desk-sheet.md` in the writer's prompt), the tick also writes its **desk sheet** (`tools/local/desk_sheet.py`): every story of that

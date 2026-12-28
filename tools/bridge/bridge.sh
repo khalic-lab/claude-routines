@@ -2,7 +2,7 @@
 # news-brief-ntfy-bridge
 # Drain pending-notifications/*.json from the claude-routines repo, POST to
 # ntfy.sh, then git rm + commit + push the drained files. Runs locally via
-# crontab (*/10 7-22 * * *); the RemoteTrigger sandbox has no egress to
+# crontab (*/10 7-22 * * *, and quietly 25,55 4-5 * * * for the News sheet); the RemoteTrigger sandbox has no egress to
 # ntfy.sh -- see issue #50146.
 #
 # Source of truth (since 2026-11-28): tools/bridge/bridge.sh in the claude-routines repo.
@@ -50,7 +50,9 @@ if [ -f "$LOG_FILE" ] && [ "$(stat -f%z "$LOG_FILE" 2>/dev/null || echo 0)" -gt 
   mv -f "$LOG_FILE" "$LOG_FILE.1"
 fi
 exec >> "$LOG_FILE" 2>&1
-echo "== tick $(date -u '+%Y-%m-%dT%H:%M:%SZ') =="
+echo "== tick $(date -u '+%Y-%m-%dT%H:%M:%SZ')${BRIDGE_QUIET:+ (quiet)} =="
+# BRIDGE_QUIET=1 is for the ticks before a night edition: carry the desk sheet to main and push, but
+# send no notification, look for no overdue edition and leave Pages alone. The 07:00 tick does those.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ ! -f "$SCRIPT_DIR/.env" ]; then
@@ -294,7 +296,7 @@ fi
 # an edition is marked in the state file next to this script only once ntfy took its push.
 # A crash of the check itself is a streak like the pull's (three ticks, half an hour).
 FRESHNESS_STATE="$SCRIPT_DIR/.freshness-alerted.json"
-if [ -f "$REPO/tools/health/freshness.py" ]; then
+if [ -z "${BRIDGE_QUIET:-}" ] && [ -f "$REPO/tools/health/freshness.py" ]; then
   if fresh_out=$(python3 "$REPO/tools/health/freshness.py" --root "$REPO" --state "$FRESHNESS_STATE"); then
     streak_ok freshness "Bridge: edition check works again" \
       "tools/health/freshness.py runs again; missed-edition alerts are back on."
@@ -348,6 +350,7 @@ fi
 shopt -s nullglob
 stubs=( pending-notifications/*.json )
 shopt -u nullglob
+[ -z "${BRIDGE_QUIET:-}" ] || stubs=()
 
 if [ "${#stubs[@]}" -eq 0 ]; then
   echo "no pending notifications"
@@ -441,7 +444,7 @@ if [ -n "${FEEDBACK_WORKER_URL:-}" ] && [ -n "${FEEDBACK_TOKEN:-}" ]; then
   python3 "$REPO/tools/admin/admin.py" ack || echo "WARN: admin ack failed (non-fatal)" >&2
 fi
 
-pages_selfheal || true
+[ -n "${BRIDGE_QUIET:-}" ] || pages_selfheal || true
 
 # admin snapshot (2026-09-13): registry + usage fold + recent actions into Worker KV for /admin/
 if [ -n "${FEEDBACK_WORKER_URL:-}" ] && [ -n "${FEEDBACK_TOKEN:-}" ]; then

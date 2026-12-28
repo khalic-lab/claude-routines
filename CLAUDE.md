@@ -4,6 +4,16 @@ A Jekyll-published news-brief pipeline. Remote claude.ai routines research and w
 into `_posts/`, queue push notifications as `pending-notifications/*.json` (drained by a local
 bridge → ntfy), and dedupe stories against a rolling embeddings index under `index/`.
 
+## Purpose — test every change against it
+Rafael, 2026-12-28: "the goal of this project is to prevent me from doomscrolling to keep updated, and so i don't have to
+play tango with the sources. This aims to be my only contact point with news, even reddit."
+- **It has an end.** No infinite scroll, no refresh bait, no unread pressure, no alert that only says there is more.
+  A reader who has read what is new is told so and can leave. Time spent on the site is not a goal.
+- **It can be trusted alone.** A big story that is missing sends him back to the sources. A missed major story, or a gap
+  nobody mentioned, is worse than a dull edition. Say what could not be covered.
+- **It does the work with the sources:** compare them, merge copies, show where they disagree, link the primary.
+- **It replaces Reddit too:** what communities found or argue about belongs here when it matters, traced to its source.
+
 ## Docs — read in this order
 - **`ARCHITECTURE.md`** — current verified state: components, per-routine **models** + schedules,
   data flow, data model. **Single source of truth for anything that changes.** Check it first.

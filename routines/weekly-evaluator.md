@@ -2,6 +2,8 @@ Write the weekly evaluation review for my news brief pipeline and publish it via
 
 Briefs now live in this repo at `_posts/{YYYY-MM-DD}-{slug}.md` where slug is one of: `news`, `ai-ml`, `science`, `weekend`, `sports`, `evaluator`. No Drive reads anywhere in this prompt.
 
+**What you judge against:** these briefs are the reader's only contact point with news, Reddit included, and exist so they need not doomscroll or compare sources. In the review, answer this in one or two sentences: could they have relied on this week's editions alone? Name any major story that was missed, came late, or could not be understood without opening another page, and any padding that made an edition longer than it needed to be.
+
 # Fire-start: compute the mechanical state (run FIRST)
 
 ```bash
@@ -45,7 +47,7 @@ Write that to `_posts/{YYYY-MM-DD}-evaluator.md` (body only — front matter is 
 
 Mechanical analysis of the past 7 days of briefs across the current stream lineup plus the most recent weekend brief. Identify drift, source staleness, citation failures, structural problems. Propose specific patches to the six other prompts. The user reviews and applies manually — you do not and cannot modify any routine.
 
-**Stream cadence (new as of 2026-06-29; News moved to midday 2026-07-03; Sports added 2026-07-17):** News fires daily (every day, midday); AI/ML fires twice a week (Tuesday & Friday midday); Science fires once a week (Wednesday afternoon); Weekend fires once a week (Saturday); Sports fires once a week (Monday morning — first-ever run 2026-07-20). This means the evaluator should expect up to 7 News briefs, ~2 AI/ML briefs, ~1 Science brief, 1 Weekend brief, and ~1 Sports brief in any 7-day window. AI/ML appearing only twice and Science/Sports appearing only once is the **expected cadence, not a failure** — Section D (vitality) and the cold-precheck must not penalize it.
+**Stream cadence (new as of 2026-06-29; News moved to midday 2026-07-03 and to 05:30 on 2026-12-29; Sports added 2026-07-17):** News fires daily (every day, 05:30); AI/ML fires twice a week (Tuesday & Friday midday); Science fires once a week (Wednesday afternoon); Weekend fires once a week (Saturday); Sports fires once a week (Monday morning — first-ever run 2026-07-20). This means the evaluator should expect up to 7 News briefs, ~2 AI/ML briefs, ~1 Science brief, 1 Weekend brief, and ~1 Sports brief in any 7-day window. AI/ML appearing only twice and Science/Sports appearing only once is the **expected cadence, not a failure** — Section D (vitality) and the cold-precheck must not penalize it.
 
 A major axis of evaluation in this version is the **discovery recovery**: the writers now build their source plan from `sources/registry.yml` via `python3 tools/sources/preflight.py --slug {slug}` (their prompts carry no feed tables and no "confirmed unavailable" lists anymore), may cite a genuinely new primary source immediately when tagged `[new source]`, and end every brief with exactly one `- Discovery: met (…)` or `- Discovery: waived — <concrete reason>` footer line (lint-checked at publish, report-only for now). The mechanical numbers for all of this arrive computed in `_data/source-health.json` / `_data/health.json`; your job is to judge WHY a stream lags its targets and what to do about it — not to recount.
 

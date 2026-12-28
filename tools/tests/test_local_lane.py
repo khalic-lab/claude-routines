@@ -503,6 +503,24 @@ class CompareTest(LaneCase):
         self.tick({"b": ok(entry("Base", "https://b.org/1", hours_ago(1)))}, NOW + dt.timedelta(hours=1))
         self.assertEqual((self.asked, self.rows()["Base"]["status"]), ([("Old 1", "Base")], state.PENDING))
 
+    def test_a_daytime_tick_only_gathers_and_the_night_settles(self):
+        self.near, self.labels = {"Near": 0.9}, {("Base", "Near"): "same"}
+        by_url = {"https://a.org/rss": ok(entry("Base", "https://a.org/1", hours_ago(3)), entry("Near", "https://a.org/2", hours_ago(2)),
+                                         entry("Old", "https://a.org/3", hours_ago(300)))}
+        got = dict(embed=self.embed, ask=self.ask, ask_topics=self.ask_topics, ready=self.ready)
+        lane.tick(self.conn, self.repo, self.feeds, NOW, fetch=lambda u, p: by_url.get(u, answer("304")), models=False, **got)
+        self.assertEqual((self.embedded, self.asked, self.sorted), ([], [], []))
+        self.assertEqual({t: r["status"] for t, r in self.rows().items()},
+                         {"Base": state.PENDING, "Near": state.PENDING, "Old": state.STALE})
+        self.tick({}, NOW + dt.timedelta(hours=14))
+        self.assertEqual({t: r["status"] for t, r in self.rows().items()},
+                         {"Base": state.NEW, "Near": state.SAME, "Old": state.STALE})
+
+    def test_hours(self):
+        self.assertEqual([h for h in range(24) if lane.in_hours("1-6", h)], [1, 2, 3, 4, 5])
+        self.assertEqual([h for h in range(24) if lane.in_hours("22-2", h)], [0, 1, 22, 23])
+        self.assertTrue(lane.in_hours(None, 12))
+
     def test_a_killed_tick_keeps_what_it_settled_and_resumes(self):
         path = os.path.join(self.repo, "lane.db")
         self.conn = state.connect(path)
