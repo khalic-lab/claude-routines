@@ -947,7 +947,8 @@ news: mechanical checks, then local embeddings (`Qwen3-Embedding-4B`), then the 
 embeddings cannot settle. Verdicts are `stale`, `same`, `development` and `new`. The last two also get one or two of
 the site's topics, from the feed's entry or from the model.
 
-In the two hours before an edition, the tick also writes its **desk sheet** (`tools/local/desk_sheet.py`): every story of that
+In the two hours before a News edition (the only desk that reads one so far; `DESKS` in the file below, and
+`_shared/desk-sheet.md` in the writer's prompt), the tick also writes its **desk sheet** (`tools/local/desk_sheet.py`): every story of that
 desk since the last edition, copies merged, repeats marked and not hidden, with the article text of the 40 most reported.
 The bridge commits it to main as `index/desk/<slug>.json`. The writer reads it first, with `tools/desk.py list` and
 `show`, and fetches only what it does not cover. A sheet that is missing or older than six hours changes nothing: the

@@ -28,7 +28,7 @@ AI/ML industry activity, lab releases, ecosystem moves, AND research papers. Thi
 # Research methodology (apply to every section)
 
 Routines don't have access to Claude.ai's Research mode. Approximate it:
-1. **Desk sheet, then source plan** — read the sheet and run the preflight (see Source plan above), then sweep what the sheet does not cover from its fetch list via `tools/fetch.py`.
+1. **Source plan first** — run the preflight (see Source plan above), then sweep its fetch list via `tools/fetch.py`.
 2. **Broad query** (1–2 keywords). Scan results.
 3. **Refine and re-query** based on what surfaced. At least one refinement per non-trivial topic.
 4. **Fetch full pages**, not just search snippets, when a story matters. If fetch fails, fall back to snippets and tag with `[via snippet]`. A first-party lab post whose page will not load (openai.com article pages often 403 even through the proxy) is still covered: run it on its feed summary or a search snippet, tag `[via snippet]`, and pair it with a secondary where one exists. Never drop a safety, alignment or model-release post only because its page failed; name it in Gaps if you cannot say anything verifiable about it.

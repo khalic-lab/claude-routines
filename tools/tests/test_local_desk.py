@@ -26,6 +26,11 @@ _spec = importlib.util.spec_from_file_location("desk_reader", os.path.join(TOOLS
 reader = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(reader)
 
+def open_text(path):
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
 LONG = "x" * builder.ENOUGH_CHARS
 
 
@@ -162,6 +167,18 @@ class BuildTest(DeskCase):
         self.assertEqual(builder.due(self.repo, self.feeds, day.replace(hour=10, minute=17)),
                          [("news", dt.datetime(2026, 12, 29, 8, 0, tzinfo=dt.timezone.utc))])
         self.assertEqual(builder.due(self.repo, self.feeds, day.replace(hour=11, minute=17)), [])
+        self.assertEqual(builder.due(self.repo, self.feeds, dt.datetime(2026, 12, 28, 7, 17, tzinfo=dt.timezone.utc)), [],
+                         "Sports starts at 08:00 UTC that Monday; its writer does not read a sheet yet")
+
+    def test_a_sheet_is_built_for_exactly_the_writers_told_to_read_one(self):
+        told = {f[:-3] for f in os.listdir(os.path.join(os.path.dirname(TOOLS), "routines"))
+                if f.endswith(".md") and "tools/desk.py list" in open_text(os.path.join(os.path.dirname(TOOLS), "routines", f))}
+        self.assertEqual(told, set(builder.DESKS))
+
+    def test_a_due_edition_gets_its_file(self):
+        os.makedirs(os.path.join(self.repo, "routines"))
+        shutil.copy(os.path.join(os.path.dirname(TOOLS), "routines", "MANIFEST.md"), os.path.join(self.repo, "routines"))
+        day = dt.datetime(2026, 12, 30, tzinfo=dt.timezone.utc)
         out = os.path.join(self.repo, "out")
         builder.write_due(self.conn, self.repo, self.feeds, day.replace(hour=10, minute=17), out, read=lambda u: "")
         self.assertEqual(os.listdir(out), ["news.json"])

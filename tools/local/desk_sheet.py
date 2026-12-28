@@ -29,6 +29,7 @@ import state
 sys.path.insert(0, os.path.join(lane._REPO, "tools", "health"))
 import schedule  # noqa: E402
 
+DESKS = ("news",)                 # the editions whose writer reads a sheet; the others follow after News
 LEAD = dt.timedelta(hours=2)      # two hourly ticks, so one missed tick does not cost the sheet
 OVERLAP = dt.timedelta(hours=3)   # what appeared while the last edition was being written
 TEXTS = 40                        # stories that carry their article's text
@@ -190,10 +191,9 @@ def build(conn, repo, feeds, slug, since, now, read=read_article):
 
 def due(repo, feeds, now):
     """[(slug, start of its window)] for the editions that start within LEAD."""
-    slugs = {s for f in feeds.values() for s in f["streams"]}
     out = []
     for row in schedule.load(repo):
-        if row["slug"] in slugs and schedule.fires_between(row["cron"], now, now + LEAD):
+        if row["slug"] in DESKS and schedule.fires_between(row["cron"], now, now + LEAD):
             before = schedule.fires_between(row["cron"], now - dt.timedelta(days=8), now)
             out.append((row["slug"], (before[-1] if before else now - dt.timedelta(days=7)) - OVERLAP))
     return out

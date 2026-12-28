@@ -24,11 +24,13 @@ Broad coverage of major local + world news, light filter — include items even 
 
 <!-- include: _shared/reader-profile-source-weights.md -->
 
+<!-- include: _shared/desk-sheet.md -->
+
 <!-- include: _shared/feed-first-source-order.md -->
 
 # Research methodology
 
-1. **Desk sheet, then source plan** — read the sheet and run the preflight (see Source plan above), then sweep what the sheet does not cover from its fetch list via `tools/fetch.py`.
+1. **Desk sheet, then source plan** — read the sheet and run the preflight (see Desk sheet and Source plan above), then sweep what the sheet does not cover from its fetch list via `tools/fetch.py`.
 2. **Broad query** (1–2 keywords). Scan results.
 3. **Refine and re-query**. At least one refinement per non-trivial topic.
 4. **Fetch full pages** when a story matters. If the fetch fails, fall back to snippets and tag with `[via snippet]`.

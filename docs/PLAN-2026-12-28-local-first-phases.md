@@ -367,7 +367,7 @@ Two weeks of hourly ticks, then all of:
 - Topics: on at least 90% of the documents both have, the lane shares a topic with the writer.
 
 **Changed on 2026-12-28 by the owner:** the switch does not wait for these two weeks. German and French come first, then
-all desks switch together. The lane's output goes to the writers as a desk sheet in git, with repeats marked and not
+News switches alone, and the other four desks follow after a few good editions. The lane's output goes to the writers as a desk sheet in git, with repeats marked and not
 hidden, so a wrong `same` cannot lose a story. The points above stay as what the report is read for. The cloud Watch
 trigger is disabled, not deleted: that is the rollback.
 
