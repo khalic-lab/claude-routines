@@ -348,6 +348,11 @@ Qwen was asked about 114 of the new pairs (45 `same`, 40 or 41 `development`, 29
 story, the strikes on Cuba, and none is an unrelated item. In English it called none of 109 developments `same`, so it
 is less careful across languages. That is one reason the writers see repeats marked, not hidden.
 
+**First run with 63 feeds, 2026-12-28.** 1,196 items first seen, 814 of them already old. Qwen answered 347 questions in
+901 s, its limit for one tick, and left 60 items for the next. The whole tick took 995 s; that is the backlog of 21 new
+feeds, not a normal hour. The News sheet built from it (27 hours) has 297 stories, 16 of them marked as repeats and 36
+with article text; its list is 29,500 characters. In a trial of one article per outlet, 18 of 28 gave the Mac a full text.
+
 ---
 
 ## 5. Gate from shadow to live
