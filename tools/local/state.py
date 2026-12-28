@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS items (
   id INTEGER PRIMARY KEY, feed TEXT NOT NULL, domain TEXT, title TEXT NOT NULL, url TEXT,
   summary TEXT, published TEXT, first_seen TEXT NOT NULL, at TEXT NOT NULL,
   status TEXT NOT NULL, stage TEXT, match TEXT, score REAL, unjudged INTEGER NOT NULL DEFAULT 0,
-  note TEXT, settled_at TEXT);
+  note TEXT, settled_at TEXT, topics TEXT);
 CREATE INDEX IF NOT EXISTS items_at ON items(at);
 CREATE INDEX IF NOT EXISTS items_status ON items(status);
 CREATE TABLE IF NOT EXISTS item_keys (
@@ -68,6 +68,8 @@ def connect(path):
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
+    if "topics" not in [r["name"] for r in conn.execute("PRAGMA table_info(items)")]:
+        conn.execute("ALTER TABLE items ADD COLUMN topics TEXT")    # a file from before 2026-12-29
     return conn
 
 

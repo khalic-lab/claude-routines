@@ -30,6 +30,7 @@ import judge  # noqa: E402
 import lane  # noqa: E402
 import mech  # noqa: E402
 import state  # noqa: E402
+import topics  # noqa: E402
 
 NOW = dt.datetime(2026, 12, 28, 12, 0, tzinfo=dt.timezone.utc)
 
@@ -63,6 +64,7 @@ class LaneCase(unittest.TestCase):
         self.calls = []
         self.near = {}          # title -> cosine to the title "Base"; anything else is unrelated
         self.embedded, self.asked, self.labels = [], [], {}
+        self.sorted, self.topics = [], {}       # titles asked for topics, and the answers
         self._log, lane.log = lane.log, lambda msg: None
         self.addCleanup(setattr, lane, "log", self._log)
 
@@ -80,7 +82,12 @@ class LaneCase(unittest.TestCase):
             self.calls.append((url, dict(prior)))
             return by_url.get(url) or answer("304")
         return lane.tick(self.conn, self.repo, self.feeds, now, fetch=fetch, embed=self.embed,
-                         ask=self.ask, ready=self.ready)
+                         ask=self.ask, ask_topics=self.ask_topics, ready=self.ready)
+
+    def ask_topics(self, item):
+        self.sorted.append(item["title"])
+        got = self.topics.get(item["title"], "world")
+        return got if isinstance(got, judge.Verdict) else judge.Verdict(got, 0.5, "m", False, None)
 
     def embed(self, rows):
         """"Base" is the first axis; a near title leans on it by its cosine; each text has an axis
@@ -313,6 +320,7 @@ class CompareTest(LaneCase):
 
     def test_a_model_stopped_halfway_is_not_asked_again(self):
         self.near = {"Near 1": 0.8, "Near 2": 0.8}
+        self.feeds["a"]["topics"] = self.feeds["b"]["topics"] = ["world"]     # only the pairs ask for it
         states = [(True, None), (False, "stopped")]
         self.ready = lambda: states.pop(0) if len(states) > 1 else states[0]
         r = self.second_tick(entry("Near 1", "https://b.org/1", hours_ago(2)),
@@ -497,6 +505,124 @@ class CompareTest(LaneCase):
         self.assertEqual([(x["label"], x["model"]) for x in d], [("development", "m")])
 
 
+class TopicStageTest(LaneCase):
+    def topics_of(self):
+        return {t: r["topics"] for t, r in self.rows().items()}
+
+    def test_a_single_topic_feed_settles_it_without_the_model(self):
+        self.feeds["a"]["topics"] = ["sports"]
+        self.topics = {"Vote": "politics,economy"}
+        self.tick({"a": ok(entry("Match", "https://a.org/1", hours_ago(2))),
+                   "b": ok(entry("Vote", "https://b.org/1", hours_ago(1)))})
+        self.assertEqual((self.topics_of(), self.sorted), ({"Match": "sports", "Vote": "politics,economy"}, ["Vote"]))
+
+    def test_only_new_and_development_items_are_sorted(self):
+        self.near = {"Again": 0.9, "Next": 0.8}
+        self.labels = {("Base", "Again"): "same", ("Base", "Next"): "development"}
+        self.tick({"a": ok(entry("Old", "https://a.org/0", hours_ago(90)), entry("Base", "https://a.org/1", hours_ago(5)),
+                           entry("Again", "https://a.org/2", hours_ago(4)), entry("Next", "https://a.org/3", hours_ago(3)))})
+        self.assertEqual(self.topics_of(), {"Old": None, "Base": "world", "Again": None, "Next": "world"})
+
+    def test_an_item_is_asked_about_once_even_without_a_usable_answer(self):
+        self.topics = {"Odd": judge.Verdict(None, 1.0, "m", False, "no topic in the answer")}
+        self.tick({"a": ok(entry("Odd", "https://a.org/1", hours_ago(2)), entry("Fine", "https://a.org/2", hours_ago(1)))})
+        self.tick({}, NOW + dt.timedelta(hours=1))
+        self.assertEqual((self.topics_of(), self.sorted), ({"Odd": "", "Fine": "world"}, ["Fine", "Odd"]))
+
+    def test_a_model_that_stops_leaves_the_rest_for_the_next_tick(self):
+        batch = ok(entry("One", "https://a.org/1", hours_ago(2)), entry("Two", "https://a.org/2", hours_ago(1)))
+        self.topics = {"Two": judge.Verdict(None, 0.1, None, True, "refused")}
+        self.tick({"a": batch})
+        self.assertEqual((self.topics_of(), self.sorted), ({"One": None, "Two": None}, ["Two"]))
+        self.topics = {}
+        self.tick({}, NOW + dt.timedelta(hours=1))
+        self.assertEqual(self.topics_of(), {"One": "world", "Two": "world"})
+
+    def test_a_model_that_is_not_loaded_is_not_asked(self):
+        self.ready = lambda: (False, "stopped")
+        self.feeds["b"]["topics"] = ["science"]
+        self.tick({"a": ok(entry("One", "https://a.org/1", hours_ago(2))), "b": ok(entry("Two", "https://b.org/1", hours_ago(1)))})
+        self.assertEqual((self.topics_of(), self.sorted), ({"One": None, "Two": "science"}, []))
+
+    def test_the_time_spent_on_duplicates_counts_against_the_same_budget(self):
+        self.near = {"Near": 0.8}
+        self.labels = {("Base", "Near"): judge.Verdict("different", lane.MODEL_BUDGET + 1, "m", False, None)}
+        self.tick({"a": ok(entry("Base", "https://a.org/1", hours_ago(2)), entry("Near", "https://a.org/2", hours_ago(1)))})
+        self.assertEqual(self.sorted, [])
+        self.tick({}, NOW + dt.timedelta(hours=1))
+        self.assertEqual(self.topics_of(), {"Base": "world", "Near": "world"})
+
+    def test_the_budget_stops_between_items(self):
+        self.topics = {"Two": judge.Verdict("tech", lane.MODEL_BUDGET + 1, "m", False, None)}
+        self.tick({"a": ok(entry("One", "https://a.org/1", hours_ago(2)), entry("Two", "https://a.org/2", hours_ago(1)))})
+        self.assertEqual(self.topics_of(), {"One": None, "Two": "tech"})
+
+    def test_after_two_days_an_item_stays_without(self):
+        self.ready = lambda: (False, "stopped")
+        self.tick({"a": ok(entry("One", "https://a.org/1", hours_ago(1)))})
+        self.ready = lambda: (True, None)
+        self.tick({}, NOW + dt.timedelta(hours=49))
+        self.assertEqual(self.sorted, [])
+
+    def test_a_state_file_from_before_topics_gains_the_column(self):
+        path = os.path.join(self.repo, "old.db")
+        old = state.connect(path)
+        old.execute("ALTER TABLE items DROP COLUMN topics")
+        old.execute("INSERT INTO items (feed, title, first_seen, at, status) VALUES ('a','T','x','x','new')")
+        old.commit()
+        old.close()
+        for _ in range(2):
+            conn = state.connect(path)
+            self.assertEqual([tuple(r) for r in conn.execute("SELECT title, topics FROM items")], [("T", None)])
+            conn.close()
+
+
+class TopicQuestionTest(unittest.TestCase):
+    ITEM = {"domain": "a.org", "title": "T", "summary": "x" * 900}
+
+    def ask(self, *answers):
+        self.sent, left = [], list(answers)
+
+        def post(body):
+            self.sent.append(body)
+            got = left.pop(0)
+            if isinstance(got, Exception):
+                raise got
+            return {"model": "m", "choices": [{"message": {"content": got}}]}
+        return topics.ask(self.ITEM, post=post)
+
+    def test_one_quick_question(self):
+        v = self.ask('{"topics":["health","science"]}')
+        self.assertEqual((v.label, v.down, len(self.sent)), ("health,science", False, 1))
+        b = self.sent[0]
+        self.assertEqual((b["temperature"], b["max_tokens"], b["chat_template_kwargs"]), (0, 40, {"enable_thinking": False}))
+        self.assertEqual(b["messages"][1]["content"], "(a.org) T\n" + "x" * 500)
+
+    def test_no_topic_in_the_answer_is_asked_again_with_reasoning(self):
+        v = self.ask("**Analysis:** this is", 'So {"topics":["science"]}')
+        self.assertEqual((v.label, len(self.sent), self.sent[1]["max_tokens"]), ("science", 2, 2000))
+        self.assertNotIn("chat_template_kwargs", self.sent[1])
+        v = self.ask("nothing", "nothing")
+        self.assertEqual((v.label, v.down), (None, False))
+
+    def test_a_refused_connection_says_the_model_is_down(self):
+        v = self.ask(ConnectionRefusedError("refused"))
+        self.assertEqual((v.label, v.down, len(self.sent)), (None, True, 1))
+
+    def test_what_counts_as_an_answer(self):
+        for text, want in (('{"topics":["tech","finance"]}', ["tech"]), ('{"topics":["finance"]}', []),
+                           ('{"topics":["tech","tech","health","world"]}', ["tech", "health"]), ('{"topics":"tech"}', []),
+                           ('{"topics":["tech"]} {"x":1}', ["tech"]), (None, []), ('{"topics":[["tech"], 3]}', [])):
+            with self.subTest(text):
+                self.assertEqual(topics.parse(text), want)
+
+    def test_the_vocabulary_is_the_sites_and_the_prompts(self):
+        import build_stories_feed
+        self.assertEqual(set(topics.TOPICS), set(build_stories_feed.TOPICS))
+        for t in topics.TOPICS:
+            self.assertIn("\n- " + t, topics.SYSTEM)
+
+
 class ReportTest(LaneCase):
     def build(self, day="2026-12-28"):
         import report
@@ -524,6 +650,18 @@ class ReportTest(LaneCase):
         self.publish("2026-12-28", "news", id="s1", headline="First", url="https://a.org/1")
         self.tick({"a": ok(entry("Second", "https://a.org/1", hours_ago(1)))})
         self.assertIn("in the lane (0):", self.build())
+
+    def test_topics_are_counted_and_compared_with_the_writers(self):
+        self.topics = {"One": "politics,world", "Two": "tech", "Three": judge.Verdict(None, 1, "m", False, "x")}
+        self.tick({"a": ok(entry("One", "https://a.org/1", hours_ago(3)), entry("Two", "https://a.org/2", hours_ago(2)),
+                           entry("Three", "https://a.org/3", hours_ago(1)))})
+        self.publish("2026-12-28", "news", id="s1", headline="One, published", url="https://a.org/1", topics=["world"])
+        self.publish("2026-12-28", "news", id="s0", headline="Untagged by the writer", url="https://a.org/1")
+        self.publish("2026-12-28", "news", id="s2", headline="Two, published", url="https://a.org/2", topics=["ai-ml"])
+        text = self.build()
+        self.assertIn("Topics of the 3 fresh items, the main one: no answer 1, politics 1, tech 1", text)
+        self.assertIn("Topics on the same document: 1 of 2 share one with the writer's.\n  - Two, published\n"
+                      "      writer: ai-ml; lane: tech", text)
 
     def test_another_day_is_not_counted(self):
         self.tick({"a": ok(entry("Base", "https://a.org/1", hours_ago(1)))})
@@ -557,7 +695,7 @@ class JudgeTest(unittest.TestCase):
                     return self.reply('{"label":"%s"}' % quick)
                 v = judge.ask(self.A, self.B, post=post)
                 self.assertEqual((v.label, len(bodies)), (want, 2))
-                self.assertEqual(bodies[1]["chat_template_kwargs"], {"enable_thinking": False})
+                self.assertEqual((bodies[1]["chat_template_kwargs"], bodies[1]["temperature"]), ({"enable_thinking": False}, 0))
                 self.assertEqual(bool(v.note), want != "same")
 
     def test_other_labels_take_one_question(self):
@@ -663,7 +801,7 @@ class PollTest(LaneCase):
                         raise exc
                     return ok(good)
                 lane.tick(self.conn, self.repo, self.feeds, NOW, fetch=fetch, embed=self.embed, ask=self.ask,
-                          ready=self.ready)
+                          ask_topics=self.ask_topics, ready=self.ready)
                 self.assertEqual(set(self.rows()), {"Fine"})
                 self.assertEqual(self.conn.execute("SELECT fails FROM feeds WHERE name='a'").fetchone()[0], 1)
 
@@ -788,8 +926,22 @@ class FeedListTest(unittest.TestCase):
             self.assertTrue(f["domain"] and f["streams"], name)
             self.assertIn(f["lang"], ("en",), name)
             self.assertTrue(f.get("enabled", True) or f.get("note"), name + ": say why it is off")
+            self.assertLessEqual(set(f.get("topics", [])), set(topics.TOPICS), name)
         self.assertEqual(len({f["url"] for f in table.values()}), len(table), "one entry per address")
         self.assertTrue(set(lane.load_feeds(path)) < set(table), "disabled feeds are not polled")
+
+
+    def test_a_feeds_own_topic_is_what_both_raters_gave_its_items(self):
+        feeds = lane.load_feeds(os.path.join(os.path.dirname(TOOLS), "sources", "feeds.yml"))
+        with open(os.path.join(TOOLS, "tests", "fixtures", "local_topics.jsonl"), encoding="utf-8") as fh:
+            items = [json.loads(line) for line in fh]
+        checked = 0
+        for i in items:
+            own = feeds[i["feed"]].get("topics")
+            if own:
+                checked += 1
+                self.assertEqual([r[0] for r in i["raters"]], own * 2, i["title"])
+        self.assertGreater(checked, 100)
 
 
 class EntriesTest(unittest.TestCase):

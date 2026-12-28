@@ -1,6 +1,6 @@
 # PLAN — Local first: an RSS lane with a three-stage cascade, for dedupe and Watch
 
-**Date:** 2026-12-28 · **Status:** S1–S3 built on the branch; shadow job installed 2026-12-28, so the gate (§5) is due about 2027-01-11; S4–S5 open · **Branch:** `local-first-phase1`
+**Date:** 2026-12-28 · **Status:** S1–S3 built on the branch; shadow job installed 2026-12-28, so the gate (§5) is due about 2027-01-11; S5 built; S4 open · **Branch:** `local-first-phase1`
 
 **Owner's direction (Rafael, 2026-12-28):** move Watch and dedupe to the MacBook Pro, on Qwen 4 for now. No web
 search: react to RSS only. "First mechanical dedupe, then embeddings, then and only then the model."
@@ -83,8 +83,8 @@ All new code lives in `tools/local/`. Everything is stdlib Python except the emb
 
 ### 3.1 Feeds — `sources/feeds.yml`
 
-One entry per feed: `url`, `domain`, `lang`, `streams`, optional `enabled: false` and `window_hours`
-(default 48). Seeded from the feeds in `sources/registry.yml`, `lang: en` only. The lane reads this file and
+One entry per feed: `url`, `domain`, `lang`, `streams`, optional `enabled: false`, `window_hours`
+(default 48) and `topics` (for a feed that only ever covers one, §3.8). Seeded from the feeds in `sources/registry.yml`, `lang: en` only. The lane reads this file and
 never edits it.
 
 - `tools/feeds.py` gains the item description and GUID (`read_items` returns only title, URL and
@@ -178,6 +178,15 @@ clone of `main` (`…/data`), refreshed by every tick from the checkout the brid
 credentials. `launchd` agent `ch.khalic.routines.lane`, minute 17 of every hour; a tick missed in sleep runs at wake.
 A lock file, a rotated log at `~/Library/Logs/claude-routines-lane.log`, `--check` and `--uninstall`.
 
+### 3.8 Topics — `tools/local/topics.py`
+
+- Only `new` and `development` items first seen in the last two days get topics: one or two of the site's 11, the best
+  first, in `items.topics`. Empty means not yet; an empty string means asked without a usable answer.
+- A feed with `topics` in `sources/feeds.yml` settles its items. The rest are one quick question each, without
+  reasoning, asked again with reasoning when the answer holds no topic.
+- Topics run after the comparisons and share their 900 s of model time. What is left waits for the next tick.
+- The report counts the topics, and lists every published story whose topics share none with the lane's.
+
 ---
 
 ## 4. Measurements behind the choices (2026-12-28)
@@ -238,7 +247,23 @@ The second tick, straight after, took 20 s, found one item and asked the model n
 law, matched to its warning two days earlier. Of the 21 stories published in that window, the lane had the same document
 for 2.
 
-### 4.4 Coverage
+### 4.4 Topics
+
+300 items the lane first saw on 2026-12-28, labelled blind by two Opus raters. They gave the same main topic on 299,
+which shows the rules are clear, not that the labels are true: both raters are the same model.
+
+| Method | Main topic right |
+|---|---|
+| Vote of the ten nearest published stories (embeddings) | 56% of feed items, although 85% on published stories |
+| The same vote among labelled feed items | 58–66% on feeds with mixed topics |
+| Qwen, no reasoning, all 299 items | 280 (94%); 291 (97%) counting a rater's second topic |
+| **Feed's own topic, then Qwen (what is built)** | **281 of 299: all 135 settled by feed, 146 of the 164 left to Qwen (89%)** |
+| Time | mean 0.4 s per item, 5 s for the few asked again with reasoning |
+
+The embedding vote fails because the published papers are mostly about AI, so any paper lands next to them. That is
+why topics skip stage 2. Most of Qwen's misses swap the two topics of an item that has both (science and health).
+
+### 4.5 Coverage
 
 - 60 feeds tried, 48 answered. 31 of those support cheap re-checks (HTTP 304).
 - **English only caps the reach.** At most 26% of the News stories published in November and December came from a
@@ -256,6 +281,7 @@ Two weeks of hourly ticks, then all of:
 - No published story was marked `same` or `stale` by the lane while being genuinely new.
 - 95% of ticks finish within 2 minutes, with no memory-pressure event in mlxctl during a tick.
 - Watch: every synthetic test item fires, and no real item fires wrongly.
+- Topics: on at least 90% of the documents both have, the lane shares a topic with the writer.
 
 After the gate, the lane's output goes to the writers as a desk sheet in git (designed then, on shadow data), and
 the owner disables the cloud Watch trigger. Disabled, not deleted: that is the rollback.
@@ -274,8 +300,7 @@ Run `python3 -m unittest discover -s tools/tests` before every commit. Nothing i
   job runs unattended for a day.
 - **S4 — Watch (when there is a watch to build it for).** The two new fields, `watch.py`, a synthetic feed for tests. Done when a synthetic item fires in a
   temporary repository and a repeat of it does not.
-- **S5 — topics.** Tagging `new` and `development` items with the 11 beats (98% shared a topic with the published
-  tags in the first replay). After the shadow period starts.
+- **S5 — topics.** Built 2026-12-28 (§3.8, §4.4).
 - One cold review of the whole branch before the owner merges.
 
 ---

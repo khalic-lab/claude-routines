@@ -1,10 +1,11 @@
 """The shadow report: what the lane decided, in a form a person can check.
 
-Three questions, one section each:
+Four questions, one section each:
     1. What did each stage settle, and what did the model cost?
     2. Is every `same` right? Both titles are shown. A wrong one is the error that loses a story.
     3. Of the stories the writers published, which had the lane seen, and did it call any of them
        `same` or `stale`? Those are listed one by one, because they are the possible losses.
+    4. Which topics did the fresh items get, and do they fit the ones the writers chose?
 """
 import mech
 import state
@@ -47,8 +48,16 @@ def build(conn, stories, first, last):
         how = i["note"] if i["stage"] == "mechanical" else "cosine %.2f, %s" % (i["score"], i["stage"])
         out.append("      = %s  (%s)" % (_title(conn, by_ref, i["match"]), how))
 
+    fresh = [i for i in live if i["status"] in (state.NEW, state.DEVELOPMENT)]
+    tally = {}
+    for i in fresh:
+        main = "not yet" if i["topics"] is None else i["topics"].split(",")[0] or "no answer"
+        tally[main] = tally.get(main, 0) + 1
+    out += ["", "Topics of the %d fresh items, the main one: %s" % (
+        len(fresh), ", ".join("%s %d" % x for x in sorted(tally.items(), key=lambda x: (-x[1], x[0]))) or "-")]
+
     todays = [s for s in stories if first <= s["at"].date() <= last]
-    met, lost = 0, []
+    met, lost, fits, misfits = 0, [], 0, []
     for s in todays:
         keys = sorted(mech.identity_keys(s["title"], s["summary"], s["url"]))
         rows = conn.execute("SELECT i.* FROM items i JOIN item_keys k ON k.item = i.id WHERE k.key IN (%s)"
@@ -57,9 +66,18 @@ def build(conn, stories, first, last):
         # Settled against the published story itself: the writer was first, nothing was lost.
         if rows and all(r["status"] in (state.SAME, state.STALE) and r["match"] != s["ref"] for r in rows):
             lost.append((s, rows[0]))
+        tagged = next((r for r in rows if r["topics"]), None)
+        if tagged and s["topics"]:
+            if set(tagged["topics"].split(",")) & set(s["topics"]):
+                fits += 1
+            else:
+                misfits.append((s, tagged))
     out += ["", "Published stories: %d, of which the lane had the same document for %d." % (len(todays), met)]
     out.append("Published, but `same` or `stale` in the lane (%d):" % len(lost))
     for s, i in lost:
         why = i["note"] if i["status"] == state.STALE else "same as " + _title(conn, by_ref, i["match"])
         out.append("  - %s\n      %s: %s" % (s["title"], i["status"], why))
+    out += ["", "Topics on the same document: %d of %d share one with the writer's." % (fits, fits + len(misfits))]
+    for s, i in misfits:
+        out.append("  - %s\n      writer: %s; lane: %s" % (s["title"], ",".join(s["topics"]), i["topics"]))
     return "\n".join(out)

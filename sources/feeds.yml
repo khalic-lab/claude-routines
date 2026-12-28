@@ -2,12 +2,15 @@
 # only reads it. English only for now (docs/PLAN-2026-12-28-local-first-phases.md).
 #   window_hours: an item older than this when first seen is stored as history, not news (default 48;
 #                 journals 168, they enter the feed days after their date)
+#   topics:       for a feed that only ever covers these; its items take them and the model is not asked
 #   enabled: false keeps an entry on record with the reason in `note`
 feeds:
   aasnova.org:
     url: https://aasnova.org/feed/
     domain: aasnova.org
     lang: en
+    topics:
+      - science
     streams:
       - science
   aclanthology.org:
@@ -37,6 +40,8 @@ feeds:
     url: https://export.arxiv.org/rss/cs.AI
     domain: arxiv.org
     lang: en
+    topics:
+      - ai-ml
     streams:
       - ai-ml
       - weekend
@@ -44,6 +49,8 @@ feeds:
     url: https://export.arxiv.org/rss/cs.CL
     domain: arxiv.org
     lang: en
+    topics:
+      - ai-ml
     streams:
       - ai-ml
       - weekend
@@ -51,6 +58,8 @@ feeds:
     url: https://export.arxiv.org/rss/cs.CV
     domain: arxiv.org
     lang: en
+    topics:
+      - ai-ml
     streams:
       - ai-ml
       - weekend
@@ -58,6 +67,8 @@ feeds:
     url: https://export.arxiv.org/rss/cs.LG
     domain: arxiv.org
     lang: en
+    topics:
+      - ai-ml
     streams:
       - ai-ml
       - weekend
@@ -65,6 +76,8 @@ feeds:
     url: https://export.arxiv.org/rss/stat.ML
     domain: arxiv.org
     lang: en
+    topics:
+      - ai-ml
     streams:
       - ai-ml
       - weekend
@@ -72,12 +85,16 @@ feeds:
     url: https://www.autosport.com/rss/feed/all
     domain: autosport.com
     lang: en
+    topics:
+      - sports
     streams:
       - sports
   bbc.com:
     url: https://feeds.bbci.co.uk/sport/rss.xml
     domain: bbc.com
     lang: en
+    topics:
+      - sports
     streams:
       - sports
   bis.org:
@@ -96,6 +113,8 @@ feeds:
     url: https://www.diamondleague.com/feed/
     domain: diamondleague.com
     lang: en
+    topics:
+      - sports
     streams:
       - sports
   dw.com:
@@ -108,6 +127,8 @@ feeds:
     url: https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_month.atom
     domain: earthquake.usgs.gov
     lang: en
+    topics:
+      - world
     streams:
       - science
   ecb.europa.eu:
@@ -130,6 +151,8 @@ feeds:
     url: https://www.espn.com/espn/rss/news
     domain: espn.com
     lang: en
+    topics:
+      - sports
     streams:
       - sports
   europarl.europa.eu:
@@ -150,12 +173,16 @@ feeds:
     url: https://www.iihf.com/rss
     domain: iihf.com
     lang: en
+    topics:
+      - sports
     streams:
       - sports
   iopscience.iop.org:
     url: https://iopscience.iop.org/journal/rss/1367-2630
     domain: iopscience.iop.org
     lang: en
+    topics:
+      - science
     streams:
       - science
     window_hours: 168
@@ -163,6 +190,8 @@ feeds:
     url: https://ita.sport/feed/
     domain: ita.sport
     lang: en
+    topics:
+      - sports
     streams:
       - sports
   journals.plos.org:
@@ -177,6 +206,8 @@ feeds:
     url: https://mlcommons.org/feed/
     domain: mlcommons.org
     lang: en
+    topics:
+      - ai-ml
     streams:
       - ai-ml
       - weekend
@@ -184,6 +215,8 @@ feeds:
     url: https://www.nature.com/natastron.rss
     domain: nature.com
     lang: en
+    topics:
+      - science
     streams:
       - science
       - weekend
@@ -192,6 +225,8 @@ feeds:
     url: https://www.nature.com/nchem.rss
     domain: nature.com
     lang: en
+    topics:
+      - science
     streams:
       - science
       - weekend
@@ -200,6 +235,8 @@ feeds:
     url: https://www.nature.com/nm.rss
     domain: nature.com
     lang: en
+    topics:
+      - health
     streams:
       - science
       - weekend
@@ -208,6 +245,8 @@ feeds:
     url: https://www.nature.com/nphys.rss
     domain: nature.com
     lang: en
+    topics:
+      - science
     streams:
       - science
       - weekend
@@ -257,6 +296,8 @@ feeds:
     url: https://noirlab.edu/public/news/feed/
     domain: noirlab.edu
     lang: en
+    topics:
+      - science
     streams:
       - science
   ornl.gov:
@@ -271,6 +312,8 @@ feeds:
     url: https://feeds.aps.org/rss/recent/physics.xml
     domain: physics.aps.org
     lang: en
+    topics:
+      - science
     streams:
       - science
     window_hours: 168

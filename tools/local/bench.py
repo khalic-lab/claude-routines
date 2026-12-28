@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Measure the lane's stages on 290 labelled pairs of real items.
+"""Measure the lane's stages on 290 labelled pairs and 300 labelled items, all real.
 
     bench.py embed                      how many duplicates and developments pass the cut-off
     bench.py judge [--per-label N]      the model's answers against the labels, one pair at a time
+    bench.py topics                     the topics of 300 feed items against two raters'
 
 The pairs (tools/tests/fixtures/local_pairs.jsonl) are the closest ones found among 515 feed items
 and 797 published stories in November and December 2026, so they are harder than a normal day.
 Two raters labelled them blind; `label` is null where they disagreed, and those pairs are skipped.
+The 300 items (local_topics.jsonl) are what the lane first saw on 2026-12-28, labelled blind by two raters.
 Run it after changing the embedding model, the cut-off, the prompt or the resident model.
 """
 import argparse
@@ -23,7 +25,9 @@ sys.path.insert(0, _HERE)
 import judge  # noqa: E402
 import lane  # noqa: E402
 import mech  # noqa: E402
+import topics  # noqa: E402
 
+ITEMS = os.path.join(_HERE, "..", "tests", "fixtures", "local_topics.jsonl")
 PAIRS = os.path.join(_HERE, "..", "tests", "fixtures", "local_pairs.jsonl")
 
 
@@ -85,12 +89,41 @@ def bench_judge(pairs, per_label, seed):
     return 0
 
 
+def bench_topics():
+    up, why = judge.ready()
+    if not up:
+        print("model not loaded: %s" % why)
+        return 1
+    with open(ITEMS, encoding="utf-8") as fh:
+        items = [json.loads(line) for line in fh]
+    first = either = asked = none = 0
+    secs = []
+    for n, item in enumerate(items, 1):
+        a, b = item["raters"]
+        if a[0] != b[0]:
+            continue
+        v = topics.ask(item)
+        asked += 1
+        secs.append(v.secs)
+        got = (v.label or "").split(",")
+        none += not v.label
+        first += got[0] == a[0]
+        either += got[0] in a + b
+        if got[0] != a[0] or n % 25 == 0:
+            print("%d/%d %s: want %s, got %s, %.1f s" % (n, len(items), item["title"][:60], a, got, v.secs), flush=True)
+    print("main topic right %d of %d, one a rater gave %d, no answer %d; mean %.2f s, longest %.1f s"
+          % (first, asked, either, none, sum(secs) / len(secs), max(secs)))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("what", choices=("embed", "judge"))
+    ap.add_argument("what", choices=("embed", "judge", "topics"))
     ap.add_argument("--per-label", type=int, default=0, help="N pairs of each label (0 = all)")
     ap.add_argument("--seed", type=int, default=int(time.time()) % 1000)
     a = ap.parse_args()
+    if a.what == "topics":
+        return bench_topics()
     pairs = load_pairs()
     return bench_embed(pairs) if a.what == "embed" else bench_judge(pairs, a.per_label, a.seed)
 

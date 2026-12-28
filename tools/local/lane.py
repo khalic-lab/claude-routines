@@ -46,6 +46,7 @@ import judge  # noqa: E402
 import mech  # noqa: E402
 import registry  # noqa: E402
 import state  # noqa: E402
+import topics  # noqa: E402
 
 USER_AGENT = "rss-lane/1.0 (feed reader)"
 WINDOW_HOURS = 48
@@ -56,6 +57,7 @@ BACKOFF = dt.timedelta(hours=6)
 PACE_SECONDS = {"export.arxiv.org": 4}   # same pace as tools/fetch.py
 COMPARE_MIN = 0.72        # below this cosine two items are unrelated (plan, 4.3)
 NEIGHBOURS = 3
+TOPIC_HOURS = 48         # an item still without topics after this stays without
 MODEL_BUDGET = 900        # seconds of model time in one tick; what is left waits for the next
 VECTOR_MODEL = "%s@%s" % (embedder.REPO_ID.split("/")[1], embedder.REVISION[:8])
 # The owner's shell points these at a bundle curl rejects, and then every HTTPS request fails.
@@ -235,12 +237,13 @@ def ingest(conn, feeds, entries, now):
 
 
 def published_stories(repo, now, days=state.HISTORY_DAYS):
-    """Stories the writers published in the window: [{ref, at, title, summary, url}]."""
+    """Stories the writers published in the window: [{ref, at, title, summary, url, topics}]."""
     dedup.INDEX_DIR = os.path.join(repo, "index", "stories")
     out = []
     for r in dedup.load_recent_index(days, as_of=now.date()):
         out.append({"ref": "s:" + r["id"], "title": r.get("headline") or "",
                     "summary": r.get("summary") or "", "url": r.get("url") or "",
+                    "topics": r.get("topics") or [],
                     "at": dt.datetime.fromisoformat(r["date"] + "T12:00:00+00:00")})
     return out
 
@@ -431,6 +434,40 @@ def stage_compare(conn, stories, now, nominated, embed=run_embedder, ask=judge.a
     return stats
 
 
+# --- topics --------------------------------------------------------------------------------
+
+def stage_topics(conn, feeds, now, spent=0.0, ask=topics.ask, ready=judge.ready):
+    """Give the open topics of the last two days' `new` and `development` items: the feed's own when it
+    has one, else the model's. NULL is still to do; '' is asked without a usable answer, not asked
+    again. `spent` is the model time this tick has used. Returns {fixed, calls, secs, waiting}."""
+    stats = {"fixed": 0, "calls": 0, "secs": 0.0, "waiting": 0}
+    rows = conn.execute("SELECT id, feed, domain, title, summary FROM items WHERE status IN (?, ?) AND topics IS NULL"
+                        " AND first_seen >= ? ORDER BY at DESC, id DESC",
+                        (state.NEW, state.DEVELOPMENT, state.iso(now - dt.timedelta(hours=TOPIC_HOURS)))).fetchall()
+    todo = []
+    for r in rows:
+        own = feeds.get(r["feed"], {}).get("topics")
+        if own:
+            conn.execute("UPDATE items SET topics=? WHERE id=?", (",".join(own), r["id"]))
+            stats["fixed"] += 1
+        else:
+            todo.append(r)
+    conn.commit()
+    for n, r in enumerate(todo):
+        if spent + stats["secs"] > MODEL_BUDGET or not ready()[0]:
+            stats["waiting"] = len(todo) - n
+            break
+        v = ask(r)
+        stats["calls"] += 1
+        stats["secs"] += v.secs
+        if v.down:
+            stats["waiting"] = len(todo) - n
+            break
+        conn.execute("UPDATE items SET topics=? WHERE id=?", (v.label or "", r["id"]))
+        conn.commit()
+    return stats
+
+
 # --- commands ------------------------------------------------------------------------------
 
 def refresh(repo, lock_age=3600):
@@ -446,7 +483,8 @@ def refresh(repo, lock_age=3600):
     return True
 
 
-def tick(conn, repo, feeds, now, fetch=fetch_feed, **stages):
+def tick(conn, repo, feeds, now, fetch=fetch_feed, embed=run_embedder, ask=judge.ask, ask_topics=topics.ask,
+         ready=judge.ready):
     """One pass. Every stage commits, so a tick that dies resumes at the item it was on."""
     t0 = time.time()
     entries, polled = poll(conn, feeds, now, fetch=fetch)
@@ -455,8 +493,9 @@ def tick(conn, repo, feeds, now, fetch=fetch_feed, **stages):
     stories = published_stories(repo, now)
     nominated = stage_mechanical(conn, stories, now)
     conn.commit()
-    asked = stage_compare(conn, stories, now, nominated, **stages)
+    asked = stage_compare(conn, stories, now, nominated, embed=embed, ask=ask, ready=ready)
     conn.commit()
+    tagged = stage_topics(conn, feeds, now, asked["secs"], ask=ask_topics, ready=ready)
     state.prune(conn, now)
     conn.commit()
     got = dict(conn.execute("SELECT status, COUNT(*) FROM items WHERE first_seen=? GROUP BY status",
@@ -464,6 +503,7 @@ def tick(conn, repo, feeds, now, fetch=fetch_feed, **stages):
     log("feeds: %(ok)d read, %(unchanged)d unchanged, %(failed)d failed, %(waiting)d waiting" % polled
         + " | first seen: %d (%s)" % (sum(got.values()), ", ".join("%d %s" % (n, s) for s, n in sorted(got.items())))
         + " | model: %(calls)d calls, %(secs).1f s, %(unjudged)d unjudged, %(waiting)d waiting" % asked
+        + " | topics: %(fixed)d by feed, %(calls)d by model, %(secs).1f s, %(waiting)d waiting" % tagged
         + " | %.1f s" % (time.time() - t0))
     return got
 

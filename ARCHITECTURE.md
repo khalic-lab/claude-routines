@@ -944,7 +944,8 @@ IDs it already cited"). That spanned no days, no other streams, and matched only
 
 `tools/local/lane.py` polls the English RSS feeds in `sources/feeds.yml` and settles for each new item whether it is
 news: mechanical checks, then local embeddings (`gte-modernbert-base`), then the Mac's resident model for the pairs the
-embeddings cannot settle. Verdicts are `stale`, `same`, `development` and `new`. The writers keep deciding as in §1.3;
+embeddings cannot settle. Verdicts are `stale`, `same`, `development` and `new`. The last two also get one or two of
+the site's topics, from the feed's entry or from the model. The writers keep deciding as in §1.3;
 the lane only logs. Design, measurements and the gate to go live: `docs/PLAN-2026-12-28-local-first-phases.md`.
 
 | To | Run |
@@ -953,7 +954,7 @@ the lane only logs. Design, measurements and the gate to go live: `docs/PLAN-202
 | See whether it is installed and current | `tools/local/install.sh --check` |
 | Read a day, or two weeks | `python3 tools/local/lane.py report --day 2026-12-29`, `… report --days 14` |
 | See failing feeds and counts | `python3 tools/local/lane.py status` |
-| Re-measure after a model, prompt or cut-off change | `python3 tools/local/bench.py embed`, `… bench.py judge` |
+| Re-measure after a model, prompt or cut-off change | `python3 tools/local/bench.py embed`, `… bench.py judge`, `… bench.py topics` |
 | Stop it | `tools/local/install.sh --uninstall` (state and code stay) |
 
 `python3` here is Homebrew's (3.12 or later). When the resident model is stopped, items that need it count as new and
