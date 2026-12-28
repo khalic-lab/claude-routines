@@ -239,7 +239,7 @@ its duplicates shown to the model:
 | Model | Size on disk | Repeats caught, at 300 questions for 515 items |
 |---|---|---|
 | Harrier-OSS 27B (4-bit) | 54 GB (17 GB in memory) | 45 of 46 |
-| Qwen3-Embedding-8B, Qwen3-Embedding-4B | 10 GB, 2 GB | 44 of 46 |
+| Qwen3-Embedding-8B, Qwen3-Embedding-4B | 8 GB, 2 GB | 44 of 46 |
 | **gte-modernbert-base** | 0.3 GB | **44 of 46; 43 at the old cut-off 0.72, 45 at 0.70 (353 questions)** |
 | gte on the title plus a line about the event written by the resident Qwen | – | 44 of 46 |
 | bge-m3, EmbeddingGemma 300m | – | 38 of 46 |
