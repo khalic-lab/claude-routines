@@ -1,0 +1,274 @@
+# PLAN — Local first: an RSS lane with a three-stage cascade, for dedupe and Watch
+
+**Date:** 2026-12-28 · **Status:** architecture proposed, build not started · **Branch:** `local-first-phase1`
+
+**Owner's direction (Rafael, 2026-12-28):** move Watch and dedupe to the MacBook Pro, on Qwen 4 for now. No web
+search: react to RSS only. "First mechanical dedupe, then embeddings, then and only then the model."
+Local embeddings, chosen for the job. English only for now. Shadow first.
+
+Implementers build to §1–§3 and do not relitigate §0. Where a contract is silent, pick the simplest
+stdlib answer and say so in the commit message.
+
+---
+
+## 0. Decisions
+
+1. **One lane, two consumers.** A single job on the Mac polls feeds and settles whether each item is
+   new. Dedupe is what the lane does. Watch is a consumer of its output.
+2. **Three stages, strictly in order.** An item reaches a stage only if the previous one could not
+   settle it: mechanical checks, then embeddings, then Qwen.
+3. **Embeddings nominate, the model decides.** No embedding model tested can tell a duplicate from a
+   follow-up (§4.2). Stage 2 therefore only answers "nothing like this before" or "compare with these
+   three". There is no upper cosine threshold that declares a duplicate.
+4. **The model answers one narrow question:** `same`, `development` or `different`, for one pair.
+   Whether a development is worth publishing stays an editorial decision of the writer.
+5. **Fail open.** Anything unsettled (model down, bad JSON, timeout) counts as new and is marked
+   `unjudged`. The lane never drops an item silently.
+6. **Embedding model: `Alibaba-NLP/gte-modernbert-base`** (English, 768 dimensions, Apache-2.0).
+7. **Model stage: the mlxctl `resident`** (`qwen4-35b-a3b-oq6e` today), reasoning on, one request at a
+   time. Code uses the alias, so changing the model stays a one-line mlxctl change.
+8. **Shadow first.** The lane writes nothing to the repository until it passes §5.
+9. **The cloud side does not change.** `dedup.py`, its thresholds, the `embed-proxy` Worker and the
+   stored `bge-m3` vectors stay as they are. The lane keeps its own vectors, so there is no migration
+   and the cloud writers keep their check when the Mac is asleep.
+10. **No resident service.** One `launchd` job that starts, works and exits. State is one SQLite file
+    (stdlib). The bridge and its checkout are not touched.
+
+---
+
+## 1. Architecture
+
+```
+ launchd, hourly ──► lane.py tick
+                      │
+   poll feeds         │  conditional GET (ETag / If-Modified-Since)
+                      ▼
+ 1 MECHANICAL    seen before? ─────────────────────────► stop (already handled)
+                 older than the window? ───────────────► stop (stale)
+                 same URL / arXiv id / DOI / title? ───► same
+                      │ no
+                      ▼
+ 2 EMBEDDINGS    nearest earlier items, last 30 days
+                 none at or above 0.72? ───────────────► new
+                      │ up to 3 neighbours
+                      ▼
+ 3 MODEL         per neighbour, nearest first:
+                 same ► same   ·   development ► development   ·   all different ► new
+                      │
+                      ▼
+                 lane.db: item, status, deciding stage, neighbour, score, label
+                      │
+                      ├──► report      (shadow: compare with what the writers published)
+                      └──► watch       (new and development items only, §3.5)
+```
+
+"Earlier items" are the published stories in `index/stories` plus the lane's own items.
+
+---
+
+## 2. Why this order
+
+| Stage | Cost per item | Can settle | Cannot settle |
+|---|---|---|---|
+| Mechanical | microseconds | re-seen items, stale items, same document | the same event from two outlets |
+| Embeddings | about 1 ms | "nothing related before" | duplicate against follow-up |
+| Model | about 1 s per typical pair, 15 s at worst | duplicate, follow-up, or merely similar | whether a follow-up deserves space |
+
+---
+
+## 3. Contracts
+
+All new code lives in `tools/local/`. Everything is stdlib Python except the embedding process.
+
+### 3.1 Feeds — `sources/feeds.yml`
+
+One entry per feed: `url`, `domain`, `lang`, `streams`, optional `enabled: false` and `window_hours`
+(default 48). Seeded from the feeds in `sources/registry.yml`, `lang: en` only. The lane reads this file and
+never edits it.
+
+- `tools/feeds.py` gains the item description and GUID (`read_items` returns only title, URL and
+  date today). Existing output stays byte-identical.
+- Polling: at most 8 hosts at once, one request per host at a time, a generic User-Agent, 25 s
+  timeout. A 429 or 503 backs that feed off for 6 hours. An empty feed is valid (arXiv publishes nothing on
+  holidays).
+- **Environment.** The job starts with a clean environment. The owner's interactive shell sets
+  `CURL_CA_BUNDLE` to a file curl rejects ("cert already in hash table"), which makes every HTTPS
+  request fail. `lane.py` drops `CURL_CA_BUNDLE`, `SSL_CERT_FILE` and `REQUESTS_CA_BUNDLE` for its children.
+
+### 3.2 Stage 1, mechanical — `tools/local/mech.py`
+
+In this order:
+
+1. **Seen:** the GUID or canonical URL is in `lane.db` → stop. Nothing is judged twice.
+2. **Stale:** published before the feed's window → stored as `stale`. An undated item uses its first-seen time.
+3. **Same document:** shared key with an earlier item → `same`. Keys: `dedup.canon_url`, arXiv id, and
+   DOI (new: 23% of English feed items and 28% of indexed stories carry an arXiv id or DOI).
+4. **Same title:** identical after normalising case and punctuation, at least 6 words, within 48 hours
+   → `same`. The length and time limits protect recurring titles such as "World News in Brief".
+
+**Different-document guard:** two items that both carry arXiv ids or DOIs and share none are never
+sent to stage 3 as a pair. This is `dedup._distinct_paper` extended to DOIs.
+
+### 3.3 Stage 2, embeddings — `tools/local/embed.py`
+
+- Input: title plus the first sentence of the description, at most 400 characters (the rule of
+  `dedup.embed_text`).
+- Runs as a short-lived process: JSON lines in, vectors out, exit. Its own `uv` environment pins
+  `mlx-embeddings` and the model revision. It does not borrow another tool's environment.
+- **Pooling trap:** `mlx-embeddings` applies `classifier_pooling` (mean) to ModernBERT models. This
+  model needs the CLS token. Read the raw hidden state, take position 0, normalise. A golden-vector test
+  pins the result.
+- Neighbours: earlier items within 30 days, cosine ≥ 0.72, top 3. Brute force over a few thousand vectors.
+
+### 3.4 Stage 3, model — `tools/local/judge.py`
+
+- One request per pair to the `resident` endpoint: temperature 0, reasoning on, `max_tokens` 2000,
+  JSON answer `{"label": …}` checked against the three labels. Reasoning counts against `max_tokens`, so an
+  answer cut off (`finish_reason: "length"`) is retried once at 4000. `{"enable_thinking": false}` in
+  `chat_template_kwargs` turns reasoning off (0.3 s per pair) and is the fallback if load ever matters.
+- **Strictly serial.** Parallel requests switch off the model's fast decoding path (measured: about 5
+  tokens/s against about 100).
+- Both items' title, date and up to 350 characters of description. The prompt wording is the one used
+  in the benchmark, kept in one constant.
+- Nearest neighbour first. Stop at the first `same`. Otherwise `development` if any pair says so.
+- Connection refused or two bad answers → `unjudged`, counted as new. No model is loaded or unloaded by the lane.
+- The model has no tools and no shell, so a hostile feed item can at worst earn a wrong label.
+
+### 3.5 Watch — `tools/local/watch.py`
+
+**The question changes.** Today Watch asks "is this true today?", so a standing fact fires again after every
+cooldown (`meteoswiss-inca` fired 13 times between 18 May and 18 November). The lane asks "does this item announce it?". An item
+is new only once.
+
+- `watches.yml` gains two optional fields, written by the owner: `feeds` (extra feed URLs polled for this
+  watch) and `keywords` (patterns, any of which must appear). `query` is ignored by the lane.
+- Same cascade, on `new` and `development` items only: keywords, then the cosine between the item and
+  `match_when`, then one yes-or-no call with the article text. The cosine is logged and does not gate until
+  shadow data gives it a threshold.
+- Each item is judged at most once per watch. `due.py` (cooldown) and `fire.py` (notification,
+  `last_fired`) are reused unchanged.
+- **Limit:** a watch can only react to something a feed carries.
+
+### 3.6 State and report
+
+- `~/Library/Application Support/claude-routines/lane.db`: `feeds` (validators, back-off), `items`,
+  `vectors`, `decisions` (every pair judged, with stage, score, label and model id), `watch_hits`. Items
+  older than 45 days are pruned.
+- `lane.py report [--day D]`: items per stage, what each stage settled, every `same` decision with both titles, and
+  which published stories the lane had seen.
+- Raw feeds and fetched article text are kept 60 days in the same folder: the frozen input for phase 2.
+
+### 3.7 Install
+
+`tools/local/install.sh`, modelled on `tools/bridge/install.sh`: own clone, `launchd` agent
+`ch.khalic.routines.lane` (hourly), a lock file, a rotated log at `~/Library/Logs/claude-routines-lane.log`,
+`--check` and `--uninstall`. A missed tick runs at the next wake.
+
+---
+
+## 4. Measurements behind the choices (2026-12-28)
+
+### 4.1 The earlier Qwen result was a bad test
+
+The first replay scored Qwen's keep-or-drop at 46% against what the writers published. An Opus control on the
+same 80 headline-only cases scored 44%, and the two models agreed with each other on 89%. The key was wrong:
+writers drop real developments for space, and that was counted as "duplicate".
+
+### 4.2 Embedding benchmark
+
+515 English feed items from the last 14 days and 797 indexed stories. The top 130 pairs of each of 11
+configurations were pooled (290 pairs) and labelled by two independent Opus raters, who agreed on 97%. 282 agreed
+pairs form the key: 58 same, 109 development, 115 different.
+
+| Model | Precision on duplicates (AP) | Duplicate in top 3 | in top 5 | Items needing a model call |
+|---|---|---|---|---|
+| **gte-modernbert-base** | 0.40 | 93% | 98% | **28%** |
+| Qwen3-Embedding-4B | 0.40 | 93% | 97% | 39% |
+| EmbeddingGemma-300m | 0.44 | 93% | 93% | 86% |
+| Qwen3-Embedding-0.6B | 0.39 | 91% | 93% | 34% |
+| mxbai-embed-large | 0.36 | 91% | 93% | 53% |
+| bge-m3 (today's model) | 0.41 | 88% | 93% | 75% |
+| bge-large-en-v1.5 | 0.35 | 88% | 93% | 75% |
+| nomic modernbert-embed | 0.33 | 88% | 93% | 63% |
+| granite-embedding-r2 | 0.32 | 83% | 91% | 40% |
+
+The recall differences at the top are within sampling noise (58 duplicates). The choice rests on the last column,
+size and speed. The last column uses each model's own cut-off, set at its lowest-scoring duplicate.
+
+`bge-m3` running locally reproduces the Worker's stored vectors (cosine ≥ 0.9993 on all 797 stories), so it
+remains a drop-in fallback if one shared vector space is ever wanted.
+
+### 4.3 Cascade
+
+| Check | Result |
+|---|---|
+| Cut-off 0.72 on labelled pairs | keeps 100% of duplicates and 100% of developments |
+| Cut-off tuned on half the duplicates (minimum − 0.02), tested on the other half | misses 0.4% on average, 3.4% at the 95th percentile |
+| Qwen, reasoning on, 90 pairs (30 per label) | 25 of 26 `same` answers right; finds 25 of 30 duplicates; 1 answer cut off |
+| Qwen, reasoning off, the same 90 pairs | 17 of 18 `same` answers right; finds 17 of 30 duplicates |
+| Qwen, reasoning off, all 282 pairs | 35 of 40 `same` answers right (35 of 38 with the different-document guard); finds 35 of 58 |
+| What it misses | reactions and interviews around one event, which it calls `development`; nothing is dropped by that error |
+| Load on 28 December | 128 English items in 24 hours, about 75 calls, about 2 minutes of model time in the day |
+
+Limits: these are the hardest pairs by construction, one holiday-period day of feeds, and labels from one model
+family. S2 reruns the reasoning-on test on all 282 pairs. The cut-off for this table was chosen on the same pairs.
+
+### 4.4 Coverage
+
+- 60 feeds tried, 48 answered. 31 of those support cheap re-checks (HTTP 304).
+- **English only caps the reach.** At most 26% of the News stories published in November and December came from a
+  domain with an English feed (37% across all desks). The rest is mostly admin.ch, SRF, Le Temps, RFI and RTS.
+- Busy feeds roll over within a day (Al Jazeera shows 25 items, all from today), so a long sleep loses items.
+
+---
+
+## 5. Gate from shadow to live
+
+Two weeks of hourly ticks, then all of:
+
+- At least 95% of `same` decisions are right, over all of them or a random 100. (The benchmark gives 25 of 26 on hard
+  pairs, too few to call it met.)
+- No published story was marked `same` or `stale` by the lane while being genuinely new.
+- 95% of ticks finish within 2 minutes, with no memory-pressure event in mlxctl during a tick.
+- Watch: every synthetic test item fires, and no real item fires wrongly.
+
+After the gate, the lane's output goes to the writers as a desk sheet in git (designed then, on shadow data), and
+the owner disables the cloud Watch trigger. Disabled, not deleted: that is the rollback.
+
+---
+
+## 6. Slices (one agent, this branch, in order)
+
+Run `python3 -m unittest discover -s tools/tests` before every commit. Nothing is pushed or merged by the agent.
+
+- **S1 — feeds and mechanical stage.** `feeds.yml`, the `feeds.py` extension, polling, `lane.db`, `mech.py`. Done
+  when two ticks in a row on live feeds judge nothing twice.
+- **S2 — embeddings and judge.** `embed.py` with its pinned environment, `judge.py`, and the 290 labelled pairs as a
+  fixture with `bench.py`. Done when `bench.py` reproduces §4.3.
+- **S3 — report and install.** `lane.py report`, `install.sh`, runbook in `ARCHITECTURE.md`. Done when the shadow
+  job runs unattended for a day.
+- **S4 — Watch.** The two new fields, `watch.py`, a synthetic feed for tests. Done when a synthetic item fires in a
+  temporary repository and a repeat of it does not.
+- **S5 — topics.** Tagging `new` and `development` items with the 11 beats (98% shared a topic with the published
+  tags in the first replay). After the shadow period starts.
+- One cold review of the whole branch before the owner merges.
+
+---
+
+## 7. Open for the owner
+
+1. **The two existing watches.** Proposal: point `meteoswiss-inca` at the MeteoSwiss open-data repository's commit
+   feed on GitHub (it answers today). Retire `smoke-test-anthropic-opus-4`: it checks a standing fact, which RSS
+   cannot announce. The synthetic feed test and a heartbeat replace it.
+2. **German and French feeds.** Out for now, as decided. They need a multilingual embedding model; `bge-m3` is ready
+   for that.
+
+## 8. Later phases
+
+**Phase 2, choose the writer:** candidates replay the frozen inputs of §3.6 and are compared with the published
+edition. **Phase 3, switch desk by desk,** with the cloud Claude run as standby. Each gets its own plan.
+
+## 9. Out of scope
+
+Web search; moving the writers or the evaluator; changing the cloud dedupe, its thresholds or stored vectors; any
+change to the bridge; a resident service.
