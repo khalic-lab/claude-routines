@@ -21,8 +21,8 @@ via RemoteTrigger and `routines/watch.md` mirrors it byte-for-byte in spirit (AS
 
 | Routine | prompt file | trigger_id | cron (stored as `CRON_TZ=Europe/Zurich`, so UTC moves with DST) | model | shim? |
 |---|---|---|---|---|---|
-| News | `news.md` | `trig_012KfuF2Fc8KxNRS9KT1iuYb` | `0 12 * * *` (12:00 Zurich, daily; 10:00 UTC summer / 11:00 winter) | `claude-opus-5-6` | yes |
-| AI/ML | `ai-ml.md` | `trig_01QVL6eSmHTUrmnSLHrpNN9Q` | `0 12 * * 2,5` (12:00 Zurich, Tue+Fri — same slot as News; publish.py resolves the registry.yml race) | `claude-opus-5-6` | yes |
+| News | `news.md` | `trig_012KfuF2Fc8KxNRS9KT1iuYb` | `30 5 * * *` (05:30 Zurich, daily; 03:30 UTC summer / 04:30 winter) | `claude-opus-5-6` | yes |
+| AI/ML | `ai-ml.md` | `trig_01QVL6eSmHTUrmnSLHrpNN9Q` | `0 12 * * 2,5` (12:00 Zurich, Tue+Fri) | `claude-opus-5-6` | yes |
 | Science | `science.md` | `trig_01YLiCr5YJ2XNh2QyPbkyzQP` | `0 17 * * 3` (17:00 Zurich, Wed) | `claude-opus-5-6` | yes |
 | Weekend Deep Read | `weekend.md` | `trig_01XKzge4DxP6wTjLwtkoYeqj` | `30 9 * * 6` (09:30 Zurich, Sat) | `claude-opus-5-6` | yes |
 | Sports | `sports.md` | `trig_01PfmuHXkgjhZREW6XfztZrb` | `0 9 * * 1` (09:00 Zurich, Mon) | `claude-sonnet-5-6` | yes |
@@ -33,7 +33,7 @@ via RemoteTrigger and `routines/watch.md` mirrors it byte-for-byte in spirit (AS
 > Enable the trigger again when there is a watch. Its cron stays in the table.
 >
 > **Retired 2026-06-29** (trigger IDs REUSED above): `morning-overview.md` → retargeted to **News** (daily,
-> CH+world — evening until 2026-07-03, midday since); `cyber-papers.md` → retargeted to **Science** (weekly Wed, non-AI science). Security
+> CH+world — evening until 2026-07-03, midday until 2026-12-28, 05:30 since); `cyber-papers.md` → retargeted to **Science** (weekly Wed, non-AI science). Security
 > dropped pipeline-wide; the old consolidated evening email and the AI/ML/science split are gone. The
 > Markets trigger (`trig_01GBugAS5qw88yQK3tv8kKWx`) remains disabled.
 

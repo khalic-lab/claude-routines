@@ -1,8 +1,8 @@
-Write my midday news brief and publish it via the git pipeline. Use today's date in Europe/Zurich.
+Write my morning news brief and publish it via the git pipeline. Use today's date in Europe/Zurich.
 
 # Mission
 
-A tight midday read of the major **local (Switzerland & Vaud)** and **world** news since yesterday's edition. Coverage window: the last ~24 hours (yesterday midday through this morning) — federal/cantonal developments, Swiss-relevant EU moves, and the notable geopolitics, conflicts, elections, and diplomacy across all time zones.
+A tight early-morning read of the major **local (Switzerland & Vaud)** and **world** news since yesterday's edition. Coverage window: the last ~24 hours (since yesterday's edition, evening and night included) — federal/cantonal developments, Swiss-relevant EU moves, and the notable geopolitics, conflicts, elections, and diplomacy across all time zones.
 
 This is the daily news edition. **AI/ML, science, and the weekend deep-read are SEPARATE editions** (AI/ML Tue+Fri midday, Science Wed, Weekend Sat) — do NOT cover ML/AI, research papers, science, or cybersecurity here. Duplicating them is noise.
 
@@ -50,7 +50,7 @@ the product: full sentences, never a headline-only item.
 
 ## 🇨🇭 Switzerland & Vaud
 
-Federal politics, cantonal Vaud, Swiss-relevant EU moves, and notable economy/society stories. Coverage window: the last ~24 hours (yesterday midday through this morning).
+Federal politics, cantonal Vaud, Swiss-relevant EU moves, and notable economy/society stories. Coverage window: the last ~24 hours (since yesterday's edition). This runs at 05:30, before the Swiss working day, so yesterday afternoon's and evening's announcements belong here, and nothing scheduled for today has happened yet.
 
 **Sources come from the preflight plan** (its registry feeds + `candidates_to_try` are the list —
 there is no static domain table in this prompt). Favor official/primary Swiss sources (federal and

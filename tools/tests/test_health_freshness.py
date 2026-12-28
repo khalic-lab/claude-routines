@@ -101,8 +101,8 @@ class OverdueTest(unittest.TestCase):
         self.assertEqual([(g["key"], g["reason"]) for g in got], [("news|2026-11-28", "no-run")])
 
     def test_grace_hides_a_slot_that_is_too_recent(self):
-        self.assertEqual(freshness.overdue(self.root, zt(2026, 11, 28, 13, 59)), [])
-        self.assertEqual(len(freshness.overdue(self.root, zt(2026, 11, 28, 14, 0))), 1)
+        self.assertEqual(freshness.overdue(self.root, zt(2026, 11, 28, 7, 29)), [])
+        self.assertEqual(len(freshness.overdue(self.root, zt(2026, 11, 28, 7, 30))), 1)
 
     def test_measured_edition_without_post_is_lost(self):
         self._usage("news", "2026-11-28T11:06:30Z", edition="2026-11-28-news", stage="publish")
@@ -110,8 +110,8 @@ class OverdueTest(unittest.TestCase):
         self.assertEqual(got[0]["reason"], "lost")
 
     def test_run_near_slot_without_edition_is_no_post(self):
-        self._usage("news", "2026-11-28T11:07:00Z")
-        self._usage("news", "2026-11-26T11:07:00Z")  # a different day's run does not count
+        self._usage("news", "2026-11-28T04:37:00Z")
+        self._usage("news", "2026-11-26T04:37:00Z")  # a different day's run does not count
         got = freshness.overdue(self.root, self.now)
         self.assertEqual(got[0]["reason"], "no-post")
 

@@ -528,9 +528,18 @@ def refresh(repo, lock_age=3600):
     return True
 
 
+def in_hours(span, hour):
+    """Whether `hour` lies in "FROM-TO" (TO not included; the span may pass midnight). None is always."""
+    if not span:
+        return True
+    a, b = (int(x) for x in span.split("-"))
+    return a <= hour < b if a <= b else hour >= a or hour < b
+
+
 def tick(conn, repo, feeds, now, fetch=fetch_feed, embed=run_embedder, ask=judge.ask, ask_topics=topics.ask,
-         ready=judge.ready):
-    """One pass. Every stage commits, so a tick that dies resumes at the item it was on."""
+         ready=judge.ready, models=True):
+    """One pass. Every stage commits, so a tick that dies resumes at the item it was on. Without
+    `models` it only gathers: what the mechanical checks cannot settle stays open for a later tick."""
     t0 = time.time()
     entries, polled = poll(conn, feeds, now, fetch=fetch)
     ingest(conn, feeds, entries, now)
@@ -538,6 +547,13 @@ def tick(conn, repo, feeds, now, fetch=fetch_feed, embed=run_embedder, ask=judge
     stories = published_stories(repo, now)
     nominated = stage_mechanical(conn, stories, now)
     conn.commit()
+    if not models:
+        state.prune(conn, now)
+        conn.commit()
+        waiting = conn.execute("SELECT COUNT(*) FROM items WHERE status=?", (state.PENDING,)).fetchone()[0]
+        log("feeds: %(ok)d read, %(unchanged)d unchanged, %(failed)d failed, %(waiting)d waiting" % polled
+            + " | gathering only: %d items wait for the night | %.1f s" % (waiting, time.time() - t0))
+        return {}
     asked = stage_compare(conn, stories, now, nominated, embed=embed, ask=ask, ready=ready)
     conn.commit()
     tagged = stage_topics(conn, feeds, now, asked["secs"], ask=ask_topics, ready=ready)
@@ -568,7 +584,7 @@ def cmd_tick(a):
         conn = state.connect(a.db)
         try:
             feeds = load_feeds(a.feeds or os.path.join(_REPO, "sources", "feeds.yml"))
-            tick(conn, a.repo, feeds, now)
+            tick(conn, a.repo, feeds, now, models=in_hours(a.model_hours, time.localtime().tm_hour))
             if a.desk:
                 import desk_sheet
                 desk_sheet.write_due(conn, a.repo, feeds, now, a.desk)
@@ -618,6 +634,8 @@ def main(argv=None):
     one.add_argument("--refresh", action="store_true",
                      help="first hard-reset --repo to its origin's main (the lane's private clone only)")
     one.add_argument("--desk", help="folder for the desk sheets of the editions that start within two hours")
+    one.add_argument("--model-hours", metavar="FROM-TO", help="use the two models only in these local hours,"
+                     " such as 1-6; other ticks only gather (default: always)")
     one.set_defaults(fn=cmd_tick)
     sub.add_parser("status", help="what the state file holds").set_defaults(fn=cmd_status)
     rep = sub.add_parser("report", help="what the lane decided, against what was published")

@@ -1,10 +1,13 @@
 # PLAN — Local first: an RSS lane with a three-stage cascade, for dedupe and Watch
 
-**Date:** 2026-12-28 · **Status:** S1–S3 built on the branch; shadow job installed 2026-12-28, so the gate (§5) is due about 2027-01-11; S5 built; S4 open · **Branch:** `local-first-phase1`
+**Date:** 2026-12-28 · **Status:** live for News since 2026-12-28 (§5); S1–S3 and S5 built; S4 open · **Branch:** `local-first-phase1`
 
 **Owner's direction (Rafael, 2026-12-28):** move Watch and dedupe to the MacBook Pro, on Qwen 4 for now. No web
 search: react to RSS only. "First mechanical dedupe, then embeddings, then and only then the model."
 Local embeddings, chosen for the job. English only for now. Shadow first.
+
+**What it serves:** one place for news instead of doomscrolling, Reddit included (`CLAUDE.md`, Purpose). The lane's part
+is coverage: a story no feed carries, or one that a wrong `same` hides, breaks that promise.
 
 Implementers build to §1–§3 and do not relitigate §0. Where a contract is silent, pick the simplest
 stdlib answer and say so in the commit message.

@@ -8,6 +8,12 @@
 > grant (Rafael, 2026-07-10: append-only, real reader feedback only, never a single bare tap);
 > every other edit is Rafael's. Keep it short, concrete, and in plain language.
 
+## What this is for
+- **This is the reader's only contact point with news, Reddit included.** It exists so they stay up to date without
+  doomscrolling and without checking one source against another. They will not see a story somewhere else.
+- So never leave out a major story because "everyone has seen it", and never point to a source for the rest: say it here.
+- And let it end. Fewer, complete stories beat a long list; nothing is there to keep them reading.
+
 ## Who the reader is
 - Based in **Switzerland** (Europe/Zurich); cares about Swiss federal/cantonal politics and how
   EU–CH relations (Bilaterals III, free movement) actually affect life and work here.
