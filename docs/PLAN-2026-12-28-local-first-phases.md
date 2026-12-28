@@ -247,7 +247,7 @@ Run `python3 -m unittest discover -s tools/tests` before every commit. Nothing i
   fixture with `bench.py`. Done when `bench.py` reproduces §4.3.
 - **S3 — report and install.** `lane.py report`, `install.sh`, runbook in `ARCHITECTURE.md`. Done when the shadow
   job runs unattended for a day.
-- **S4 — Watch.** The two new fields, `watch.py`, a synthetic feed for tests. Done when a synthetic item fires in a
+- **S4 — Watch (when there is a watch to build it for).** The two new fields, `watch.py`, a synthetic feed for tests. Done when a synthetic item fires in a
   temporary repository and a repeat of it does not.
 - **S5 — topics.** Tagging `new` and `development` items with the 11 beats (98% shared a topic with the published
   tags in the first replay). After the shadow period starts.
@@ -257,9 +257,8 @@ Run `python3 -m unittest discover -s tools/tests` before every commit. Nothing i
 
 ## 7. Open for the owner
 
-1. **The two existing watches.** Proposal: point `meteoswiss-inca` at the MeteoSwiss open-data repository's commit
-   feed on GitHub (it answers today). Retire `smoke-test-anthropic-opus-4`: it checks a standing fact, which RSS
-   cannot announce. The synthetic feed test and a heartbeat replace it.
+1. ~~The two existing watches.~~ Both removed on 2026-12-28 at the owner's request (`meteoswiss-inca` was legacy,
+   `smoke-test-anthropic-opus-4` was a test). `watches.yml` is empty, so S4 waits for the first watch worth having.
 2. **German and French feeds.** Out for now, as decided. They need a multilingual embedding model; `bge-m3` is ready
    for that.
 
