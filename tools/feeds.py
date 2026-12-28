@@ -106,7 +106,12 @@ def _html_entities_to_xml(raw):
     return re.sub(rb"&([A-Za-z][A-Za-z0-9]*);", repl, raw)
 
 
-def _items_xml(raw):
+# Where a feed keeps an item's description, best first (`encoded` and `content` hold the article).
+_SUMMARY_TAGS = ("description", "summary", "encoded", "content")
+
+
+def _entries_xml(raw):
+    """One dict of raw strings per item: title, link, date, guid, summary, announce."""
     try:
         root = ET.fromstring(raw)
     except ET.ParseError:
@@ -116,8 +121,11 @@ def _items_xml(raw):
         if _local(el.tag) not in ("item", "entry"):
             continue
         title = link = date = ""
+        extra = {}
         for ch in el:
             name = _local(ch.tag)
+            if name in _SUMMARY_TAGS or name in ("guid", "id", "identifier", "announce_type"):
+                extra[name] = extra.get(name) or _text(ch)
             if name == "title":
                 title = _text(ch)
             elif name == "link":
@@ -132,7 +140,10 @@ def _items_xml(raw):
             elif name == "guid" and not link and ch.get("isPermaLink", "true") != "false":
                 link = _text(ch)
         if title or link:
-            out.append((title, link, date))
+            out.append({"title": title, "link": link, "date": date,
+                        "guid": extra.get("guid") or extra.get("id") or extra.get("identifier") or "",
+                        "summary": next((extra[t] for t in _SUMMARY_TAGS if extra.get(t)), ""),
+                        "announce": extra.get("announce_type") or ""})
     return out
 
 
@@ -145,7 +156,7 @@ def _str(v):
     return html.unescape(re.sub(r"<[^>]+>", "", str(v)))
 
 
-def _items_json(raw):
+def _entries_json(raw):
     """JSON Feed ({"items": [...]}) or a bare array of posts (WordPress /wp-json/wp/v2/posts)."""
     data = json.loads(raw)
     items = data if isinstance(data, list) else (data.get("items") if isinstance(data, dict) else None)
@@ -154,23 +165,57 @@ def _items_json(raw):
     out = []
     for it in items:
         if isinstance(it, dict):
-            out.append((_str(it.get("title")),
-                        _str(it.get("url") or it.get("external_url") or it.get("link")),
-                        _str(it.get("date_published") or it.get("date_modified")
-                             or it.get("date_gmt") or it.get("date"))))
+            out.append({"title": _str(it.get("title")),
+                        "link": _str(it.get("url") or it.get("external_url") or it.get("link")),
+                        "date": _str(it.get("date_published") or it.get("date_modified")
+                                     or it.get("date_gmt") or it.get("date")),
+                        "guid": _str(it.get("id") or it.get("guid")),
+                        "summary": _str(it.get("summary") or it.get("content_text")
+                                        or it.get("excerpt") or it.get("content_html")
+                                        or it.get("content")),
+                        "announce": ""})
     return out
 
 
-def read_items(path):
-    """[(title, url, aware datetime | None)] from one saved feed file. Raises ValueError."""
+def _read_rows(path):
     with open(path, "rb") as fh:
         raw = fh.read()
     head = raw.lstrip()[:1]
     try:
-        rows = _items_json(raw) if head in (b"{", b"[") else _items_xml(raw)
+        return _entries_json(raw) if head in (b"{", b"[") else _entries_xml(raw)
     except (ET.ParseError, ValueError) as exc:
         raise ValueError("not a feed (%s)" % str(exc).split("\n")[0][:80])
-    return [(re.sub(r"\s+", " ", t).strip(), clean_url(u), parse_date(d)) for t, u, d in rows]
+
+
+def read_items(path):
+    """[(title, url, aware datetime | None)] from one saved feed file. Raises ValueError."""
+    return [(re.sub(r"\s+", " ", r["title"]).strip(), clean_url(r["link"]), parse_date(r["date"]))
+            for r in _read_rows(path)]
+
+
+_ARXIV_LEAD = re.compile(r"^arXiv:\S+\s+Announce Type:\s*(\S+)\s+Abstract:\s*", re.I)
+
+
+def _plain(s, cap):
+    """Description text without markup, one line, at most `cap` characters."""
+    s = html.unescape(re.sub(r"<[^>]+>", " ", s or ""))
+    return re.sub(r"\s+", " ", s).strip()[:cap]
+
+
+def read_entries(path, summary_max=2000):
+    """What read_items gives plus the fields the local lane needs, as dicts: title, url, date,
+    guid, summary (plain text), announce (arXiv: new, cross, replace, replace-cross).
+
+    Reads one more date shape than read_items: science.org writes `2026-12-24 T02:00:00 Z`."""
+    out = []
+    for r in _read_rows(path):
+        lead = _ARXIV_LEAD.match(r["summary"])
+        out.append({"title": _plain(r["title"], 400), "url": clean_url(r["link"]),
+                    "date": parse_date(r["date"]) or parse_date(re.sub(r"\s+(?=[TZ])", "", r["date"])),
+                    "guid": r["guid"].strip(),
+                    "summary": _plain(r["summary"][lead.end():] if lead else r["summary"], summary_max),
+                    "announce": (r["announce"] or (lead.group(1) if lead else "")).lower()})
+    return out
 
 
 def cmd_titles(a):
