@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Measure the lane's stages on 290 labelled pairs and 300 labelled items, all real.
+"""Measure the lane's stages on 548 labelled pairs and 300 labelled items, all real.
 
     bench.py embed                      how many duplicates and developments pass the cut-off
     bench.py judge [--per-label N]      the model's answers against the labels, one pair at a time
     bench.py topics                     the topics of 300 feed items against two raters'
 
-The pairs (tools/tests/fixtures/local_pairs.jsonl) are the closest ones found among 515 feed items
-and 797 published stories in November and December 2026, so they are harder than a normal day.
-Two raters labelled them blind; `label` is null where they disagreed, and those pairs are skipped.
+The pairs (tools/tests/fixtures/local_pairs.jsonl) come from 515 feed items and 797 published stories of
+November and December 2026. The first 290 are the closest ones by eleven embedding models, so they say
+nothing about duplicates that no embedding finds. The rest ("by": "reading") were found by readers who
+went through two weeks of items without any scores, plus 45 close pairs they had not linked. Two raters labelled them blind; `label` is null where they disagreed, and those pairs are skipped.
 The 300 items (local_topics.jsonl) are what the lane first saw on 2026-12-28, labelled blind by two raters.
 Run it after changing the embedding model, the cut-off, the prompt or the resident model.
 """
@@ -49,10 +50,12 @@ def bench_embed(pairs):
     vecs = {k: lane._unpack(v) for k, v in lane.run_embedder(sorted(texts.items())).items()}
     kept, total = collections.Counter(), collections.Counter()
     for p in pairs:
-        total[p["label"]] += 1
-        kept[p["label"]] += math.sumprod(vecs["%da" % p["id"]], vecs["%db" % p["id"]]) >= lane.COMPARE_MIN
-    for label in judge.LABELS:
-        print("%-12s at or above %.2f: %d of %d" % (label, lane.COMPARE_MIN, kept[label], total[label]))
+        k = (p.get("by", "embeddings"), p["label"])
+        total[k] += 1
+        kept[k] += math.sumprod(vecs["%da" % p["id"]], vecs["%db" % p["id"]]) >= lane.COMPARE_MIN
+    for by, label in sorted(total):
+        print("found by %-10s %-12s at or above %.2f: %d of %d"
+              % (by, label, lane.COMPARE_MIN, kept[by, label], total[by, label]))
     return 0
 
 

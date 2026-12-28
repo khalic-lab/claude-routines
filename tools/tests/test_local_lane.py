@@ -358,8 +358,8 @@ class CompareTest(LaneCase):
         self.tick({"b": ok(*entries)}, NOW + dt.timedelta(hours=kw.get("after", 1)))
         return self.rows()
 
-    def test_the_cut_off_is_0_72(self):
-        self.near = {"Just under": 0.715, "Just over": 0.725}
+    def test_the_cut_off_is_0_70(self):
+        self.near = {"Just under": 0.695, "Just over": 0.705}
         self.second_tick(entry("Just under", "https://b.org/1", hours_ago(2)),
                          entry("Just over", "https://b.org/2", hours_ago(1)))
         self.assertEqual(self.asked, [("Base", "Just over")])
@@ -384,11 +384,11 @@ class CompareTest(LaneCase):
         self.assertEqual((self.asked, r["Near 2"]["unjudged"]), ([("Base", "Near 1")], 1))
 
     def test_nothing_close_is_new_without_the_model(self):
-        self.near = {"Far": 0.71}
+        self.near = {"Far": 0.69}
         r = self.second_tick(entry("Far", "https://b.org/1", hours_ago(1)))["Far"]
         self.assertEqual((r["status"], r["stage"], r["unjudged"]), (state.NEW, "embeddings", 0))
         self.assertEqual(self.asked, [])
-        self.assertAlmostEqual(r["score"], 0.71, places=2)
+        self.assertAlmostEqual(r["score"], 0.69, places=2)
 
     def test_close_pair_takes_the_models_label(self):
         for label in ("same", "development"):

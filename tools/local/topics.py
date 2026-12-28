@@ -2,8 +2,8 @@
 
 Two steps. A feed that only ever covers one topic says so in sources/feeds.yml, and its items take
 that. Every other item is one short question to the local model, without reasoning (about 0.5 s).
-There is no embedding step. The best one tried, a linear classifier trained on labelled feed items, gets
-83% of the main topics right, and 70% on feeds with mixed topics; the model gets 94% and 89%
+There is no embedding step. The best one tried, Qwen3-Embedding-4B told to classify by topic and trained on
+labelled feed items, gets 82% of the main topics right on feeds with mixed topics; the model gets 89%
 (docs/PLAN-2026-12-28-local-first-phases.md, 4.4).
 
 ask() never raises. Its Verdict's label is the topics joined by a comma, the best one first, or

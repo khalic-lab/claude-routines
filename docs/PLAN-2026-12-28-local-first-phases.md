@@ -49,7 +49,7 @@ stdlib answer and say so in the commit message.
                       │ no
                       ▼
  2 EMBEDDINGS    nearest earlier items, last 30 days
-                 none at or above 0.72, and none
+                 none at or above 0.70, and none
                  with the same title or cited paper? ──► new
                       │ up to 3 candidates
                       ▼
@@ -130,7 +130,7 @@ settled, later items are compared with its copies too.
 - **Pooling trap:** `mlx-embeddings` applies `classifier_pooling` (mean) to ModernBERT models. This
   model needs the CLS token. Read the raw hidden state, take position 0, normalise. A golden-vector test
   pins the result.
-- Neighbours: earlier items within 30 days, cosine ≥ 0.72, top 3. Brute force over a few thousand vectors.
+- Neighbours: earlier items within 30 days, cosine ≥ 0.70, top 3. Brute force over a few thousand vectors.
 
 ### 3.4 Stage 3, model — `tools/local/judge.py`
 
@@ -229,12 +229,33 @@ size and speed. The last column uses each model's own cut-off, set at its lowest
 `bge-m3` running locally reproduces the Worker's stored vectors (cosine ≥ 0.9993 on all 797 stories), so it
 remains a drop-in fallback if one shared vector space is ever wanted.
 
+**A key the embedders did not choose.** The pairs above are the ones these models rank highest, so a duplicate they all
+miss is not in the key. Four Opus readers therefore went through two weeks (879 entries) without any scores and listed
+every link they saw. They found all 50 known duplicates that involve a feed item, and 213 new pairs. Two raters labelled
+those blind, mixed with known pairs and decoys, and agreed on 278 of 291. The key now has 91 `same` pairs in those two
+weeks, and 46 entries repeat an earlier one. What counts is whether an item gets at least one of
+its duplicates shown to the model:
+
+| Model | Size on disk | Repeats caught, at 300 questions for 515 items |
+|---|---|---|
+| Harrier-OSS 27B (4-bit) | 54 GB (17 GB in memory) | 45 of 46 |
+| Qwen3-Embedding-8B, Qwen3-Embedding-4B | 10 GB, 2 GB | 44 of 46 |
+| **gte-modernbert-base** | 0.3 GB | **44 of 46; 43 at the old cut-off 0.72, 45 at 0.70 (353 questions)** |
+| gte on the title plus a line about the event written by the resident Qwen | – | 44 of 46 |
+| bge-m3, EmbeddingGemma 300m | – | 38 of 46 |
+| EmbeddingGemma 2 | 1.5 GB | 34 of 46 |
+
+So a bigger embedder with more world knowledge adds at most one item, and the cut-off went from 0.72 to 0.70. The item
+still missed needs that knowledge: "M 5.4 - 75 km ENE of Dingxi, China" is the "Gansu earthquake". The resident Qwen does
+match the two once it is shown them.
+
 ### 4.3 Cascade
 
 | Check | Result |
 |---|---|
-| Cut-off 0.72 on labelled pairs | keeps 100% of duplicates and 100% of developments |
-| Cut-off tuned on half the duplicates (minimum − 0.02), tested on the other half | misses 0.4% on average, 3.4% at the 95th percentile |
+| Cut-off 0.70 on the pairs the embedders chose | keeps all 58 duplicates and all 109 developments |
+| Cut-off 0.70 on the pairs the readers found | keeps 25 of 41 duplicates and 71 of 149 developments; most of the rest belong to items that reach another duplicate |
+| Qwen, both votes, on those 41 duplicates | 14 `same`, 21 `development`, 6 `different`; the last two are nearly all reactions to an event |
 | Qwen, reasoning on, all 282 pairs | 48 of 56 `same` answers right with the different-document guard; finds 48 of 58 duplicates |
 | Qwen, reasoning off, all 282 pairs | 35 of 38 `same` answers right with the guard; finds 35 of 58 |
 | **Both must say `same` (what is built)** | **33 of 36 right; finds 33 of 58; none of the 109 developments is called `same`** |
@@ -265,6 +286,10 @@ which shows the rules are clear, not that the labels are true: both raters are t
 | Embeddings, vote of the ten nearest published stories | 58%; 49% of the 164 from feeds with mixed topics |
 | Embeddings, linear classifier trained on published stories | 67%; 60% of the 164 |
 | Embeddings, the same trained on labelled feed items too (ten-fold) | 83%; 70% of the 164 |
+| Qwen3-Embedding-0.6B told to classify by topic: vote / with labelled items | 82% / 88%; 70% / 78% of the 164 |
+| Qwen3-Embedding-4B, the same | 83% / 90%; 76% / 82% of the 164 |
+| Qwen3-Embedding-8B, the same | 83% / 90%; 74% / 82% of the 164 |
+| Harrier-OSS 27B, the same, with labelled items | 80% of the 164 |
 | Qwen, no reasoning, all 299 items | 280 (94%); 291 (97%) counting a rater's second topic |
 | **Feed's own topic, then Qwen (what is built)** | **281 of 299: all 135 settled by feed, 146 of the 164 left to Qwen (89%)** |
 | Time | mean 0.4 s per item, 5 s for the few asked again with reasoning |
@@ -274,15 +299,21 @@ Most of Qwen's misses swap the two topics of an item that has both (science and 
 Why embeddings do worse was checked in three places:
 
 - **The embedder is right.** On 160 texts our vectors match the reference PyTorch implementation (cosine 1.0000).
-- **The model is not the cause.** Eleven embedding models, up to `qwen3-embedding-4b`, get 46–62% from the vote among
-  published stories on 219 of the items, and 82–87% once trained on labelled feed items as well.
-- **The examples were wrong.** Published stories do not resemble feed items: 28 are about sport, and most papers are
-  about AI. With feed items as examples the result rises from 58% to 83%, which is still below Qwen, most of all on
-  the feeds with mixed topics (70% against 89%). So topics skip stage 2.
+- **The model was not told the task.** The first comparison gave no model a topic instruction. With one ("Classify the
+  news item by its main topic"), the 0.6B Qwen embedder goes from 51% to 82% on the vote among published stories. Its
+  4B and 8B siblings add one point, and the 27B Harrier does no better, so the instruction matters and the size hardly
+  does. `gte-modernbert-base` takes no instruction.
+- **The examples were wrong too.** Published stories do not resemble feed items: 28 are about sport, and most papers are
+  about AI. Labelled feed items as extra examples lift every model.
+
+By itself no embedder reaches Qwen on the feeds with mixed topics (82% against 88–89%). One before Qwen would help a
+little: if Qwen3-Embedding-4B settles the half it is surest of, 286 of 299 are right instead of 280 (on the mixed feeds
++3.4 points, 90% interval 0.6 to 6.5; that half was chosen on the same items). That is not built: it adds a second model
+and a set of examples to maintain for about six items in 300. The topic line in the report (§5) shows whether it is needed.
 
 The check also found bylines, citations and boilerplate in the descriptions (51 of the 300 texts). Removing them does
 not change the topics, but it does matter for dedupe: the citation line every PNAS item carries put two unrelated
-items (a retrospective and the issue's table of contents) at 0.75, above the 0.72 cut-off. Without it they are at 0.55.
+items (a retrospective and the issue's table of contents) at 0.75, above the cut-off. Without it they are at 0.55.
 
 ### 4.5 Coverage
 
@@ -315,7 +346,7 @@ Run `python3 -m unittest discover -s tools/tests` before every commit. Nothing i
 
 - **S1 — feeds and mechanical stage.** `feeds.yml`, the `feeds.py` extension, polling, `lane.db`, `mech.py`. Done
   when two ticks in a row on live feeds judge nothing twice.
-- **S2 — embeddings and judge.** `embed.py` with its pinned environment, `judge.py`, and the 290 labelled pairs as a
+- **S2 — embeddings and judge.** `embed.py` with its pinned environment, `judge.py`, and the labelled pairs as a
   fixture with `bench.py`. Done when `bench.py` reproduces §4.3.
 - **S3 — report and install.** `lane.py report`, `install.sh`, runbook in `ARCHITECTURE.md`. Done when the shadow
   job runs unattended for a day.

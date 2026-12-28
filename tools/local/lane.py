@@ -55,7 +55,7 @@ FETCH_TIMEOUT = 25
 MAX_BYTES = 20_000_000    # one feed; the largest seen is under 2 MB
 BACKOFF = dt.timedelta(hours=6)
 PACE_SECONDS = {"export.arxiv.org": 4}   # same pace as tools/fetch.py
-COMPARE_MIN = 0.72        # below this cosine two items are unrelated (plan, 4.3)
+COMPARE_MIN = 0.70        # below this cosine two items are unrelated (plan, 4.3)
 NEIGHBOURS = 3
 SHARED_BY = 3            # a link this many entries of one answer share is not an item's own
 TOPIC_HOURS = 48         # an item still without topics after this stays without
