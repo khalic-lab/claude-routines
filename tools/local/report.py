@@ -1,0 +1,65 @@
+"""The shadow report: what the lane decided, in a form a person can check.
+
+Three questions, one section each:
+    1. What did each stage settle, and what did the model cost?
+    2. Is every `same` right? Both titles are shown. A wrong one is the error that loses a story.
+    3. Of the stories the writers published, which had the lane seen, and did it call any of them
+       `same` or `stale`? Those are listed one by one, because they are the possible losses.
+"""
+import mech
+import state
+
+
+def _title(conn, by_ref, ref):
+    if ref in by_ref:
+        s = by_ref[ref]
+        return "[published %s] %s" % (s["at"].date(), s["title"])
+    row = conn.execute("SELECT feed, title, at FROM items WHERE id=?", (ref[2:],)).fetchone() if ref else None
+    return "[%s %s] %s" % (row["feed"], row["at"][:16].replace("T", " "), row["title"]) if row else "(no longer stored)"
+
+
+def build(conn, stories, first, last):
+    """The report as text, for items first seen from `first` to `last` (dates, UTC, inclusive)."""
+    span = (first.isoformat(), last.isoformat() + "T99")
+    where = "first_seen >= ? AND first_seen < ?"
+    by_ref = {s["ref"]: s for s in stories}
+    items = conn.execute("SELECT * FROM items WHERE %s ORDER BY at, id" % where, span).fetchall()
+    live = [i for i in items if i["status"] != state.STALE]
+    out = ["Local lane, %s%s (UTC)" % (first, "" if first == last else " to %s" % last), ""]
+
+    out.append("Items first seen: %d, of which %d were already old and count as history." % (
+        len(items), len(items) - len(live)))
+    counts = {}
+    for i in live:
+        counts[(i["stage"] or "waiting", i["status"])] = counts.get((i["stage"] or "waiting", i["status"]), 0) + 1
+    for (stage, status), n in sorted(counts.items(), key=lambda x: ("mechanical embeddings model waiting".find(x[0][0]), x[0][1])):
+        out.append("  %-11s %-12s %d" % (stage, status, n))
+    n, secs, bad = conn.execute(
+        "SELECT COUNT(*), COALESCE(SUM(secs), 0), SUM(label IS NULL) FROM decisions WHERE item IN"
+        " (SELECT id FROM items WHERE %s)" % where, span).fetchone()
+    out.append("  model: %d pairs judged in %.0f s, %d without a label; %d items unjudged"
+               % (n, secs, bad or 0, sum(i["unjudged"] for i in live)))
+
+    same = [i for i in live if i["status"] == state.SAME]
+    out += ["", "Called `same` (%d). A wrong one would have lost a story:" % len(same)]
+    for i in same:
+        out.append("  - [%s %s] %s" % (i["feed"], i["at"][:16].replace("T", " "), i["title"]))
+        how = i["note"] if i["stage"] == "mechanical" else "cosine %.2f, %s" % (i["score"], i["stage"])
+        out.append("      = %s  (%s)" % (_title(conn, by_ref, i["match"]), how))
+
+    todays = [s for s in stories if first <= s["at"].date() <= last]
+    met, lost = 0, []
+    for s in todays:
+        keys = sorted(mech.identity_keys(s["title"], s["summary"], s["url"]))
+        rows = conn.execute("SELECT i.* FROM items i JOIN item_keys k ON k.item = i.id WHERE k.key IN (%s)"
+                            " ORDER BY i.at" % ",".join("?" * len(keys)), keys).fetchall() if keys else []
+        met += bool(rows)
+        # Settled against the published story itself: the writer was first, nothing was lost.
+        if rows and all(r["status"] in (state.SAME, state.STALE) and r["match"] != s["ref"] for r in rows):
+            lost.append((s, rows[0]))
+    out += ["", "Published stories: %d, of which the lane had the same document for %d." % (len(todays), met)]
+    out.append("Published, but `same` or `stale` in the lane (%d):" % len(lost))
+    for s, i in lost:
+        why = i["note"] if i["status"] == state.STALE else "same as " + _title(conn, by_ref, i["match"])
+        out.append("  - %s\n      %s: %s" % (s["title"], i["status"], why))
+    return "\n".join(out)

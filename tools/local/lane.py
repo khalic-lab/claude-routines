@@ -3,6 +3,9 @@
 
     lane.py tick       one pass: poll, then mechanical checks, embeddings, model (in that order)
     lane.py status     what the state file holds
+    lane.py report [--day YYYY-MM-DD] [--days N]
+                       what each stage settled, every `same` with both titles, and how the
+                       stories the writers published look from here
 
 An item reaches a stage only when the one before could not settle it. Verdicts: `stale` (old when
 first seen), `same` (already reported), `development` (a further step in a known story), `new`.
@@ -12,11 +15,18 @@ silently. Shadow mode: it writes its own state file and a log line, nothing in t
 Design and contracts: docs/PLAN-2026-12-28-local-first-phases.md.
 """
 import argparse
+import array
+import base64
 import concurrent.futures
 import datetime as dt
 import fcntl
+import hashlib
+import heapq
+import json
+import math
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -30,7 +40,9 @@ for _p in (_HERE, os.path.dirname(_HERE), os.path.join(_REPO, "tools", "dedup"),
     if _p not in sys.path:
         sys.path.insert(0, _p)
 import dedup  # noqa: E402
+import embed as embedder  # noqa: E402
 import feeds as feedreader  # noqa: E402
+import judge  # noqa: E402
 import mech  # noqa: E402
 import registry  # noqa: E402
 import state  # noqa: E402
@@ -41,6 +53,10 @@ HOSTS_AT_ONCE = 8
 FETCH_TIMEOUT = 25
 BACKOFF = dt.timedelta(hours=6)
 PACE_SECONDS = {"export.arxiv.org": 4}   # same pace as tools/fetch.py
+COMPARE_MIN = 0.72        # below this cosine two items are unrelated (plan, 4.3)
+NEIGHBOURS = 3
+MODEL_BUDGET = 900        # seconds of model time in one tick; what is left waits for the next
+VECTOR_MODEL = "%s@%s" % (embedder.REPO_ID.split("/")[1], embedder.REVISION[:8])
 # The owner's shell points these at a bundle curl rejects, and then every HTTPS request fails.
 _CA_VARS = ("CURL_CA_BUNDLE", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE")
 
@@ -233,9 +249,138 @@ def stage_mechanical(conn, stories, now):
     return settled
 
 
+# --- stages 2 and 3 ------------------------------------------------------------------------
+
+def run_embedder(rows, timeout=600):
+    """{ref: float16 bytes} for [(ref, text)], from a short-lived process in its own environment."""
+    if not rows:
+        return {}
+    run = subprocess.run(["uv", "run", "--quiet", "--locked", "--script", os.path.join(_HERE, "embed.py")],
+                         input="".join(json.dumps({"id": r, "text": t}) + "\n" for r, t in rows),
+                         capture_output=True, text=True, env=clean_env(), timeout=timeout)
+    if run.returncode:
+        raise RuntimeError((run.stderr.strip().splitlines() or ["exit %d" % run.returncode])[-1][:200])
+    out = {}
+    for line in run.stdout.splitlines():
+        rec = json.loads(line)
+        out[rec["id"]] = base64.b64decode(rec["vec"])
+    if set(out) != {r for r, _ in rows}:
+        raise RuntimeError("the embedder answered %d of %d texts" % (len(out), len(rows)))
+    return out
+
+
+def _unpack(blob):
+    return array.array("f", struct.unpack("<%de" % (len(blob) // 2), blob))
+
+
+def attach_vectors(conn, records, embed):
+    """Give each record its vector, computing only those the state file does not hold for this
+    text and this model."""
+    have = {r["ref"]: r for r in conn.execute("SELECT * FROM vectors WHERE model=?", (VECTOR_MODEL,))}
+    todo = []
+    for rec in records:
+        text = dedup.embed_text(rec["title"], rec["summary"])
+        rec["hash"] = hashlib.sha256(text.encode()).hexdigest()[:16]
+        row = have.get(rec["ref"])
+        if row is None or row["text_hash"] != rec["hash"]:
+            todo.append((rec["ref"], text))
+        else:
+            rec["vec"] = _unpack(row["vec"])
+    fresh = embed(todo)
+    for rec in records:
+        if rec["ref"] in fresh:
+            blob = fresh[rec["ref"]]
+            conn.execute("INSERT OR REPLACE INTO vectors (ref, model, text_hash, day, vec) VALUES (?,?,?,?,?)",
+                         (rec["ref"], VECTOR_MODEL, rec["hash"], rec["at"].date().isoformat(), blob))
+            rec["vec"] = _unpack(blob)
+
+
+def item_records(conn, where, args=()):
+    out = []
+    for r in conn.execute("SELECT * FROM items WHERE %s ORDER BY at, id" % where, args).fetchall():
+        keys = conn.execute("SELECT key FROM item_keys WHERE item=?", (r["id"],))
+        out.append({"ref": "i:%d" % r["id"], "id": r["id"], "at": state.parse(r["at"]), "title": r["title"],
+                    "summary": r["summary"] or "",
+                    "docs": {k["key"] for k in keys if k["key"].startswith(("arxiv:", "doi:"))}})
+    return out
+
+
+def neighbours(rec, pool):
+    """The closest earlier items, best first: [(cosine, record)]. Another paper is never one."""
+    query = list(rec["vec"])
+    return heapq.nlargest(NEIGHBOURS, ((math.sumprod(query, p["vec"]), p) for p in pool
+                                       if not mech.distinct_documents(rec["docs"], p["docs"])),
+                          key=lambda x: x[0])
+
+
+def _side(rec):
+    return {"day": rec["at"].date().isoformat(), "title": rec["title"], "summary": rec["summary"]}
+
+
+def stage_compare(conn, stories, now, embed=run_embedder, ask=judge.ask, ready=judge.ready):
+    """Settle the open items: `new` when nothing earlier is close, else what the model says about
+    the closest three. Returns {calls, secs, waiting, unjudged}."""
+    stats = {"calls": 0, "secs": 0.0, "waiting": 0, "unjudged": 0}
+    todo = item_records(conn, "status=?", (state.PENDING,))
+    if not todo:
+        return stats
+    since = state.iso(now - dt.timedelta(days=state.HISTORY_DAYS))
+    pool = [dict(s, docs=mech.doc_ids(s["title"], s["summary"], s["url"])) for s in stories]
+    pool += item_records(conn, "status != ? AND at >= ?", (state.PENDING, since))
+    try:
+        attach_vectors(conn, pool + todo, embed)
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as exc:
+        log("  no embeddings: %s" % str(exc)[:200])
+        for rec in todo:
+            state.settle(conn, rec["id"], state.NEW, "embeddings", now, unjudged=True, note="no embeddings")
+        stats["unjudged"] = len(todo)
+        return stats
+    model_up = None                         # asked once, and only if some item needs the model
+    for n, rec in enumerate(todo):
+        if stats["secs"] > MODEL_BUDGET:
+            stats["waiting"] = len(todo) - n
+            break
+        near = neighbours(rec, pool)
+        close = [x for x in near if x[0] >= COMPARE_MIN]
+        best = near[0] if near else (None, {"ref": None})
+        if not close:
+            state.settle(conn, rec["id"], state.NEW, "embeddings", now, match=best[1]["ref"], score=best[0])
+        else:
+            if model_up is None:
+                model_up, why = ready()
+                if not model_up:
+                    log("  model not used: %s" % why)
+            verdicts = []
+            for score, other in close:
+                if not model_up:
+                    break
+                first, second = sorted((other, rec), key=lambda x: x["at"])
+                v = ask(_side(first), _side(second))
+                stats["calls"] += 1
+                stats["secs"] += v.secs
+                conn.execute("INSERT INTO decisions (item, other, score, label, model, secs, at, note)"
+                             " VALUES (?,?,?,?,?,?,?,?)", (rec["id"], other["ref"], score, v.label, v.model,
+                                                           round(v.secs, 2), state.iso(now), v.note))
+                verdicts.append((v.label, score, other["ref"]))
+                if v.down:
+                    model_up = False
+                    log("  model stopped answering: %s" % v.note)
+                if v.label == state.SAME:
+                    break
+            hit = next((v for want in (state.SAME, state.DEVELOPMENT) for v in verdicts if v[0] == want), None)
+            unjudged = hit is None and (len(verdicts) < len(close) or any(v[0] is None for v in verdicts))
+            stats["unjudged"] += unjudged
+            state.settle(conn, rec["id"], hit[0] if hit else state.NEW, "model", now,
+                         match=hit[2] if hit else best[1]["ref"], score=hit[1] if hit else best[0],
+                         unjudged=unjudged)
+        pool.append(rec)
+        conn.commit()
+    return stats
+
+
 # --- commands ------------------------------------------------------------------------------
 
-def tick(conn, repo, feeds, now, fetch=fetch_feed):
+def tick(conn, repo, feeds, now, fetch=fetch_feed, **stages):
     """One pass. Every stage commits, so a tick that dies resumes at the item it was on."""
     t0 = time.time()
     entries, polled = poll(conn, feeds, now, fetch=fetch)
@@ -244,12 +389,15 @@ def tick(conn, repo, feeds, now, fetch=fetch_feed):
     stories = published_stories(repo, now)
     stage_mechanical(conn, stories, now)
     conn.commit()
+    asked = stage_compare(conn, stories, now, **stages)
+    conn.commit()
     state.prune(conn, now)
     conn.commit()
     got = dict(conn.execute("SELECT status, COUNT(*) FROM items WHERE first_seen=? GROUP BY status",
                             (state.iso(now),)).fetchall())
     log("feeds: %(ok)d read, %(unchanged)d unchanged, %(failed)d failed, %(waiting)d waiting" % polled
         + " | first seen: %d (%s)" % (sum(got.values()), ", ".join("%d %s" % (n, s) for s, n in sorted(got.items())))
+        + " | model: %(calls)d calls, %(secs).1f s, %(unjudged)d unjudged, %(waiting)d waiting" % asked
         + " | %.1f s" % (time.time() - t0))
     return got
 
@@ -288,6 +436,20 @@ def cmd_status(a):
     return 0
 
 
+def cmd_report(a):
+    import report
+    end = dt.date.fromisoformat(a.day) if a.day else dt.datetime.now(dt.timezone.utc).date()
+    if not os.path.exists(a.db):
+        log("no state yet at %s" % a.db)
+        return 0
+    conn = state.connect(a.db)
+    stories = published_stories(a.repo, dt.datetime(end.year, end.month, end.day, 23, tzinfo=dt.timezone.utc),
+                                days=max(a.days, state.HISTORY_DAYS))
+    log(report.build(conn, stories, end - dt.timedelta(days=a.days - 1), end))
+    conn.close()
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--db", default=state.DEFAULT_DB, help="state file")
@@ -296,6 +458,10 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("tick", help="one pass over the feeds").set_defaults(fn=cmd_tick)
     sub.add_parser("status", help="what the state file holds").set_defaults(fn=cmd_status)
+    rep = sub.add_parser("report", help="what the lane decided, against what was published")
+    rep.add_argument("--day", help="last day of the report, UTC (default: today)")
+    rep.add_argument("--days", type=int, default=1, help="how many days, ending at --day")
+    rep.set_defaults(fn=cmd_report)
     a = ap.parse_args(argv)
     return a.fn(a)
 
