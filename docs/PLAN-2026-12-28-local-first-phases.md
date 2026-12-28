@@ -1,6 +1,6 @@
 # PLAN — Local first: an RSS lane with a three-stage cascade, for dedupe and Watch
 
-**Date:** 2026-12-28 · **Status:** architecture proposed, build not started · **Branch:** `local-first-phase1`
+**Date:** 2026-12-28 · **Status:** S1–S3 built on the branch, not installed; S4–S5 open · **Branch:** `local-first-phase1`
 
 **Owner's direction (Rafael, 2026-12-28):** move Watch and dedupe to the MacBook Pro, on Qwen 4 for now. No web
 search: react to RSS only. "First mechanical dedupe, then embeddings, then and only then the model."
@@ -89,7 +89,7 @@ never edits it.
 - `tools/feeds.py` gains the item description and GUID (`read_items` returns only title, URL and
   date today). Existing output stays byte-identical.
 - Polling: at most 8 hosts at once, one request per host at a time, a generic User-Agent, 25 s
-  timeout. A 429 or 503 backs that feed off for 6 hours. An empty feed is valid (arXiv publishes nothing on
+  timeout. Any refusal (4xx, 5xx) backs that feed off for 6 hours; no answer at all is retried next tick. An empty feed is valid (arXiv publishes nothing on
   holidays).
 - **Environment.** The job starts with a clean environment. The owner's interactive shell sets
   `CURL_CA_BUNDLE` to a file curl rejects ("cert already in hash table"), which makes every HTTPS
@@ -100,9 +100,12 @@ never edits it.
 In this order:
 
 1. **Seen:** the GUID or canonical URL is in `lane.db` → stop. Nothing is judged twice.
-2. **Stale:** published before the feed's window → stored as `stale`. An undated item uses its first-seen time.
+2. **Stale:** published before the feed's window → stored as `stale`: never news, but still history to compare
+   with. An undated item uses its first-seen time, except on a feed's first poll, where it is stale. A new
+   version of an old arXiv paper (`Announce Type: replace`) is stale too.
 3. **Same document:** shared key with an earlier item → `same`. Keys: `dedup.canon_url`, arXiv id, and
-   DOI (new: 23% of English feed items and 28% of indexed stories carry an arXiv id or DOI).
+   DOI (new: 23% of English feed items and 28% of indexed stories carry an arXiv id or DOI). An id in the link,
+   GUID or title is the item's own. One in the description counts only when it is the only one there.
 4. **Same title:** identical after normalising case and punctuation, at least 6 words, within 48 hours
    → `same`. The length and time limits protect recurring titles such as "World News in Brief".
 
@@ -131,7 +134,9 @@ sent to stage 3 as a pair. This is `dedup._distinct_paper` extended to DOIs.
 - Both items' title, date and up to 350 characters of description. The prompt wording is the one used
   in the benchmark, kept in one constant.
 - Nearest neighbour first. Stop at the first `same`. Otherwise `development` if any pair says so.
-- Connection refused or two bad answers → `unjudged`, counted as new. No model is loaded or unloaded by the lane.
+- Connection refused or two bad answers → `unjudged`, counted as new. The lane reads the resident's state first and
+  sends nothing while it is stopped or loading, so it never makes the daemon load a model.
+- At most 15 minutes of model time per tick. What is left stays `pending` and is settled by the next tick.
 - The model has no tools and no shell, so a hostile feed item can at worst earn a wrong label.
 
 ### 3.5 Watch — `tools/local/watch.py`
@@ -151,18 +156,20 @@ is new only once.
 
 ### 3.6 State and report
 
-- `~/Library/Application Support/claude-routines/lane.db`: `feeds` (validators, back-off), `items`,
-  `vectors`, `decisions` (every pair judged, with stage, score, label and model id), `watch_hits`. Items
-  older than 45 days are pruned.
-- `lane.py report [--day D]`: items per stage, what each stage settled, every `same` decision with both titles, and
-  which published stories the lane had seen.
-- Raw feeds and fetched article text are kept 60 days in the same folder: the frozen input for phase 2.
+- `~/Library/Application Support/claude-routines/lane.db`: `feeds` (validators, back-off), `seen` (every GUID and URL
+  shown, kept until 60 days after a feed last showed it), `items` with their identity keys, `vectors`, `decisions`
+  (every pair judged, with score, label, model id and time). Items are kept 60 days with their description: they are
+  the frozen input for phase 2. Raw feed files are not kept; they would add gigabytes and nothing the items lack.
+- `lane.py report [--day D] [--days N]`: items per stage, every `same` decision with both titles, which published
+  stories the lane had seen, and each published story it had called `same` or `stale`.
 
 ### 3.7 Install
 
-`tools/local/install.sh`, modelled on `tools/bridge/install.sh`: own clone, `launchd` agent
-`ch.khalic.routines.lane` (hourly), a lock file, a rotated log at `~/Library/Logs/claude-routines-lane.log`,
-`--check` and `--uninstall`. A missed tick runs at the next wake.
+`tools/local/install.sh`, modelled on `tools/bridge/install.sh`. The job runs an installed copy of committed code
+(`/usr/local/src/claude-routines-local/code`), never a checkout someone is editing. Published stories come from its own
+clone of `main` (`…/data`), refreshed by every tick from the checkout the bridge keeps current, so the job needs no
+credentials. `launchd` agent `ch.khalic.routines.lane`, minute 17 of every hour; a tick missed in sleep runs at wake.
+A lock file, a rotated log at `~/Library/Logs/claude-routines-lane.log`, `--check` and `--uninstall`.
 
 ---
 
