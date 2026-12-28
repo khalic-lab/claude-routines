@@ -1,6 +1,6 @@
 # PLAN — Local first: an RSS lane with a three-stage cascade, for dedupe and Watch
 
-**Date:** 2026-12-28 · **Status:** S1–S3 built on the branch, not installed; S4–S5 open · **Branch:** `local-first-phase1`
+**Date:** 2026-12-28 · **Status:** S1–S3 built on the branch and run live by hand, not installed; S4–S5 open · **Branch:** `local-first-phase1`
 
 **Owner's direction (Rafael, 2026-12-28):** move Watch and dedupe to the MacBook Pro, on Qwen 4 for now. No web
 search: react to RSS only. "First mechanical dedupe, then embeddings, then and only then the model."
@@ -230,6 +230,13 @@ the full set has fewer duplicates among the pairs, and the figure did not hold.
 Limits: these are the hardest pairs by construction, one holiday-period day of feeds, and labels from one model
 family. The cut-off and the two-vote rule were chosen on these same pairs, so expect somewhat worse on new ones. The
 shadow period is the test.
+
+**First live run with the model, 2026-12-28.** From an empty state file, 36 of 42 feeds answered and gave 1,627 items:
+1,412 already old, 176 `new`, 15 `development`, 24 `same`. 93 pairs took 349 s of model time, and the whole tick 378 s.
+The second tick, straight after, took 20 s, found one item and asked the model nothing. Of the 24 `same`, one is wrong
+(the FIA pair the benchmark also gets wrong), and one is doubtful: China threatening countermeasures against the US chip
+law, matched to its warning two days earlier. Of the 21 stories published in that window, the lane had the same document
+for 2.
 
 ### 4.4 Coverage
 
