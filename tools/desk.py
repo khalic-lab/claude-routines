@@ -4,7 +4,7 @@
     desk.py list --slug news [--all]    the numbered stories, one line each
     desk.py show --slug news 3 7 12     those stories in full: every outlet's link, and the article's text
 
-The sheet is index/desk/<slug>.json, built on the Mac shortly before the edition (tools/local/desk.py).
+The sheet is index/desk/<slug>.json, built on the Mac shortly before the edition (tools/local/desk_sheet.py).
 When it is missing or older than MAX_AGE_HOURS, `list` says so and the edition works from the source
 plan alone. Every text shown is written to the fetch log, so the footer counts it as a read page.
 Stdlib only; exit 0 unless the arguments are wrong.
@@ -20,7 +20,7 @@ sys.path.insert(0, _HERE)
 import fetch  # noqa: E402
 
 MAX_AGE_HOURS = 6
-MARKED_SHOWN = 25         # of the stories that are not new, unless --all
+NEW_SHOWN, MARKED_SHOWN = 150, 25     # lines of each part, unless --all
 
 
 def load(root, slug, now):
@@ -56,7 +56,8 @@ def mark(s):
 
 
 def line(s):
-    outlets = ", ".join("%s%s" % (o["domain"], "" if o["lang"] == "en" else " (%s)" % o["lang"]) for o in s["outlets"])
+    outlets = ", ".join(dict.fromkeys(
+        "%s%s" % (o["domain"], "" if o["lang"] == "en" else " (%s)" % o["lang"]) for o in s["outlets"]))
     cells = ["[%d] %s" % (s["n"], s["at"][:16].replace("T", " ")), "/".join(s["topics"]) or "-", s["title"], outlets]
     return " | ".join(cells + mark(s) + (["text"] if s.get("text") else []))
 
@@ -69,8 +70,10 @@ def cmd_list(sheet, everything):
     print("Feeds covered, no need to fetch them again: %s" % (", ".join(sheet["feeds_read"]) or "none"))
     if sheet["feeds_unread"]:
         print("Feeds NOT covered, fetch them yourself: %s" % ", ".join(sheet["feeds_unread"]))
-    print("\n## New or developing: %d" % len(new))
-    for s in new:
+    first = new if everything else new[:NEW_SHOWN]
+    print("\n## New or developing: %d%s" % (len(new), "" if len(first) == len(new) else
+                                            ", the %d most reported shown (--all for the rest)" % len(first)))
+    for s in first:
         print(line(s))
     shown = old if everything else old[:MARKED_SHOWN]
     if old:
@@ -78,8 +81,6 @@ def cmd_list(sheet, everything):
             len(old), "" if len(shown) == len(old) else ", %d shown (--all for the rest)" % len(shown)))
         for s in shown:
             print(line(s))
-    if sheet["left_out"]:
-        print("\n%d more stories, each from few outlets, did not fit in the sheet." % sheet["left_out"])
 
 
 def cmd_show(sheet, numbers, log_path):
@@ -107,7 +108,7 @@ def main(argv=None, now=None):
     ap.add_argument("what", choices=("list", "show"))
     ap.add_argument("numbers", nargs="*", type=int)
     ap.add_argument("--slug", required=True)
-    ap.add_argument("--all", action="store_true", help="list every marked story")
+    ap.add_argument("--all", action="store_true", help="list every story")
     ap.add_argument("--root", default=os.path.dirname(_HERE))
     ap.add_argument("--fetch-log", default=fetch.DEFAULT_LOG)
     a = ap.parse_intermixed_args(argv)

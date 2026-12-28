@@ -11,7 +11,7 @@ An item reaches a stage only when the one before could not settle it. Verdicts: 
 first seen), `same` (already reported), `development` (a further step in a known story), `new`.
 Anything a stage cannot settle counts as new and is marked unjudged: the lane never drops an item
 silently. It writes its own state file, a log line and, with `tick --desk`, the desk sheets the writers
-read (desk.py); nothing in the repository.
+read (desk_sheet.py); nothing in the repository.
 
 Design and contracts: docs/PLAN-2026-12-28-local-first-phases.md.
 """
@@ -570,8 +570,8 @@ def cmd_tick(a):
             feeds = load_feeds(a.feeds or os.path.join(_REPO, "sources", "feeds.yml"))
             tick(conn, a.repo, feeds, now)
             if a.desk:
-                import desk
-                desk.write_due(conn, a.repo, feeds, now, a.desk)
+                import desk_sheet
+                desk_sheet.write_due(conn, a.repo, feeds, now, a.desk)
         finally:
             conn.close()
     return 0

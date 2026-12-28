@@ -1,7 +1,7 @@
-"""Spec tests for the desk sheet (tools/local/desk.py builds it, tools/desk.py reads it).
+"""Spec tests for the desk sheet (tools/local/desk_sheet.py builds it, tools/desk.py reads it).
 
 Contract: copies of a story are one entry with every outlet; a repeat is marked, never dropped; a story
-of another desk is not listed; what does not fit is counted; the text comes from the first outlet that
+of another desk is not listed; an item that came late, or is not settled, is listed; the text comes from the first outlet that
 gives a full one, and one unreadable page costs that page only; a sheet is built only for an edition that
 starts within two hours; a missing, broken or old sheet makes the reader say so and exit 0; a text that
 is shown is in the fetch log.
@@ -13,13 +13,14 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_local_lane import NOW, TOOLS, LaneCase, entry, hours_ago, lane, ok, state  # noqa: E402
 
-import desk as builder  # noqa: E402  -- tools/local/desk.py: tools/local is first on sys.path
+import desk_sheet as builder  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("desk_reader", os.path.join(TOOLS, "desk.py"))
 reader = importlib.util.module_from_spec(_spec)
@@ -80,7 +81,7 @@ class BuildTest(DeskCase):
 
     def test_a_copy_of_a_story_from_before_the_window_says_so(self):
         self.near, self.labels = {"Late": 0.9}, {("Base", "Late"): "same"}
-        self.tick({"a": ok(entry("Base", "https://a.org/1", hours_ago(40)))})
+        self.tick({"a": ok(entry("Base", "https://a.org/1", hours_ago(40)))}, hours_ago(39))
         self.tick({"b": ok(entry("Late", "https://b.org/1", hours_ago(1)))}, NOW)
         (s,) = self.build()["stories"]
         self.assertEqual((s["title"], s["first_reported"]), ("Late", {"day": hours_ago(40).date().isoformat(), "title": "Base"}))
@@ -94,10 +95,32 @@ class BuildTest(DeskCase):
         self.assertEqual([s["title"] for s in self.build()["stories"]], ["Mine"])
         self.assertEqual([s["title"] for s in self.build("sports")["stories"]], ["Goal"])
 
-    def test_what_does_not_fit_is_counted(self):
-        self.tick({"a": ok(*[entry("T%d" % n, "https://a.org/%d" % n, hours_ago(1)) for n in range(builder.MAX_STORIES + 3)])})
-        sheet = self.build()
-        self.assertEqual((len(sheet["stories"]), sheet["left_out"]), (builder.MAX_STORIES, 3))
+    def test_two_articles_of_one_outlet_are_both_there_and_count_once(self):
+        self.near, self.labels = {"Second": 0.9}, {("Base", "Second"): "same"}
+        self.tick({"a": ok(entry("Base", "https://a.org/1", hours_ago(9)), entry("Second", "https://a.org/2", hours_ago(8)),
+                           entry("Later", "https://a.org/3", hours_ago(1)))})
+        later, base = self.build()["stories"]
+        self.assertEqual([o["title"] for o in base["outlets"]], ["Base", "Second"])
+        self.assertEqual(later["title"], "Later", "one outlet each, so the later one is first")
+
+    def test_an_item_that_came_late_is_listed(self):
+        self.tick({"a": ok()}, hours_ago(30))
+        self.tick({"a": ok(entry("Dated before the window", "https://a.org/1", hours_ago(40)))}, hours_ago(1))
+        (s,) = self.build()["stories"]
+        self.assertEqual(s["title"], "Dated before the window")
+        self.assertNotIn("first_reported", s)
+
+    def test_an_unsettled_item_is_listed_as_not_checked(self):
+        self.tick({"a": ok(entry("Open", "https://a.org/1", hours_ago(2)))})
+        self.conn.execute("UPDATE items SET status=?", (state.PENDING,))
+        self.assertEqual([(s["title"], s["unjudged"]) for s in self.build()["stories"]], [("Open", True)])
+
+    def test_the_item_a_published_story_was_made_from_is_marked(self):
+        self.near, self.labels = {"Kopie": 0.9}, {("Base", "Kopie"): "same"}
+        self.tick({"a": ok(entry("Base", "https://a.org/1", hours_ago(3))), "b": ok(entry("Kopie", "https://b.org/1", hours_ago(2)))})
+        self.publish("2026-12-28", "news", id="p1", headline="Our words", summary="", url="https://a.org/1?utm_source=x")
+        (s,) = self.build()["stories"]
+        self.assertEqual((s["published"]["title"], len(s["outlets"])), ("Our words", 2))
 
     def test_a_feed_not_read_lately_is_named(self):
         self.tick({"a": ok(entry("Mine", "https://a.org/1", hours_ago(2)))}, hours_ago(4))
@@ -117,8 +140,8 @@ class BuildTest(DeskCase):
 
         self.pages = {"https://a.org/1": LONG, "https://b.org/1": LONG * 2}
         self.assertEqual(self.build()["stories"][0]["text_url"], "https://a.org/1", "a full text ends the search")
-        self.pages = {"https://a.org/1": "a longer stub", "https://b.org/1": "stub"}
-        self.assertEqual(self.build()["stories"][0]["text"], "a longer stub")
+        self.pages = {"https://a.org/1": "Please enable JavaScript", "https://b.org/1": "Subscribe"}
+        self.assertNotIn("text", self.build()["stories"][0])
 
     def test_an_unreadable_page_costs_that_page_only(self):
         self.tick({"a": ok(entry("One", "https://a.org/1", hours_ago(1)), entry("Two", "https://a.org/2", hours_ago(2)))})
@@ -142,6 +165,70 @@ class BuildTest(DeskCase):
         out = os.path.join(self.repo, "out")
         builder.write_due(self.conn, self.repo, self.feeds, day.replace(hour=10, minute=17), out, read=lambda u: "")
         self.assertEqual(os.listdir(out), ["news.json"])
+
+
+    def test_one_desk_that_fails_does_not_cost_the_other(self):
+        self.addCleanup(setattr, builder, "due", builder.due)
+        self.addCleanup(setattr, builder, "build", builder.build)
+        real, builder.due = builder.build, lambda *a: [("news", hours_ago(27)), ("sports", hours_ago(27))]
+        builder.build = lambda c, r, f, slug, *a: 1 / 0 if slug == "news" else real(c, r, f, slug, *a)
+        out = os.path.join(self.repo, "out")
+        builder.write_due(self.conn, self.repo, self.feeds, NOW, out, read=lambda u: "")
+        self.assertEqual(os.listdir(out), ["sports.json"])
+
+    def test_the_installed_command_reaches_the_builder(self):
+        """As the job starts it: a script with its own folder on the path, no help from this file."""
+        feeds, out = os.path.join(self.repo, "feeds.yml"), os.path.join(self.repo, "out")
+        with open(feeds, "w") as fh:
+            fh.write("feeds:\n  x:\n    url: https://127.0.0.1:9/\n    domain: x.org\n    lang: en\n    streams:\n      - news\n")
+        os.makedirs(os.path.join(self.repo, "routines"))
+        with open(os.path.join(self.repo, "routines", "MANIFEST.md"), "w") as fh:
+            fh.write("| News | `news.md` | `trig_1` | `* * * * *` (always) | `claude-x-1` | yes |\n")
+        run = subprocess.run([sys.executable, os.path.join(TOOLS, "local", "lane.py"), "--db", os.path.join(self.repo, "l.db"),
+                              "--repo", self.repo, "--feeds", feeds, "tick", "--desk", out], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(os.listdir(out), ["news.json"], run.stdout)
+
+
+class ArticleTest(unittest.TestCase):
+    PAGE = "<html><body><article><p>%s</p></article></body></html>" % ("word " * 400)
+
+    def read(self, answers, address=lambda host, port: "93.184.216.34"):
+        self.got = []
+
+        def get(url, out, at):
+            self.got.append(url)
+            code, kind, rest = answers[url]
+            if code == "200":
+                with open(out, "w") as fh:
+                    fh.write(rest)
+            return code, kind, rest if code[0] == "3" else ""
+        return builder.read_article("https://a.org/1", get=get, address=address)
+
+    def test_reads_a_page_through_a_redirect(self):
+        text = self.read({"https://a.org/1": ("301", "", "https://b.org/2"), "https://b.org/2": ("200", "text/html", self.PAGE)})
+        self.assertEqual(text, ("word " * 400).strip())
+
+    def test_nothing_from_a_pdf_an_error_or_a_loop(self):
+        self.assertEqual(self.read({"https://a.org/1": ("200", "application/pdf", self.PAGE)}), "")
+        self.assertEqual(self.read({"https://a.org/1": ("403", "text/html", "")}), "")
+        self.assertEqual(self.read({"https://a.org/1": ("302", "", "https://a.org/1")}), "")
+        self.assertEqual(self.read({"https://a.org/1": ("302", "", "file:///etc/passwd")}), "")
+        self.assertEqual(self.read({"https://a.org/1": ("302", "", "ftp://b.org/1"),
+                                    "ftp://b.org/1": ("200", "text/html", self.PAGE)}), "")
+
+    def test_a_page_without_a_readable_body_gives_nothing(self):
+        menu = "<html><body><nav>%s</nav></body></html>" % ("Menu entry " * 300)
+        self.assertEqual(self.read({"https://a.org/1": ("200", "text/html", menu)}), "")
+
+    def test_never_asks_a_machine_that_is_not_public(self):
+        def address(host, port):
+            return builder.public_address(host, port, resolve=lambda h, p, type: [
+                (0, 0, 0, "", (a, p)) for a in {"a.org": ["93.184.216.34"], "in.org": ["93.184.216.34", "192.168.1.1"]}[h]])
+        self.assertEqual(self.read({"https://a.org/1": ("302", "", "https://in.org/")}, address), "")
+        self.assertEqual(self.got, ["https://a.org/1"])
+        for bad in ("127.0.0.1", "10.0.0.1", "169.254.169.254", "::1", "fe80::1%en0", "100.64.0.1", "::ffff:127.0.0.1"):
+            self.assertIsNone(builder.public_address("x", 443, resolve=lambda *a, **k: [(0, 0, 0, "", (bad, 443))]), bad)
 
 
 class ReadTest(DeskCase):
@@ -181,6 +268,11 @@ class ReadTest(DeskCase):
         self.save(sheet)
         self.assertIn("Marked as repeats: 40, %d shown" % reader.MARKED_SHOWN, self.read("list"))
         self.assertIn("T40", self.read("list", "--all"))
+        for s in sheet["stories"]:
+            del s["published"]
+        sheet["stories"] *= 4
+        self.save(sheet)
+        self.assertIn("New or developing: 160, the %d most reported shown" % reader.NEW_SHOWN, self.read("list"))
 
 
 if __name__ == "__main__":

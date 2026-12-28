@@ -363,9 +363,10 @@ def _tidy(parts):
     return "\n".join(l for l in lines if l)
 
 
-def extract_text(raw_html):
+def extract_text(raw_html, article_only=False):
     """Readable text of a page: article > main > body, chrome removed; falls back to the whole
-    body text (chrome included) when the cleaned region is under 400 characters."""
+    body text (chrome included) when the cleaned region is under 400 characters. With
+    `article_only` it gives '' then, for a caller that cannot tell menus from an article."""
     p = _Extract()
     try:
         p.feed(raw_html)
@@ -376,6 +377,8 @@ def extract_text(raw_html):
         t = _tidy(p.regions[region])
         if len(t) >= 400:
             return t
+    if article_only:
+        return ""
     plain = re.sub(r"(?is)<(script|style|noscript)\b.*?</\1>", " ", raw_html)
     plain = html.unescape(re.sub(r"(?s)<[^>]+>", "\n", plain))
     return _tidy([plain])
@@ -388,7 +391,7 @@ def cmd_text(a):
     except OSError as exc:
         print("unreadable: %s" % exc)
         return 0
-    t = extract_text(raw)
+    t = extract_text(raw, a.article_only)
     if a.max and len(t) > a.max:
         t = t[: a.max].rstrip() + "\n[... cut at %d of %d characters]" % (a.max, len(t))
     print(t)
@@ -405,6 +408,7 @@ def main(argv=None):
     t.add_argument("files", nargs="+")
     x = sub.add_parser("text", help="an article's readable text")
     x.add_argument("--max", type=int, default=6000)
+    x.add_argument("--article-only", action="store_true", help="nothing rather than a page without a readable body")
     x.add_argument("file")
     a = ap.parse_args(argv)
     return cmd_titles(a) if a.cmd == "titles" else cmd_text(a)

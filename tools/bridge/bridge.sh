@@ -330,7 +330,7 @@ if [ -f "$REPO/tools/feedback/fold.py" ]; then
 fi
 
 # Desk sheets (2026-12-28): the local lane writes one per edition in the two hours before it starts
-# (tools/local/desk.py), and this tick carries it to main for the cloud writer. Only a fresh, readable
+# (tools/local/desk_sheet.py), and this tick carries it to main for the cloud writer. Only a fresh, readable
 # one: an old sheet would be committed again after every pull that replaced it. Best effort: without
 # a sheet the edition works from its source plan.
 DESK_DIR="${LANE_DIR:-/usr/local/src/claude-routines-local}/desk"

@@ -92,7 +92,8 @@ Every bullet states what happened AND WHEN it happened — the date of the under
 the date of the latest development. For a death, attack, ruling, or launch, name the event date
 explicitly ("X died on {date}" / "the {date} strike"), even when the news peg is a later
 funeral/anniversary/reaction. If the daily briefs carried the event date, carry it forward.
-Each recap link must be a URL you fetched this run through `tools/fetch.py` — for an item a daily
+Each recap link must be a URL you fetched this run through `tools/fetch.py` or whose text
+`tools/desk.py show` printed (it was read this morning) — for an item a daily
 brief covered (step 8), fetch and reuse that brief's exact URL. Never rebuild an outlet slug from
 memory; no live fetch → drop the bullet (fewer than 5 is fine).
 The fetch is for reading, not only for the link: write each bullet from the page you fetched this run, never by rewording the daily's bullet. First read the daily's `Gaps:` line for that story; any fact it names as missing at the daily's run (a vote count, a final tally, an official text not yet out) is the first thing to look for in the re-fetched page or its primary, because pages are updated after the daily runs.

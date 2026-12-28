@@ -81,9 +81,9 @@ editorial instruction. If a file is missing or empty, proceed normally.
 
     python3 tools/desk.py list --slug weekend
 
-A machine at home has polled this desk's feeds all day and lists every story they carried since the last edition: numbered, copies merged, topics set, repeats marked. When it prints `NO DESK SHEET`, note `desk sheet unavailable` in the Gaps footer and work from the source plan below exactly as if this section were not here. Otherwise:
+A machine at home has polled this desk's feeds all day and lists every story they carried since the last edition: numbered, copies merged, topics set, repeats marked. A long list shows the most reported first; `--all` prints the rest. When it prints `NO DESK SHEET`, note `desk sheet unavailable` in the Gaps footer and work from the source plan below exactly as if this section were not here. Otherwise:
 
-- **Choose from the list, then open only what you may use:** `python3 tools/desk.py show --slug weekend 3 7 12` prints each story's links in every outlet and, where the line ends in `text`, the article itself. That text is a real fetch and is already in the fetch log: do not fetch the page again, and cite the URL it names.
+- **Choose from the list, then open only what you may use:** `python3 tools/desk.py show --slug weekend 3 7 12` prints each story's links in every outlet and, where the line ends in `text`, the article as the page gave it. That is a real fetch and is already in the fetch log: cite the URL it names and do not fetch the page again, unless the text stops at a paywall or is not the article.
 - **Do not fetch the feeds it says are covered.** Fetch the ones it lists as NOT covered, and the plan's other sources.
 - **Its marks are a machine's guess.** `ALREADY PUBLISHED` and `FIRST REPORTED` say why a story is probably a repeat; `follows` names the story it continues. The dedup check still decides. When a marked story matters, open it.
 - **It is a start, not the edition.** It knows only its feeds, up to the time it was built. Search for what a desk like this must not miss, for primary documents, and for anything that broke since. When several outlets carry a story, `show` gives you their links, so look there for the second source before you search. Outlets that repeat one agency report are one source.
@@ -270,7 +270,8 @@ Every bullet states what happened AND WHEN it happened — the date of the under
 the date of the latest development. For a death, attack, ruling, or launch, name the event date
 explicitly ("X died on {date}" / "the {date} strike"), even when the news peg is a later
 funeral/anniversary/reaction. If the daily briefs carried the event date, carry it forward.
-Each recap link must be a URL you fetched this run through `tools/fetch.py` — for an item a daily
+Each recap link must be a URL you fetched this run through `tools/fetch.py` or whose text
+`tools/desk.py show` printed (it was read this morning) — for an item a daily
 brief covered (step 8), fetch and reuse that brief's exact URL. Never rebuild an outlet slug from
 memory; no live fetch → drop the bullet (fewer than 5 is fine).
 The fetch is for reading, not only for the link: write each bullet from the page you fetched this run, never by rewording the daily's bullet. First read the daily's `Gaps:` line for that story; any fact it names as missing at the daily's run (a vote count, a final tally, an official text not yet out) is the first thing to look for in the re-fetched page or its primary, because pages are updated after the daily runs.
