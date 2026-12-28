@@ -6,6 +6,8 @@
     item_keys  identity keys of an item (URL, arXiv id, DOI, title), for the mechanical stage
     vectors    embeddings of items ("i:<id>") and of published stories ("s:<story id>")
     decisions  every pair the model judged
+    trouble    what is wrong now, and since when (lane_health.py)
+    spend      calls to the hosted models and their cost, per UTC day
 
 Nothing here is needed to publish a brief. Deleting the file costs one cold start: the next tick
 stores what the feeds show now as history.
@@ -49,6 +51,8 @@ CREATE TABLE IF NOT EXISTS decisions (
   id INTEGER PRIMARY KEY, item INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
   other TEXT NOT NULL, score REAL, label TEXT, model TEXT, secs REAL, at TEXT NOT NULL, note TEXT);
 CREATE INDEX IF NOT EXISTS decisions_item ON decisions(item);
+CREATE TABLE IF NOT EXISTS trouble (kind TEXT PRIMARY KEY, since TEXT NOT NULL, detail TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS spend (day TEXT PRIMARY KEY, calls INTEGER NOT NULL, usd REAL NOT NULL);
 """
 
 

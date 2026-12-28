@@ -9,8 +9,9 @@
 
 An item reaches a stage only when the one before could not settle it. Verdicts: `stale` (old when
 first seen), `same` (already reported), `development` (a further step in a known story), `new`.
-Anything a stage cannot settle counts as new and is marked unjudged: the lane never drops an item
-silently. It writes its own state file, a log line and, with `tick --desk`, the desk sheets the writers
+An item the models could not be asked about stays open for a later tick, and the desk sheet lists it as
+unjudged: the lane never drops an item silently. With `tick --openrouter` both models are hosted
+(openrouter.py) and the Mac's own only stand in, within --model-hours. It writes its own state file, a log line and, with `tick --desk`, the desk sheets the writers
 read (desk_sheet.py); nothing in the repository.
 
 Design and contracts: docs/PLAN-2026-12-28-local-first-phases.md.
@@ -21,6 +22,7 @@ import base64
 import concurrent.futures
 import datetime as dt
 import fcntl
+import functools
 import hashlib
 import heapq
 import json
@@ -44,7 +46,9 @@ import dedup  # noqa: E402
 import embed as embedder  # noqa: E402
 import feeds as feedreader  # noqa: E402
 import judge  # noqa: E402
+import lane_health  # noqa: E402
 import mech  # noqa: E402
+import openrouter  # noqa: E402
 import registry  # noqa: E402
 import state  # noqa: E402
 import topics  # noqa: E402
@@ -59,6 +63,7 @@ PACE_SECONDS = {"export.arxiv.org": 4}   # same pace as tools/fetch.py
 COMPARE_MIN = 0.62        # below this cosine two items are unrelated (plan, 4.6)
 NEIGHBOURS = 3
 SHARED_BY = 3            # a link this many entries of one answer share is not an item's own
+GIVE_UP = 3              # failed questions about one item before it counts as new, unjudged
 TOPIC_HOURS = 48         # an item still without topics after this stays without
 MODEL_BUDGET = 900        # seconds of model time in one tick; what is left waits for the next
 VECTOR_MODEL = "%s@%s" % (embedder.REPO_ID.split("/")[1], embedder.REVISION[:8])
@@ -351,10 +356,10 @@ def _unpack(blob):
     return array.array("f", struct.unpack("<%de" % (len(blob) // 2), blob))
 
 
-def attach_vectors(conn, records, embed):
+def attach_vectors(conn, records, embed, model=VECTOR_MODEL):
     """Give each record its vector, computing only those the state file does not hold for this
     text and this model."""
-    have = {r["ref"]: r for r in conn.execute("SELECT * FROM vectors WHERE model=?", (VECTOR_MODEL,))}
+    have = {r["ref"]: r for r in conn.execute("SELECT * FROM vectors WHERE model=?", (model,))}
     todo = []
     for rec in records:
         text = dedup.embed_text(rec["title"], rec["summary"])
@@ -369,7 +374,7 @@ def attach_vectors(conn, records, embed):
         if rec["ref"] in fresh:
             blob = fresh[rec["ref"]]
             conn.execute("INSERT OR REPLACE INTO vectors (ref, model, text_hash, day, vec) VALUES (?,?,?,?,?)",
-                         (rec["ref"], VECTOR_MODEL, rec["hash"], rec["at"].date().isoformat(), blob))
+                         (rec["ref"], model, rec["hash"], rec["at"].date().isoformat(), blob))
             rec["vec"] = _unpack(blob)
 
 
@@ -383,7 +388,7 @@ def item_records(conn, where, args=()):
     return out
 
 
-def candidates(rec, pool, nominated):
+def candidates(rec, pool, nominated, cut=COMPARE_MIN):
     """The earlier items worth a question, at most NEIGHBOURS: those stage 1 nominated, then those at
     or above the cut-off, each group closest first. Also the closest item overall, for the record.
     Never another paper."""
@@ -392,7 +397,7 @@ def candidates(rec, pool, nominated):
               if not mech.distinct_documents(rec["docs"], p["docs"])]
     near = heapq.nlargest(NEIGHBOURS, scored, key=lambda x: x[0])
     named = sorted((x for x in scored if x[1]["ref"] in nominated), key=lambda x: -x[0])
-    close = named + [x for x in near if x[0] >= COMPARE_MIN and x[1]["ref"] not in nominated]
+    close = named + [x for x in near if x[0] >= cut and x[1]["ref"] not in nominated]
     return close[:NEIGHBOURS], (near[0] if near else (None, {"ref": None}))
 
 
@@ -400,10 +405,12 @@ def _side(rec):
     return {"day": rec["at"].date().isoformat(), "title": rec["title"], "summary": rec["summary"]}
 
 
-def stage_compare(conn, stories, now, nominated, embed=run_embedder, ask=judge.ask, ready=judge.ready):
+def stage_compare(conn, stories, now, nominated, embed=run_embedder, ask=judge.ask, ready=judge.ready,
+                  vectors=(VECTOR_MODEL, COMPARE_MIN)):
     """Settle the open items: `new` when nothing earlier is close, else what the model says about
-    the closest three. Returns {calls, secs, waiting, unjudged}."""
-    stats = {"calls": 0, "secs": 0.0, "waiting": 0, "unjudged": 0}
+    the closest three. When a model cannot be used, the rest stays open. Returns {calls, secs, waiting,
+    unjudged, down}; `down` says why a model could not be used, or is None."""
+    stats = {"calls": 0, "secs": 0.0, "waiting": 0, "unjudged": 0, "down": None}
     todo = item_records(conn, "status=?", (state.PENDING,))
     if not todo:
         return stats
@@ -418,25 +425,20 @@ def stage_compare(conn, stories, now, nominated, embed=run_embedder, ask=judge.a
             held.setdefault(original(p["ref"]), []).append(p)
     pool = [p for p in pool if original(p["ref"]) not in still_open]
     try:
-        attach_vectors(conn, pool + todo + [p for copies in held.values() for p in copies], embed)
+        attach_vectors(conn, pool + todo + [p for copies in held.values() for p in copies], embed, vectors[0])
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as exc:
         log("  no embeddings: %s" % str(exc)[:200])
-        for rec in todo:
-            state.settle(conn, rec["id"], state.NEW, "embeddings", now, unjudged=True, note="no embeddings")
-        stats["unjudged"] = len(todo)
+        stats["waiting"], stats["down"] = len(todo), "no embeddings: %s" % str(exc)[:160]
         return stats
-    answering, told = True, False
     for n, rec in enumerate(todo):
-        close, best = candidates(rec, pool, nominated.get(rec["id"], ()))
-        verdicts = []
+        close, best = candidates(rec, pool, nominated.get(rec["id"], ()), vectors[1])
+        verdicts, down = [], None
         for score, other in close:
             if stats["secs"] > MODEL_BUDGET:
                 break
-            up, why = ready() if answering else (False, None)
+            up, why = ready()
             if not up:
-                if not told:
-                    log("  model not used: %s" % (why or "it stopped answering"))
-                told = True
+                down = why or "not loaded"
                 break
             first, second = sorted((other, rec), key=lambda x: x["at"])
             v = ask(_side(first), _side(second))
@@ -446,9 +448,17 @@ def stage_compare(conn, stories, now, nominated, embed=run_embedder, ask=judge.a
                          " VALUES (?,?,?,?,?,?,?,?)", (rec["id"], other["ref"], score, v.label, v.model,
                                                        round(v.secs, 2), state.iso(now), v.note))
             verdicts.append((v.label, score, other["ref"]))
-            answering = not v.down
+            if v.down:
+                down = v.note or "it stopped answering"
+                break
             if v.label == state.SAME:
                 break
+        failed = conn.execute("SELECT COUNT(DISTINCT at) FROM decisions WHERE item=? AND label IS NULL",
+                              (rec["id"],)).fetchone()[0]
+        if down and failed < GIVE_UP:           # an item that fails every time must not hold up the others
+            log("  model not used: %s" % down)
+            stats["waiting"], stats["down"] = len(todo) - n, down
+            break
         if stats["secs"] > MODEL_BUDGET and len(verdicts) < len(close) and state.SAME not in [v[0] for v in verdicts]:
             stats["waiting"] = len(todo) - n    # this one and the rest are settled by the next tick
             break
@@ -537,9 +547,10 @@ def in_hours(span, hour):
 
 
 def tick(conn, repo, feeds, now, fetch=fetch_feed, embed=run_embedder, ask=judge.ask, ask_topics=topics.ask,
-         ready=judge.ready, models=True):
+         ready=judge.ready, models=True, vectors=(VECTOR_MODEL, COMPARE_MIN), failures=None):
     """One pass. Every stage commits, so a tick that dies resumes at the item it was on. Without
-    `models` it only gathers: what the mechanical checks cannot settle stays open for a later tick."""
+    `models` it only gathers: what the mechanical checks cannot settle stays open for a later tick.
+    Why a model could not be used, if so, is appended to `failures`."""
     t0 = time.time()
     entries, polled = poll(conn, feeds, now, fetch=fetch)
     ingest(conn, feeds, entries, now)
@@ -552,9 +563,9 @@ def tick(conn, repo, feeds, now, fetch=fetch_feed, embed=run_embedder, ask=judge
         conn.commit()
         waiting = conn.execute("SELECT COUNT(*) FROM items WHERE status=?", (state.PENDING,)).fetchone()[0]
         log("feeds: %(ok)d read, %(unchanged)d unchanged, %(failed)d failed, %(waiting)d waiting" % polled
-            + " | gathering only: %d items wait for the night | %.1f s" % (waiting, time.time() - t0))
+            + " | gathering only: %d items wait for the models | %.1f s" % (waiting, time.time() - t0))
         return {}
-    asked = stage_compare(conn, stories, now, nominated, embed=embed, ask=ask, ready=ready)
+    asked = stage_compare(conn, stories, now, nominated, embed=embed, ask=ask, ready=ready, vectors=vectors)
     conn.commit()
     tagged = stage_topics(conn, feeds, now, asked["secs"], ask=ask_topics, ready=ready)
     state.prune(conn, now)
@@ -566,7 +577,40 @@ def tick(conn, repo, feeds, now, fetch=fetch_feed, embed=run_embedder, ask=judge
         + " | model: %(calls)d calls, %(secs).1f s, %(unjudged)d unjudged, %(waiting)d waiting" % asked
         + " | topics: %(fixed)d by feed, %(calls)d by model, %(secs).1f s, %(waiting)d waiting" % tagged
         + " | %.1f s" % (time.time() - t0))
+    if asked["down"] and failures is not None:
+        failures.append(asked["down"])
     return got
+
+
+def run_tick(conn, a, feeds, now, client=None):
+    """One tick with the models that can be used now: the hosted ones; else the Mac's, in their hours; else
+    none. Without `client` only the Mac's count. Leaves what it cost and what went wrong in the state."""
+    mac = in_hours(a.model_hours, time.localtime().tm_hour)
+    engine, why, failures = "mac" if mac else "none", None, []
+    try:
+        if client:
+            up, why = client.probe()
+            if up:
+                engine = "openrouter"
+            else:
+                log("  hosted models not used: %s" % why)
+        use = {}
+        if engine == "openrouter":
+            use = dict(embed=client.embed, ask=functools.partial(judge.ask, post=client.chat),
+                       ask_topics=functools.partial(topics.ask, post=client.chat), ready=client.ready,
+                       vectors=(openrouter.VECTOR_MODEL, openrouter.COMPARE_MIN))
+        tick(conn, a.repo, feeds, now, models=engine != "none", failures=failures, **use)
+    finally:
+        if client:
+            lane_health.add_spend(conn, now, client.calls, client.usd)
+            log("  hosted models: %d requests, $%.4f, $%.2f this month"
+                % (client.calls, client.usd, lane_health.month_usd(conn, now)))
+        conn.commit()
+    if client or engine == "mac":
+        lane_health.note(conn, "models", why or (client.why if client else None) or (failures or [None])[0], now)
+    lane_health.note_feeds(conn, feeds, now)
+    conn.commit()
+    return engine
 
 
 def cmd_tick(a):
@@ -584,10 +628,13 @@ def cmd_tick(a):
         conn = state.connect(a.db)
         try:
             feeds = load_feeds(a.feeds or os.path.join(_REPO, "sources", "feeds.yml"))
-            tick(conn, a.repo, feeds, now, models=in_hours(a.model_hours, time.localtime().tm_hour))
+            client = openrouter.Client(lane_health.month_usd(conn, now)) if a.openrouter else None
+            engine = run_tick(conn, a, feeds, now, client)
             if a.desk:
                 import desk_sheet
                 desk_sheet.write_due(conn, a.repo, feeds, now, a.desk)
+            if a.status:
+                lane_health.write(conn, a.status, now, engine, openrouter.MONTH_CAP if client else None)
         finally:
             conn.close()
     return 0
@@ -634,8 +681,10 @@ def main(argv=None):
     one.add_argument("--refresh", action="store_true",
                      help="first hard-reset --repo to its origin's main (the lane's private clone only)")
     one.add_argument("--desk", help="folder for the desk sheets of the editions that start within two hours")
-    one.add_argument("--model-hours", metavar="FROM-TO", help="use the two models only in these local hours,"
-                     " such as 1-6; other ticks only gather (default: always)")
+    one.add_argument("--model-hours", metavar="FROM-TO", help="use the Mac's own two models only in these local"
+                     " hours, such as 1-6 (default: always)")
+    one.add_argument("--openrouter", action="store_true", help="use the hosted models; the Mac's stand in, in their hours")
+    one.add_argument("--status", metavar="FILE", help="write the job's health there (tools/health/lane.py reads it)")
     one.set_defaults(fn=cmd_tick)
     sub.add_parser("status", help="what the state file holds").set_defaults(fn=cmd_status)
     rep = sub.add_parser("report", help="what the lane decided, against what was published")

@@ -4,6 +4,7 @@
     bench.py embed                      how many duplicates and developments pass the cut-off
     bench.py judge [--per-label N]      the model's answers against the labels, one pair at a time
     bench.py topics                     the topics of 300 feed items against two raters'
+    ... --openrouter                    the same with the hosted models (a full run costs a few cents)
 
 The pairs (tools/tests/fixtures/local_pairs.jsonl) come from 515 feed items and 797 published stories of
 November and December 2026. The first 290 are the closest ones by eleven embedding models, so they say
@@ -26,10 +27,15 @@ sys.path.insert(0, _HERE)
 import judge  # noqa: E402
 import lane  # noqa: E402
 import mech  # noqa: E402
+import openrouter  # noqa: E402
 import topics  # noqa: E402
 
 ITEMS = os.path.join(_HERE, "..", "tests", "fixtures", "local_topics.jsonl")
+CLIENT = None            # the hosted models, with --openrouter
 PAIRS = os.path.join(_HERE, "..", "tests", "fixtures", "local_pairs.jsonl")
+
+
+HOW = {}
 
 
 def load_pairs():
@@ -47,20 +53,21 @@ def bench_embed(pairs):
     for p in pairs:
         for side in "ab":
             texts["%d%s" % (p["id"], side)] = lane.dedup.embed_text(p[side]["title"], p[side]["summary"])
-    vecs = {k: lane._unpack(v) for k, v in lane.run_embedder(sorted(texts.items())).items()}
+    vecs = {k: lane._unpack(v) for k, v in (CLIENT.embed if CLIENT else lane.run_embedder)(sorted(texts.items())).items()}
+    cut = openrouter.COMPARE_MIN if CLIENT else lane.COMPARE_MIN
     kept, total = collections.Counter(), collections.Counter()
     for p in pairs:
         k = (p.get("by", "embeddings"), p["label"])
         total[k] += 1
-        kept[k] += math.sumprod(vecs["%da" % p["id"]], vecs["%db" % p["id"]]) >= lane.COMPARE_MIN
+        kept[k] += math.sumprod(vecs["%da" % p["id"]], vecs["%db" % p["id"]]) >= cut
     for by, label in sorted(total):
         print("found by %-10s %-12s at or above %.2f: %d of %d"
-              % (by, label, lane.COMPARE_MIN, kept[by, label], total[by, label]))
+              % (by, label, cut, kept[by, label], total[by, label]))
     return 0
 
 
 def bench_judge(pairs, per_label, seed):
-    up, why = judge.ready()
+    up, why = CLIENT.probe() if CLIENT else judge.ready()
     if not up:
         print("model not loaded: %s" % why)
         return 1
@@ -70,7 +77,7 @@ def bench_judge(pairs, per_label, seed):
         rng.shuffle(pairs)
     got, secs, model = {}, [], None
     for n, p in enumerate(pairs, 1):
-        v = judge.ask(p["a"], p["b"])
+        v = judge.ask(p["a"], p["b"], **HOW)
         got[p["id"]], model = v.label, v.model or model
         secs.append(v.secs)
         print("%d/%d pair %d: want %s, got %s, %.1f s %s"
@@ -93,7 +100,7 @@ def bench_judge(pairs, per_label, seed):
 
 
 def bench_topics():
-    up, why = judge.ready()
+    up, why = CLIENT.probe() if CLIENT else judge.ready()
     if not up:
         print("model not loaded: %s" % why)
         return 1
@@ -105,7 +112,7 @@ def bench_topics():
         a, b = item["raters"]
         if a[0] != b[0]:
             continue
-        v = topics.ask(item)
+        v = topics.ask(item, **HOW)
         asked += 1
         secs.append(v.secs)
         got = (v.label or "").split(",")
@@ -124,7 +131,12 @@ def main():
     ap.add_argument("what", choices=("embed", "judge", "topics"))
     ap.add_argument("--per-label", type=int, default=0, help="N pairs of each label (0 = all)")
     ap.add_argument("--seed", type=int, default=int(time.time()) % 1000)
+    ap.add_argument("--openrouter", action="store_true", help="measure the hosted models")
     a = ap.parse_args()
+    if a.openrouter:
+        global CLIENT
+        CLIENT = openrouter.Client()
+        HOW["post"] = CLIENT.chat
     if a.what == "topics":
         return bench_topics()
     pairs = load_pairs()

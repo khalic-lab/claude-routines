@@ -358,6 +358,23 @@ with article text; its list is 29,500 characters. In a trial of one article per 
 
 ---
 
+### 4.7 Hosted models (2026-12-29)
+
+The owner does not want models on the Mac during the day, and wants a live feed. TensorX was the first choice and is at
+capacity. OpenRouter serves both models the Mac runs.
+
+- **Similarity**, on the 858 labelled pairs of the fixture. At 0.62 the Mac's 4-bit copy keeps 249 of 275 `same`, 243 of 383
+  `development` and 124 of 200 `different`. The hosted model keeps 250, 254 and 125 at 0.60, which is the cut-off for it.
+  The two copies' vectors of one text have a median cosine of 0.967, so they are stored under two names and never mixed.
+- **Judge**, on 120 pairs, 40 per label, with the unchanged prompts: 35 called `same`, 30 of them right, of 40. Ten misses
+  became `development`, which keeps the story. 171 requests, 1.8 s per pair, $0.008.
+- **Topics**, on 299 items: main topic right for 274 (92%), one a rater gave for 288. $0.004.
+- **One whole tick** on a copy of the live state: 354 requests, 350 s, $0.01.
+- **Free models** were tried and left out: overloaded (GLM 5.3, both Gemma 4), gone (Nemotron 3 Ultra), or minutes per answer
+  without a usable one (Nemotron 3.5 Super VL and Lightning). opencode's free models refused with "Free usage limit reached".
+- **Gemini 4 Hydrogen** on the owner's Google plan judged 105 of the 120 right in batches, 8 of 46 `same` wrong. 20 calls of
+  30 pairs took 2% of the weekly limit. Left out: scheduled use of that plan is not clearly allowed.
+
 ## 5. Gate from shadow to live
 
 Two weeks of hourly ticks, then all of:
