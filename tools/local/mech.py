@@ -1,13 +1,14 @@
 """Stage 1 of the lane: what plain code can settle about an item. No model, no network.
 
-An item leaves this stage as `same` (an identity key it shares with an earlier item), as `stale`
-(already old when first seen) or still open, for the embedding stage.
+An identity key two items share either settles the pair or nominates it for the model:
 
-Identity keys:
-    url:<canonical URL>   dedup.canon_url, only with a path (a bare host names no story)
-    arxiv:<id>, doi:<id>  the paper the item IS, not a paper it mentions (see doc_ids)
-    title:<words>         only titles of 6+ words, and only within 48 hours, because feeds repeat
-                          titles such as "World News in Brief" for different stories
+    settles     url:<canonical URL>       only with a path (a bare host names no story)
+                arxiv:<id>, doi:<id>      the paper the item IS: the id in its link or GUID
+    nominates   about:<id>                a paper it cites, or is
+                title:<words>             6+ words, within 48 hours
+
+A wrong `same` loses a story and nothing after this stage would notice, so weak evidence only
+nominates: "Comment on arXiv:X" is not X, and two earthquakes can have the same title.
 """
 import datetime as dt
 import os
@@ -23,6 +24,7 @@ TITLE_WINDOW = dt.timedelta(hours=48)
 
 _DOI = re.compile(r"\b10\.\d{4,9}/[^\s\"<>&?#]+", re.I)
 _DOI_TAIL = re.compile(r"(/(pdf|epdf|meta|full|abstract))?[.,;:)\]]*$", re.I)
+_TRACKING_FRAGMENT = re.compile(r"^(xtor|ftag|ref|utm_\w+|at_\w+)=", re.I)
 _NATURE = re.compile(r"nature\.com/articles/([a-z]?\d[\w-]+)", re.I)
 
 
@@ -33,16 +35,18 @@ def _ids(text):
     return out
 
 
-def doc_ids(title, summary, url, guid=""):
-    """The arXiv id or DOI of the document an item is about, as a set (normally one id).
+def own_ids(url, guid=""):
+    """The arXiv id or DOI in an item's link or GUID: the document it is."""
+    return _ids(url) | _ids(guid)
 
-    An id in the link, the GUID or the title names the item itself. An id in the description
-    counts only when it is the only one: a text that names two papers is about neither for sure,
-    and a shared key settles `same` with no second look."""
-    own = _ids(url) | _ids(guid) | _ids(title)
+
+def doc_ids(title, summary, url, guid=""):
+    """The document an item is about: its own id, else the one it cites. An item that cites two is
+    about neither for sure."""
+    own = own_ids(url, guid)
     if own:
         return own
-    cited = _ids(summary)
+    cited = _ids(title) | _ids(summary)
     return cited if len(cited) == 1 else set()
 
 
@@ -51,11 +55,21 @@ def title_key(title):
     return "title:" + " ".join(words) if len(words) >= TITLE_WORDS_MIN else None
 
 
-def identity_keys(title, summary, url, guid=""):
-    keys = doc_ids(title, summary, url, guid)
+def url_key(url):
+    """dedup.canon_url plus the fragment: a page of notices links each one as page#id. A tracking
+    fragment is dropped."""
     cu = dedup.canon_url(url)
-    if cu and "/" in cu:
-        keys.add("url:" + cu)
+    if not cu or "/" not in cu:
+        return None
+    fragment = url.strip().partition("#")[2]
+    return cu + "#" + fragment if fragment and not _TRACKING_FRAGMENT.match(fragment) else cu
+
+
+def identity_keys(title, summary, url, guid=""):
+    keys = own_ids(url, guid) | {"about:" + i for i in doc_ids(title, summary, url, guid)}
+    uk = url_key(url)
+    if uk:
+        keys.add("url:" + uk)
     tk = title_key(title)
     if tk:
         keys.add(tk)
@@ -66,9 +80,9 @@ def seen_keys(entry, host):
     """What makes a feed entry the one already handled: its URL (whatever feed shows it) or its
     GUID (unique only inside one site). The title only when it has neither."""
     keys = []
-    cu = dedup.canon_url(entry["url"])
-    if cu and "/" in cu:
-        keys.append("u:" + cu)
+    uk = url_key(entry["url"])
+    if uk:
+        keys.append("u:" + uk)
     if entry["guid"]:
         keys.append("g:%s:%s" % (host, entry["guid"]))
     return keys or ["t:%s:%s" % (host, entry["title"].lower())]
@@ -85,13 +99,22 @@ def is_replacement(entry):
     return entry["announce"].startswith("replace")
 
 
-def match(keys, at, earlier):
-    """The earlier item an item is identical to: (ref, key), or None.
+def match(keys, at, earlier, skip=lambda ref: False):
+    """What identity keys say about an item: (settled, nominated).
 
-    `earlier` maps a key to [(ref, aware datetime)], oldest first."""
-    for prefix in ("url:", "arxiv:", "doi:", "title:"):
-        for key in sorted(k for k in keys if k.startswith(prefix)):
-            for ref, when in earlier.get(key, ()):
-                if prefix != "title:" or abs(at - when) <= TITLE_WINDOW:
-                    return ref, key
-    return None
+    settled is (ref, key) of the earlier item it is identical to, or None; nominated is the refs
+    the model should compare it with whatever their cosine. `earlier` maps a key to
+    [(ref, aware datetime, is_stale)], oldest first. A stale item was never news, so sharing its
+    paper only nominates."""
+    settled, nominated = None, []
+    for key in sorted(keys, key=lambda k: (not k.startswith("url:"), k)):
+        for ref, when, stale in earlier.get(key, ()):
+            if skip(ref):
+                continue
+            strong = key.startswith("url:") or (key.startswith(("arxiv:", "doi:")) and not stale)
+            if strong and settled is None:
+                settled = (ref, key)
+            elif not strong and (not key.startswith("title:") or abs(at - when) <= TITLE_WINDOW):
+                if ref not in nominated:
+                    nominated.append(ref)
+    return settled, nominated

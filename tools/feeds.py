@@ -108,6 +108,7 @@ def _html_entities_to_xml(raw):
 
 # Where a feed keeps an item's description, best first (`encoded` and `content` hold the article).
 _SUMMARY_TAGS = ("description", "summary", "encoded", "content")
+_ENTRY_TAGS = _SUMMARY_TAGS + ("title", "guid", "id", "identifier", "announce_type")
 
 
 def _entries_xml(raw):
@@ -124,7 +125,8 @@ def _entries_xml(raw):
         extra = {}
         for ch in el:
             name = _local(ch.tag)
-            if name in _SUMMARY_TAGS or name in ("guid", "id", "identifier", "announce_type"):
+            # media:title and media:description caption a picture, not the item.
+            if name in _ENTRY_TAGS and "/mrss" not in str(ch.tag):
                 extra[name] = extra.get(name) or _text(ch)
             if name == "title":
                 title = _text(ch)
@@ -140,7 +142,7 @@ def _entries_xml(raw):
             elif name == "guid" and not link and ch.get("isPermaLink", "true") != "false":
                 link = _text(ch)
         if title or link:
-            out.append({"title": title, "link": link, "date": date,
+            out.append({"title": title, "link": link, "date": date, "own_title": extra.get("title") or title,
                         "guid": extra.get("guid") or extra.get("id") or extra.get("identifier") or "",
                         "summary": next((extra[t] for t in _SUMMARY_TAGS if extra.get(t)), ""),
                         "announce": extra.get("announce_type") or ""})
@@ -197,9 +199,17 @@ _ARXIV_LEAD = re.compile(r"^arXiv:\S+\s+Announce Type:\s*(\S+)\s+Abstract:\s*", 
 
 
 def _plain(s, cap):
-    """Description text without markup, one line, at most `cap` characters."""
-    s = html.unescape(re.sub(r"<[^>]+>", " ", s or ""))
+    """Text without markup, one line, at most `cap` characters, storable (no lone surrogates)."""
+    s = html.unescape(re.sub(r"<[^>]+>", " ", s or "")).encode("utf-8", "replace").decode("utf-8")
     return re.sub(r"\s+", " ", s).strip()[:cap]
+
+
+def _utc(d):
+    """The date in UTC, or None when it has none: .NET's 0001-01-01 with an offset, for one."""
+    try:
+        return d.astimezone(dt.timezone.utc) if d else None
+    except (OverflowError, ValueError):
+        return None
 
 
 def read_entries(path, summary_max=2000):
@@ -210,9 +220,10 @@ def read_entries(path, summary_max=2000):
     out = []
     for r in _read_rows(path):
         lead = _ARXIV_LEAD.match(r["summary"])
-        out.append({"title": _plain(r["title"], 400), "url": clean_url(r["link"]),
-                    "date": parse_date(r["date"]) or parse_date(re.sub(r"\s+(?=[TZ])", "", r["date"])),
-                    "guid": r["guid"].strip(),
+        out.append({"title": _plain(r.get("own_title") or r["title"], 400),
+                    "url": _plain(clean_url(r["link"]), 2000),
+                    "date": _utc(parse_date(r["date"]) or parse_date(re.sub(r"\s+(?=[TZ])", "", r["date"]))),
+                    "guid": _plain(r["guid"], 500),
                     "summary": _plain(r["summary"][lead.end():] if lead else r["summary"], summary_max),
                     "announce": (r["announce"] or (lead.group(1) if lead else "")).lower()})
     return out

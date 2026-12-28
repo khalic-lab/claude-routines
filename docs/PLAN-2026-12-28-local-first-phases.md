@@ -45,12 +45,13 @@ stdlib answer and say so in the commit message.
                       ▼
  1 MECHANICAL    seen before? ─────────────────────────► stop (already handled)
                  older than the window? ───────────────► stop (stale)
-                 same URL / arXiv id / DOI / title? ───► same
+                 same link, or same paper id? ─────────► same
                       │ no
                       ▼
  2 EMBEDDINGS    nearest earlier items, last 30 days
-                 none at or above 0.72? ───────────────► new
-                      │ up to 3 neighbours
+                 none at or above 0.72, and none
+                 with the same title or cited paper? ──► new
+                      │ up to 3 candidates
                       ▼
  3 MODEL         per neighbour, nearest first:
                  same ► same   ·   development ► development   ·   all different ► new
@@ -72,7 +73,7 @@ stdlib answer and say so in the commit message.
 |---|---|---|---|
 | Mechanical | microseconds | re-seen items, stale items, same document | the same event from two outlets |
 | Embeddings | about 1 ms | "nothing related before" | duplicate against follow-up |
-| Model | about 1 s per typical pair, 15 s at worst | duplicate, follow-up, or merely similar | whether a follow-up deserves space |
+| Model | about 2 s per typical pair, 17 s for the slow ones | duplicate, follow-up, or merely similar | whether a follow-up deserves space |
 
 ---
 
@@ -101,16 +102,20 @@ In this order:
 
 1. **Seen:** the GUID or canonical URL is in `lane.db` → stop. Nothing is judged twice.
 2. **Stale:** published before the feed's window → stored as `stale`: never news, but still history to compare
-   with. An undated item uses its first-seen time, except on a feed's first poll, where it is stale. A new
-   version of an old arXiv paper (`Announce Type: replace`) is stale too.
-3. **Same document:** shared key with an earlier item → `same`. Keys: `dedup.canon_url`, arXiv id, and
-   DOI (new: 23% of English feed items and 28% of indexed stories carry an arXiv id or DOI). An id in the link,
-   GUID or title is the item's own. One in the description counts only when it is the only one there.
-4. **Same title:** identical after normalising case and punctuation, at least 6 words, within 48 hours
-   → `same`. The length and time limits protect recurring titles such as "World News in Brief".
+   with. The window counts back from the feed's last good read, so what appeared while the Mac slept is news. An
+   undated item uses its first-seen time, except on a feed's first poll, where it is stale. A new version of an old
+   arXiv paper (`Announce Type: replace`) is stale too.
+3. **Settles `same`:** the same link (`dedup.canon_url`, plus a fragment that is not a tracking one), or the same
+   arXiv id or DOI in the link or GUID of both. A stale item settles by link only.
+4. **Only nominates the pair for stage 3, whatever its cosine:** a paper id that one of them cites (when it is the
+   only one it cites), or the same title (at least 6 words, within 48 hours). Weak evidence never settles: "Comment
+   on arXiv:X" is not X, and two earthquakes can have the same title.
 
 **Different-document guard:** two items that both carry arXiv ids or DOIs and share none are never
 sent to stage 3 as a pair. This is `dedup._distinct_paper` extended to DOIs.
+
+**Copies and originals:** a copy of an item that is still open is not compared with anything until its original is
+settled. Otherwise each could be called the other's duplicate, and neither would be new.
 
 ### 3.3 Stage 2, embeddings — `tools/local/embed.py`
 
@@ -128,14 +133,16 @@ sent to stage 3 as a pair. This is `dedup._distinct_paper` extended to DOIs.
 - One request per pair to the `resident` endpoint: temperature 0, reasoning on, `max_tokens` 2000,
   JSON answer `{"label": …}` checked against the three labels. Reasoning counts against `max_tokens`, so an
   answer cut off (`finish_reason: "length"`) is retried once at 4000. `{"enable_thinking": false}` in
-  `chat_template_kwargs` turns reasoning off (0.3 s per pair) and is the fallback if load ever matters.
+  `chat_template_kwargs` turns reasoning off.
 - **Strictly serial.** Parallel requests switch off the model's fast decoding path (measured: about 5
   tokens/s against about 100).
 - Both items' title, date and up to 350 characters of description. The prompt wording is the one used
   in the benchmark, kept in one constant.
+- **`same` needs two votes:** the reasoned answer and a quick one with reasoning off (0.4 s). It is the only answer
+  that can lose a story, and the two make different mistakes. If they disagree the pair is a `development`.
 - Nearest neighbour first. Stop at the first `same`. Otherwise `development` if any pair says so.
-- Connection refused or two bad answers → `unjudged`, counted as new. The lane reads the resident's state first and
-  sends nothing while it is stopped or loading, so it never makes the daemon load a model.
+- Connection refused or two bad answers → `unjudged`, counted as new. The lane reads the resident's state before
+  each question and sends nothing while it is stopped or loading, so it never makes the daemon load a model.
 - At most 15 minutes of model time per tick. What is left stays `pending` and is settled by the next tick.
 - The model has no tools and no shell, so a hostile feed item can at worst earn a wrong label.
 
@@ -211,14 +218,18 @@ remains a drop-in fallback if one shared vector space is ever wanted.
 |---|---|
 | Cut-off 0.72 on labelled pairs | keeps 100% of duplicates and 100% of developments |
 | Cut-off tuned on half the duplicates (minimum − 0.02), tested on the other half | misses 0.4% on average, 3.4% at the 95th percentile |
-| Qwen, reasoning on, 90 pairs (30 per label) | 25 of 26 `same` answers right; finds 25 of 30 duplicates; 1 answer cut off |
-| Qwen, reasoning off, the same 90 pairs | 17 of 18 `same` answers right; finds 17 of 30 duplicates |
-| Qwen, reasoning off, all 282 pairs | 35 of 40 `same` answers right (35 of 38 with the different-document guard); finds 35 of 58 |
-| What it misses | reactions and interviews around one event, which it calls `development`; nothing is dropped by that error |
-| Load on 28 December | 128 English items in 24 hours, about 75 calls, about 2 minutes of model time in the day |
+| Qwen, reasoning on, all 282 pairs | 48 of 56 `same` answers right with the different-document guard; finds 48 of 58 duplicates |
+| Qwen, reasoning off, all 282 pairs | 35 of 38 `same` answers right with the guard; finds 35 of 58 |
+| **Both must say `same` (what is built)** | **33 of 36 right; finds 33 of 58; none of the 109 developments is called `same`** |
+| What it misses | reactions and interviews around one event, kept as `development`: clutter, not a loss |
+| Time, reasoning on | mean 4.7 s per pair on a busy machine, median 2.2 s, 95th percentile 16.8 s |
+
+An earlier version of this table reported 25 of 26 for reasoning on. That was a sample with 30 pairs of each label;
+the full set has fewer duplicates among the pairs, and the figure did not hold.
 
 Limits: these are the hardest pairs by construction, one holiday-period day of feeds, and labels from one model
-family. S2 reruns the reasoning-on test on all 282 pairs. The cut-off for this table was chosen on the same pairs.
+family. The cut-off and the two-vote rule were chosen on these same pairs, so expect somewhat worse on new ones. The
+shadow period is the test.
 
 ### 4.4 Coverage
 
@@ -233,8 +244,8 @@ family. S2 reruns the reasoning-on test on all 282 pairs. The cut-off for this t
 
 Two weeks of hourly ticks, then all of:
 
-- At least 95% of `same` decisions are right, over all of them or a random 100. (The benchmark gives 25 of 26 on hard
-  pairs, too few to call it met.)
+- At least 95% of `same` decisions are right, over all of them or a random 100. (The benchmark gives 33 of 36 on hard
+  pairs, so this is not met yet.)
 - No published story was marked `same` or `stale` by the lane while being genuinely new.
 - 95% of ticks finish within 2 minutes, with no memory-pressure event in mlxctl during a tick.
 - Watch: every synthetic test item fires, and no real item fires wrongly.

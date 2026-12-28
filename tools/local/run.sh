@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One hourly tick of the local lane, started by launchd from the INSTALLED copy (see install.sh).
-# Refreshes the lane's own clone of the published stories, then runs `lane.py tick`.
+# `tick --refresh` first brings $LANE_DIR/data, the lane's private clone of main, up to date. Its
+# origin is the checkout the bridge keeps current: no credentials and no network needed for that.
 # Log: ~/Library/Logs/claude-routines-lane.log, rotated at ~5 MB, one old generation kept.
 set -euo pipefail
 export PATH="/opt/homebrew/bin:/usr/bin:/bin"
@@ -13,14 +14,7 @@ if [ -f "$LOG_FILE" ] && [ "$(/usr/bin/stat -f%z "$LOG_FILE")" -gt 5242880 ]; th
 fi
 exec >> "$LOG_FILE" 2>&1
 
-# This clone is the lane's alone, so a hard reset loses nothing. Its origin is the checkout the
-# bridge keeps current: no credentials and no network needed here.
-if git -C "$DIR/data" fetch -q origin main; then
-  git -C "$DIR/data" reset -q --hard FETCH_HEAD
-else
-  echo "WARN: published stories not refreshed, using the last copy"
-fi
 # The feed list on main wins, so an edit there needs no reinstall.
 FEEDS="$DIR/data/sources/feeds.yml"
 [ -f "$FEEDS" ] || FEEDS="$DIR/code/sources/feeds.yml"
-exec python3 "$DIR/code/tools/local/lane.py" --repo "$DIR/data" --feeds "$FEEDS" tick
+exec python3 "$DIR/code/tools/local/lane.py" --repo "$DIR/data" --feeds "$FEEDS" tick --refresh

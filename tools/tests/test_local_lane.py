@@ -6,15 +6,19 @@ item already old when first seen is history, not news; a shared URL, arXiv id or
 a refused feed is left alone for six hours; a feed that cannot be read costs that feed only.
 The model is asked only about pairs at or above the cut-off, nearest first, three at most, and not
 again after a `same`; whatever cannot be settled counts as new and says so; a model that is not
-loaded is never asked. No network, no embedder and no model here: all three are stubs.
+loaded is never asked. Two copies of a story are never each other's duplicate. No network, no embedder and no model here: all three are stubs.
 """
 import datetime as dt
+import fcntl
 import json
 import math
 import os
 import struct
+import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 import urllib.error
 
@@ -134,14 +138,48 @@ class SeenOnceTest(LaneCase):
         self.assertEqual(self.rows(), {})       # the row itself is gone, the key is not
 
 
+    def test_a_guid_alone_makes_an_item_seen(self):
+        self.tick({"a": ok(entry("One", "https://a.org/old-slug", hours_ago(1), "77"))})
+        self.assertEqual(self.tick({"a": ok(entry("One", "https://a.org/new-slug", hours_ago(1), "77"))},
+                                   NOW + dt.timedelta(hours=1)), {})
+
+    def test_notices_on_one_page_are_different_items(self):
+        self.tick({"a": ok(entry("Notice 1", "https://a.org/news#1", hours_ago(2), "n1"),
+                           entry("Notice 2", "https://a.org/news#2", hours_ago(1), "n2"))})
+        self.assertEqual({t: r["status"] for t, r in self.rows().items()},
+                         {"Notice 1": state.NEW, "Notice 2": state.NEW})
+        self.assertEqual(mech.url_key("https://a.org/x#xtor=RSS-1"), mech.url_key("https://a.org/x"))
+
+    def test_an_entry_without_a_title_waits_for_one(self):
+        self.tick({"a": ok(entry("", "https://a.org/1", hours_ago(1), "g"))})
+        self.assertEqual(self.tick({"a": ok(entry("Now titled", "https://a.org/1", hours_ago(1), "g"))},
+                                   NOW + dt.timedelta(hours=1)), {"new": 1})
+
+    def test_keys_a_feed_stopped_showing_are_forgotten_after_60_days(self):
+        gone, kept = entry("Gone", "https://a.org/1", hours_ago(1)), entry("Kept", "https://a.org/2", hours_ago(1))
+        self.tick({"a": ok(gone, kept)})
+        self.tick({"a": ok(kept)}, NOW + dt.timedelta(days=1))
+        for days, left in ((59, 2), (62, 1)):
+            self.tick({}, NOW + dt.timedelta(days=days))
+            self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM seen").fetchone()[0], left, days)
+        self.assertEqual(self.rows(), {})
+
+
 class StaleTest(LaneCase):
-    def test_window_default_and_per_feed(self):
+    def test_window_is_48_hours_or_the_feeds_own(self):
         self.feeds["b"]["window_hours"] = 168
-        old = hours_ago(72)
-        self.tick({"a": ok(entry("Old news", "https://a.org/1", old)),
-                   "b": ok(entry("A journal article", "https://b.org/1", old))})
-        self.assertEqual(self.rows()["Old news"]["status"], state.STALE)
-        self.assertEqual(self.rows()["A journal article"]["status"], state.NEW)
+        self.tick({"a": ok(entry("47", "https://a.org/1", hours_ago(47)), entry("49", "https://a.org/2", hours_ago(49))),
+                   "b": ok(entry("167", "https://b.org/1", hours_ago(167)), entry("169", "https://b.org/2", hours_ago(169)))})
+        self.assertEqual({t: r["status"] for t, r in self.rows().items()},
+                         {"47": state.NEW, "49": state.STALE, "167": state.NEW, "169": state.STALE})
+
+    def test_what_was_published_while_the_mac_slept_is_news(self):
+        self.tick({"a": ok()})
+        back = NOW + dt.timedelta(days=4)
+        self.tick({"a": ok(entry("Early in the gap", "https://a.org/1", NOW + dt.timedelta(hours=20)),
+                           entry("Long before it", "https://a.org/2", hours_ago(60)))}, back)
+        self.assertEqual({t: r["status"] for t, r in self.rows().items()},
+                         {"Early in the gap": state.NEW, "Long before it": state.STALE})
 
     def test_undated_items_are_history_on_the_first_poll_and_news_after(self):
         self.tick({"a": ok(entry("Was there", "https://a.org/1"))})
@@ -161,33 +199,91 @@ class StaleTest(LaneCase):
 
 
 class IdentityTest(LaneCase):
-    def test_same_doi_in_a_later_item_settles_same(self):
-        self.tick({"a": ok(entry("Paper", "https://j.org/doi/10.1073/pnas.123?af=R", hours_ago(5)),
-                           entry("Magazine piece", "https://a.org/9", hours_ago(1),
-                                 summary="Published as doi:10.1073/pnas.123."))})
+    def test_same_paper_behind_two_links_settles_without_the_model(self):
+        self.tick({"a": ok(entry("Paper", "https://j.org/doi/10.1073/pnas.123?af=R", hours_ago(5))),
+                   "b": ok(entry("Paper again", "https://b.org/9", hours_ago(1), "doi:10.1073/pnas.123"))})
         r = self.rows()
-        self.assertEqual(r["Magazine piece"]["status"], state.SAME)
-        self.assertEqual(r["Magazine piece"]["match"], "i:%d" % r["Paper"]["id"])
-        self.assertEqual(r["Paper"]["status"], state.NEW)
+        self.assertEqual((r["Paper again"]["status"], r["Paper again"]["match"]),
+                         (state.SAME, "i:%d" % r["Paper"]["id"]))
+        self.assertEqual((r["Paper"]["status"], self.asked), (state.NEW, []))
+
+    def test_citing_a_paper_or_sharing_a_title_asks_the_model_whatever_the_cosine(self):
+        quake = "M 5.6 - 20 km S of Honmachi, Japan"
+        cases = {"cited in the text": (entry("P", "https://arxiv.org/abs/2612.00001", hours_ago(5)),
+                                       entry("Q", "https://b.org/1", hours_ago(1), summary="See arXiv:2612.00001.")),
+                 "a comment on it": (entry("P", "https://arxiv.org/abs/2612.00001", hours_ago(5)),
+                                     entry("Comment on arXiv:2612.00001", "https://b.org/1", hours_ago(1))),
+                 "a formula title": (entry(quake, "https://a.org/1", hours_ago(20)),
+                                     entry(quake, "https://a.org/2", hours_ago(1)))}
+        for name, pair in cases.items():
+            with self.subTest(name):
+                self.setUp()
+                self.tick({"a": ok(*pair)})
+                self.assertEqual(self.asked, [(pair[0]["title"], pair[1]["title"])])
+                self.assertEqual([r["status"] for r in self.conn.execute("SELECT status FROM items")],
+                                 [state.NEW] * 2)
+
+    def test_a_paper_about_another_paper_is_its_own_document(self):
+        self.tick({"a": ok(entry("P", "https://arxiv.org/abs/2612.00001", hours_ago(5)),
+                           entry("Comment on arXiv:2612.00001", "https://arxiv.org/abs/2612.09999", hours_ago(1)))})
+        self.assertEqual({r["status"] for r in self.rows().values()}, {state.NEW})
+
+    def test_a_stale_item_settles_by_link_only(self):
+        old = entry("P v2", "https://arxiv.org/abs/2601.00001", hours_ago(3), announce="replace")
+        self.tick({"a": ok(old), "b": ok(entry("Lab news", "https://b.org/1", hours_ago(1), "doi:10.48550/arXiv.2601.00001"))})
+        self.assertEqual((self.rows()["Lab news"]["status"], self.asked), (state.NEW, [("P v2", "Lab news")]))
 
     def test_matches_a_published_story_by_url(self):
         self.publish("2026-12-27", "news", id="s1", headline="Cup final", url="https://www.a.org/cup/")
         self.tick({"a": ok(entry("Final: who won", "https://a.org/cup", hours_ago(3)))})
         self.assertEqual(self.rows()["Final: who won"]["match"], "s:s1")
 
-    def test_long_title_matches_within_48_hours_only(self):
-        t = "Parliament votes to extend the winter energy support scheme"
-        self.publish("2026-12-20", "news", id="s1", headline=t, url="https://x.org/1")
-        self.tick({"a": ok(entry(t, "https://a.org/1", hours_ago(10))),
-                   "b": ok(entry(t.upper() + "!", "https://b.org/1", hours_ago(2)))})
-        by_url = {r["url"]: r["status"] for r in self.conn.execute("SELECT * FROM items")}
-        self.assertEqual(by_url, {"https://a.org/1": state.NEW, "https://b.org/1": state.SAME})
+    def test_a_title_counts_from_six_words_and_within_48_hours(self):
+        six, five = "One two three four five six", "One two three four five"
+        self.feeds["a"]["window_hours"] = 100
+        for title, hours, asked in ((six, 47, 1), (six, 49, 0), (five, 1, 0)):
+            with self.subTest(title=title, hours=hours):
+                self.setUp()
+                self.feeds["a"]["window_hours"] = 100
+                self.tick({"a": ok(entry(title, "https://a.org/1", hours_ago(hours + 1)),
+                                   entry(title.upper() + "!", "https://a.org/2", hours_ago(1)))})
+                self.assertEqual(len(self.asked), asked)
 
-    def test_short_recurring_title_never_matches(self):
-        self.tick({"a": ok(entry("World News in Brief", "https://a.org/1", hours_ago(20)),
-                           entry("World News in Brief", "https://a.org/2", hours_ago(2)))})
-        self.assertEqual([r["status"] for r in self.conn.execute("SELECT * FROM items")],
-                         [state.NEW] * 2)
+
+class NeverEachOthersDuplicateTest(LaneCase):
+    """The first copy of a story stays new, whatever its copies were settled as."""
+
+    PAIR = (entry("Copy 1", "https://arxiv.org/abs/2612.00001", hours_ago(5)),
+            entry("Copy 2", "https://b.org/1", hours_ago(1), "arXiv:2612.00001"))
+
+    def test_when_both_arrive_in_one_tick(self):
+        self.near = {"Copy 1": 0.99, "Copy 2": 0.99}
+        self.labels = {("Copy 1", "Copy 2"): "same"}
+        self.tick({"a": ok(self.PAIR[0]), "b": ok(self.PAIR[1])})
+        r = self.rows()
+        self.assertEqual((r["Copy 1"]["status"], r["Copy 2"]["status"]), (state.NEW, state.SAME))
+
+    def test_when_the_first_was_left_over_from_the_tick_before(self):
+        self.near = {"Copy 1": 0.99, "Copy 2": 0.99, "Slow": 0.9}
+        slow = judge.Verdict("different", lane.MODEL_BUDGET + 1, "m", False, None)
+        self.labels = {("Base", "Slow"): slow, ("Copy 1", "Copy 2"): "same"}
+        self.tick({"a": ok(entry("Base", "https://a.org/b", hours_ago(9)), entry("Slow", "https://a.org/s", hours_ago(8)),
+                           self.PAIR[0])})
+        self.assertEqual(self.rows()["Copy 1"]["status"], state.PENDING)
+        self.tick({"b": ok(self.PAIR[1])}, NOW + dt.timedelta(hours=1))
+        r = self.rows()
+        self.assertEqual((r["Copy 1"]["status"], r["Copy 2"]["status"]), (state.NEW, state.SAME))
+
+    def test_when_the_copy_was_settled_while_the_first_still_waits(self):
+        slow = judge.Verdict("different", lane.MODEL_BUDGET + 1, "m", False, None)
+        self.near = {"Copy 1": 0.99, "Copy 2": 0.99, "Slow": 0.9}
+        self.labels = {("Base", "Slow"): slow}
+        self.tick({"a": ok(entry("Base", "https://a.org/b", hours_ago(9)), entry("Slow", "https://a.org/s", hours_ago(8)),
+                           *self.PAIR)})
+        r = self.rows()
+        self.assertEqual((r["Copy 1"]["status"], r["Copy 2"]["status"]), (state.PENDING, state.SAME))
+        self.tick({}, NOW + dt.timedelta(hours=1))
+        self.assertEqual(self.rows()["Copy 1"]["status"], state.NEW)
 
 
 class CompareTest(LaneCase):
@@ -198,6 +294,30 @@ class CompareTest(LaneCase):
         self.asked.clear()
         self.tick({"b": ok(*entries)}, NOW + dt.timedelta(hours=kw.get("after", 1)))
         return self.rows()
+
+    def test_the_cut_off_is_0_72(self):
+        self.near = {"Just under": 0.715, "Just over": 0.725}
+        self.second_tick(entry("Just under", "https://b.org/1", hours_ago(2)),
+                         entry("Just over", "https://b.org/2", hours_ago(1)))
+        self.assertEqual(self.asked, [("Base", "Just over")])
+
+    def test_history_is_30_days(self):
+        self.near = {"Near": 0.9}
+        for days, asked in ((29, 1), (31, 0)):
+            with self.subTest(days):
+                self.setUp()
+                self.near = {"Near": 0.9}
+                self.tick({"a": ok(entry("Base", "https://a.org/1", NOW - dt.timedelta(days=days)))})
+                self.tick({"b": ok(entry("Near", "https://b.org/1", hours_ago(1)))}, NOW + dt.timedelta(hours=1))
+                self.assertEqual(len(self.asked), asked)
+
+    def test_a_model_stopped_halfway_is_not_asked_again(self):
+        self.near = {"Near 1": 0.8, "Near 2": 0.8}
+        states = [(True, None), (False, "stopped")]
+        self.ready = lambda: states.pop(0) if len(states) > 1 else states[0]
+        r = self.second_tick(entry("Near 1", "https://b.org/1", hours_ago(2)),
+                             entry("Near 2", "https://b.org/2", hours_ago(1)))
+        self.assertEqual((self.asked, r["Near 2"]["unjudged"]), ([("Base", "Near 1")], 1))
 
     def test_nothing_close_is_new_without_the_model(self):
         self.near = {"Far": 0.71}
@@ -310,6 +430,62 @@ class CompareTest(LaneCase):
         self.tick({}, NOW + dt.timedelta(hours=2))
         self.assertEqual(self.rows()["Near 2"]["status"], state.NEW)
 
+    def test_the_budget_also_stops_between_the_pairs_of_one_item(self):
+        self.near = {"Old 1": 0.9, "Old 2": 0.8}
+        self.tick({"a": ok(entry("Old 1", "https://a.org/1", hours_ago(6)),
+                           entry("Old 2", "https://a.org/2", hours_ago(5)))})
+        self.asked.clear()
+        self.labels = {("Old 1", "Base"): judge.Verdict("development", lane.MODEL_BUDGET + 1, "m", False, None)}
+        self.tick({"b": ok(entry("Base", "https://b.org/1", hours_ago(1)))}, NOW + dt.timedelta(hours=1))
+        self.assertEqual((self.asked, self.rows()["Base"]["status"]), ([("Old 1", "Base")], state.PENDING))
+
+    def test_a_killed_tick_keeps_what_it_settled_and_resumes(self):
+        path = os.path.join(self.repo, "lane.db")
+        self.conn = state.connect(path)
+        self.addCleanup(lambda: self.conn.close())
+        self.near = {"Near 1": 0.8, "Near 2": 0.8}
+        asked, ask = [], self.ask
+
+        def killed(a, b):
+            asked.append(b["title"])
+            if b["title"] == "Near 2" and len(asked) == 2:
+                raise KeyboardInterrupt
+            return ask(a, b)
+        self.ask = killed
+        batch = ok(entry("Base", "https://a.org/1", hours_ago(5)), entry("Near 1", "https://a.org/2", hours_ago(2)),
+                   entry("Near 2", "https://a.org/3", hours_ago(1)))
+        with self.assertRaises(KeyboardInterrupt):
+            self.tick({"a": batch})
+        self.conn.close()                       # what a kill leaves: only what was committed
+        self.conn = state.connect(path)
+        self.assertEqual([self.rows()[t]["status"] for t in ("Base", "Near 1", "Near 2")],
+                         [state.NEW, state.NEW, state.PENDING])
+        self.tick({"a": batch}, NOW + dt.timedelta(hours=1))
+        self.assertEqual((self.rows()["Near 2"]["status"], asked), (state.NEW, ["Near 1", "Near 2", "Near 2"]))
+
+    def test_a_tick_killed_before_its_items_are_saved_reads_the_feed_again(self):
+        # Saving the validators first would turn the next answer into a 304 and lose the items.
+        path = os.path.join(self.repo, "lane.db")
+        self.conn = state.connect(path)
+        self.addCleanup(lambda: self.conn.close())
+        for step in ("ingest", "published_stories"):
+            with self.subTest(step):
+                real = getattr(lane, step)
+
+                def killed(*a, **kw):
+                    raise KeyboardInterrupt
+                setattr(lane, step, killed)
+                try:
+                    with self.assertRaises(KeyboardInterrupt):
+                        self.tick({"a": ok(entry("Base", "https://a.org/1", hours_ago(1)))})
+                finally:
+                    setattr(lane, step, real)
+                self.conn.close()
+                self.conn = state.connect(path)
+                saved = self.conn.execute("SELECT COUNT(*) FROM items").fetchone()[0]
+                asks_again = not self.conn.execute("SELECT 1 FROM feeds WHERE etag IS NOT NULL").fetchone()
+                self.assertTrue(saved or asks_again)
+
     def test_a_vector_is_computed_once(self):
         self.second_tick(entry("Other", "https://b.org/1", hours_ago(1)))
         self.assertEqual(len(self.embedded), len(set(self.embedded)))
@@ -366,6 +542,29 @@ class JudgeTest(unittest.TestCase):
         v = judge.ask(self.A, self.B, post=lambda body: self.reply('Sure. {"label": "same"}'))
         self.assertEqual((v.label, v.model, v.down), ("same", "real-id", False))
 
+    def test_same_needs_the_quick_answer_to_agree(self):
+        for quick, want in (("same", "same"), ("development", "development"), ("different", "development"),
+                            (None, "development")):
+            with self.subTest(quick):
+                bodies = []
+
+                def post(body):
+                    bodies.append(body)
+                    if "chat_template_kwargs" not in body:
+                        return self.reply('{"label":"same"}')
+                    if quick is None:
+                        raise ConnectionRefusedError("refused")
+                    return self.reply('{"label":"%s"}' % quick)
+                v = judge.ask(self.A, self.B, post=post)
+                self.assertEqual((v.label, len(bodies)), (want, 2))
+                self.assertEqual(bodies[1]["chat_template_kwargs"], {"enable_thinking": False})
+                self.assertEqual(bool(v.note), want != "same")
+
+    def test_other_labels_take_one_question(self):
+        bodies = []
+        judge.ask(self.A, self.B, post=lambda b: bodies.append(b) or self.reply('{"label":"development"}'))
+        self.assertEqual(len(bodies), 1)
+
     def test_a_cut_off_answer_is_asked_again_with_more_room(self):
         budgets = []
 
@@ -373,7 +572,13 @@ class JudgeTest(unittest.TestCase):
             budgets.append(body["max_tokens"])
             return self.reply("", "length") if len(budgets) == 1 else self.reply('{"label":"different"}')
         self.assertEqual(judge.ask(self.A, self.B, post=post).label, "different")
-        self.assertEqual(budgets, list(judge.MAX_TOKENS))
+        self.assertEqual(budgets, [2000, 4000])
+
+    def test_the_question_as_sent(self):
+        sent = []
+        judge.ask(self.A, self.B, post=lambda body: sent.append(body) or self.reply('{"label":"same"}'))
+        self.assertEqual((sent[0]["temperature"], sent[0]["model"]), (0, "resident"))
+        self.assertTrue(sent[0]["messages"][1]["content"].startswith("A (2026-12-27): A -- xxx"))
 
     def test_an_invented_label_is_no_label(self):
         v = judge.ask(self.A, self.B, post=lambda body: self.reply('{"label":"related"}'))
@@ -401,6 +606,10 @@ class JudgeTest(unittest.TestCase):
 
 
 class DocumentIdTest(unittest.TestCase):
+    def test_an_id_in_the_title_is_cited_not_owned(self):
+        self.assertEqual(mech.own_ids("https://b.org/1", "77"), set())
+        self.assertEqual(mech.doc_ids("Comment on arXiv:2612.00001", "", "https://b.org/1"), {"arxiv:2612.00001"})
+
     def test_own_id_wins_over_a_cited_one(self):
         self.assertEqual(mech.doc_ids("T", "builds on arXiv:2501.00001", "https://arxiv.org/abs/2612.00002v3"),
                          {"arxiv:2612.00002"})
@@ -443,6 +652,52 @@ class PollTest(LaneCase):
         self.assertEqual(got, {"new": 1})
         self.assertEqual(self.conn.execute("SELECT fails FROM feeds WHERE name='a'").fetchone()[0], 1)
 
+    def test_whatever_a_feed_throws_costs_only_itself(self):
+        good = entry("Fine", "https://b.org/1", hours_ago(1))
+        for exc in (LookupError("unknown encoding"), RecursionError("deep"), UnicodeDecodeError("utf-8", b"", 0, 1, "x")):
+            with self.subTest(type(exc).__name__):
+                self.setUp()
+
+                def fetch(url, prior):
+                    if "a.org" in url:
+                        raise exc
+                    return ok(good)
+                lane.tick(self.conn, self.repo, self.feeds, NOW, fetch=fetch, embed=self.embed, ask=self.ask,
+                          ready=self.ready)
+                self.assertEqual(set(self.rows()), {"Fine"})
+                self.assertEqual(self.conn.execute("SELECT fails FROM feeds WHERE name='a'").fetchone()[0], 1)
+
+    def test_an_entry_that_cannot_be_stored_is_tried_again(self):
+        real, said = mech.identity_keys, []
+        mech.identity_keys = lambda title, *a: real(title, *a) if title != "Odd" else 1 / 0
+        lane.log = said.append
+        batch = ok(entry("Odd", "https://a.org/1", hours_ago(2)), entry("Fine", "https://a.org/2", hours_ago(1)))
+        try:
+            self.assertEqual(self.tick({"a": batch}), {"new": 1})
+        finally:
+            mech.identity_keys = real
+        self.assertTrue(any("not stored, a: 'Odd'" in line for line in said), said)
+        self.assertEqual(self.tick({"a": batch}, NOW + dt.timedelta(hours=1)), {"new": 1})
+
+    def test_one_request_per_host_at_a_time_and_arxiv_paced(self):
+        self.feeds = {str(n): {"url": "https://%s/%d" % (h, n), "domain": h}
+                      for n, h in enumerate(["export.arxiv.org"] * 3 + ["h%d.org" % (i // 2) for i in range(24)])}
+        busy, most, slept, lock = {}, [0], [], threading.Lock()
+
+        def fetch(url, prior):
+            host = url.split("/")[2]
+            with lock:
+                self.assertNotIn(host, busy)
+                busy[host] = 1
+                most[0] = max(most[0], len(busy))
+            time.sleep(0.005)
+            with lock:
+                del busy[host]
+            return answer("304")
+        _, counts = lane.poll(self.conn, self.feeds, NOW, fetch=fetch, sleep=slept.append)
+        self.assertEqual((counts["unchanged"], counts["failed"], slept), (27, 0, [4, 4]))
+        self.assertLessEqual(most[0], 8)
+
     def test_a_changed_address_starts_afresh(self):
         self.tick({"a": answer("404")})
         self.feeds["a"]["url"] = "https://a.org/new"
@@ -459,6 +714,68 @@ class PollTest(LaneCase):
     def test_final_response_headers_win_after_a_redirect(self):
         raw = "HTTP/2 301\r\netag: \"old\"\r\n\r\nHTTP/2 200\r\nETag: \"new\"\r\nLast-Modified: X\r\n\r\n"
         self.assertEqual(lane._last_headers(raw), {"etag": '"new"', "last-modified": "X"})
+
+
+class ShellTest(unittest.TestCase):
+    """What leaves the process: curl, git and the lock."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self._log, lane.log = lane.log, lambda msg: None
+        self.addCleanup(setattr, lane, "log", self._log)
+
+    def curl(self, script):
+        path = os.path.join(self.d, "curl")
+        with open(path, "w") as fh:
+            fh.write("#!/bin/sh\n" + script)
+        os.chmod(path, 0o755)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = self.d + os.pathsep + old
+        self.addCleanup(os.environ.__setitem__, "PATH", old)
+
+    def test_the_request_is_conditional_capped_and_not_a_shell_line(self):
+        self.curl('printf "%%s\\n" "$@" > %s/args; printf 304' % self.d)
+        res = lane.fetch_feed("https://a.org/x?a=1&b=$(id)", {"etag": '"v1"', "last_modified": "Mon"})
+        with open(os.path.join(self.d, "args")) as fh:
+            args = fh.read().splitlines()
+        self.assertEqual(res["status"], "304")
+        for want in ('If-None-Match: "v1"', "If-Modified-Since: Mon", "--max-filesize", lane.USER_AGENT):
+            self.assertIn(want, args)
+        self.assertEqual(args[-2:], ["--", "https://a.org/x?a=1&b=$(id)"])
+
+    def _git(self, *args, cwd):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"] + list(args),
+                       cwd=cwd, check=True, capture_output=True)
+
+    def test_refresh_survives_a_leftover_lock_and_a_failure(self):
+        src, data = os.path.join(self.d, "src"), os.path.join(self.d, "data")
+        os.mkdir(src)
+        self._git("init", "-q", "-b", "main", cwd=src)
+        self._git("commit", "-q", "--allow-empty", "-m", "1", cwd=src)
+        self._git("clone", "-q", src, data, cwd=self.d)
+        with open(os.path.join(src, "f"), "w") as fh:
+            fh.write("x")
+        self._git("add", "f", cwd=src)
+        self._git("commit", "-q", "-m", "2", cwd=src)
+        lock = os.path.join(data, ".git", "index.lock")
+        open(lock, "w").close()
+        self.assertFalse(lane.refresh(data))            # fresh lock: someone may hold it, go on without
+        os.utime(lock, (0, 0))
+        self.assertTrue(lane.refresh(data))
+        self.assertTrue(os.path.exists(os.path.join(data, "f")))
+        self.assertFalse(lane.refresh(os.path.join(self.d, "missing")))
+
+    def test_two_ticks_never_run_at_once(self):
+        db, ran, said = os.path.join(self.d, "lane.db"), [], []
+        real, lane.tick = lane.tick, lambda *args, **kw: ran.append(1)   # never the network from a test
+        self.addCleanup(setattr, lane, "tick", real)
+        lane.log = said.append
+        with open(db + ".lock", "w") as held:
+            fcntl.flock(held, fcntl.LOCK_SH)
+            self.assertEqual(lane.main(["--db", db, "tick"]), 0)
+        self.assertEqual((ran, said), ([], ["another tick is running, nothing done"]))
+        lane.main(["--db", db, "tick"])
+        self.assertEqual(ran, [1])
 
 
 class FeedListTest(unittest.TestCase):
@@ -492,6 +809,18 @@ class EntriesTest(unittest.TestCase):
         e = self._read('<rdf><item><title>T</title><link>https://s.org/1</link><identifier>doi:10.1/x'
                        '</identifier><date>2026-12-24 T02:00:00 Z</date></item></rdf>')[0]
         self.assertEqual((e["guid"], e["date"]), ("doi:10.1/x", dt.datetime(2026, 12, 24, 2, tzinfo=dt.timezone.utc)))
+
+    def test_hostile_dates_and_text_become_storable(self):
+        for date in ("0001-01-01T00:00:00+01:00", "9999-12-31T23:59:59-05:00"):
+            e = self._read('{"items": [{"title": "T\\ud800", "url": "https://a.org/1", "date_published": "%s"}]}' % date)[0]
+            self.assertEqual((e["title"], e["date"]), ("T?", None))
+
+    def test_a_picture_caption_is_not_the_title(self):
+        for media in ("", "Photo: AP"):
+            e = self._read('<rss xmlns:media="http://search.yahoo.com/mrss/"><item><title>Headline</title>'
+                           '<media:title>%s</media:title><media:description>Caption</media:description>'
+                           '<link>https://a.org/1</link><description>Text</description></item></rss>' % media)[0]
+            self.assertEqual((e["title"], e["summary"]), ("Headline", "Text"))
 
     def test_description_wins_over_full_content(self):
         e = self._read('<rss><item><title>T</title><link>https://s.org/1</link><encoded>&lt;p&gt;Whole'

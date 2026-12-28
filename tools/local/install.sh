@@ -48,6 +48,10 @@ mkdir "$DIR/code.new"
 git -C "$TREE" archive HEAD tools sources | tar -x -C "$DIR/code.new"
 version > "$DIR/code.new/VERSION"
 uv run --quiet --locked --script "$DIR/code.new/tools/local/embed.py" --selftest
+
+# Stop the job before its code moves: a tick that lost embed.py would call every open item new.
+launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
+for _ in $(seq 30); do launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 || break; sleep 1; done
 rm -rf "$DIR/code"
 mv "$DIR/code.new" "$DIR/code"
 
@@ -72,7 +76,8 @@ cat > "$PLIST" <<XML
 </plist>
 XML
 plutil -lint -s "$PLIST"
-launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-launchctl bootstrap "$DOMAIN" "$PLIST"
+loaded=""
+for _ in 1 2 3 4 5; do launchctl bootstrap "$DOMAIN" "$PLIST" && { loaded=1; break; }; sleep 2; done
+[ -n "$loaded" ] || { echo "the code is in place but launchd did not load $PLIST" >&2; exit 1; }
 echo "installed: $LABEL, minute 17 of every hour, code $(version)"
 echo "log: ~/Library/Logs/claude-routines-lane.log"

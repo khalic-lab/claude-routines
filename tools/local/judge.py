@@ -8,6 +8,11 @@ The endpoint is mlxctl's `resident` alias on this Mac, so the model behind it ca
 code change here. Requests go one at a time: parallel requests switch off the model's fast decoding
 path (about 5 tokens/s against about 100, measured 2026-12-28).
 
+A `same` needs two votes: the reasoned answer and a quick one without reasoning. It is the only
+answer that can lose a story, and the mistakes the two make differ: every follow-up that reasoning
+wrongly called `same` in the benchmark, the quick answer called `development`. When they disagree
+the pair is a `development`, which keeps the item.
+
 Call ready() first. A request to a stopped model could make the daemon load it, and the owner stops
 the resident on purpose to run something else in its place.
 
@@ -88,6 +93,18 @@ def ready(get=lambda: _open(STATE_URL, 5)):
         return False, str(exc)[:120]
 
 
+def confirms(a, b, post=_post):
+    """The quick answer to the same question: (label or None, note)."""
+    body = {"model": MODEL, "temperature": 0, "max_tokens": 60,
+            "chat_template_kwargs": {"enable_thinking": False},
+            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": pair_text(a, b)}]}
+    try:
+        label = parse_label(post(body)["choices"][0]["message"].get("content"))
+        return label, "the quick answer was %s" % label
+    except (OSError, KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
+        return None, "no quick answer: %s" % type(exc).__name__
+
+
 def ask(a, b, post=_post):
     t0, note, model = time.time(), None, None
     for budget in MAX_TOKENS:
@@ -106,6 +123,11 @@ def ask(a, b, post=_post):
             note = "unreadable answer: %s" % type(exc).__name__
             continue
         label = parse_label(text)
+        if label == "same":
+            second, note = confirms(a, b, post)
+            if second != "same":
+                return Verdict("development", time.time() - t0, model, False, "unconfirmed same, " + note)
+            return Verdict("same", time.time() - t0, model, False, None)
         if label:
             return Verdict(label, time.time() - t0, model, False, None)
         note = "no label, finish_reason=%s" % choice.get("finish_reason")

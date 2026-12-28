@@ -51,6 +51,7 @@ USER_AGENT = "rss-lane/1.0 (feed reader)"
 WINDOW_HOURS = 48
 HOSTS_AT_ONCE = 8
 FETCH_TIMEOUT = 25
+MAX_BYTES = 20_000_000    # one feed; the largest seen is under 2 MB
 BACKOFF = dt.timedelta(hours=6)
 PACE_SECONDS = {"export.arxiv.org": 4}   # same pace as tools/fetch.py
 COMPARE_MIN = 0.72        # below this cosine two items are unrelated (plan, 4.3)
@@ -95,6 +96,7 @@ def fetch_feed(url, prior, timeout=FETCH_TIMEOUT):
     with tempfile.TemporaryDirectory(prefix="lane-") as tmp:
         body, head = os.path.join(tmp, "body"), os.path.join(tmp, "head")
         cmd = ["curl", "-gsSL", "--compressed", "--max-time", str(timeout), "-A", USER_AGENT,
+               "--max-filesize", str(MAX_BYTES),
                "-D", head, "-o", body, "-w", "%{http_code}"]
         if prior.get("etag"):
             cmd += ["-H", "If-None-Match: " + prior["etag"]]
@@ -111,16 +113,16 @@ def fetch_feed(url, prior, timeout=FETCH_TIMEOUT):
         with open(head, encoding="latin-1") as fh:
             headers = _last_headers(fh.read())
         out["etag"], out["last_modified"] = headers.get("etag"), headers.get("last-modified")
-        try:
+        if os.path.getsize(body) > MAX_BYTES:
+            out["error"] = "larger than %d bytes" % MAX_BYTES
+        else:
             out["entries"] = feedreader.read_entries(body)
-        except (OSError, ValueError) as exc:
-            out["error"] = str(exc)[:160]
         return out
 
 
 def poll(conn, feeds, now, fetch=fetch_feed, sleep=time.sleep):
     """Fetch every feed that is due, at most HOSTS_AT_ONCE hosts at a time and one request per
-    host at a time. Returns ([(name, entry, first_poll)], counts)."""
+    host at a time. Returns ([(name, entry, when the feed was last read, or None)], counts)."""
     rows = {r["name"]: dict(r) for r in conn.execute("SELECT * FROM feeds")}
     due, waiting = {}, 0
     for name, feed in feeds.items():
@@ -138,7 +140,12 @@ def poll(conn, feeds, now, fetch=fetch_feed, sleep=time.sleep):
         for n, (name, feed, prior) in enumerate(group):
             if n and host in PACE_SECONDS:
                 sleep(PACE_SECONDS[host])
-            out.append((name, feed, prior, fetch(feed["url"], prior)))
+            try:
+                res = fetch(feed["url"], prior)
+            except Exception as exc:        # whatever one feed serves, it costs that feed only
+                res = {"status": "err", "entries": None,
+                       "error": "%s: %s" % (type(exc).__name__, str(exc)[:140])}
+            out.append((name, feed, prior, res))
         return out
 
     entries, counts = [], {"ok": 0, "unchanged": 0, "failed": 0, "waiting": waiting}
@@ -149,10 +156,12 @@ def poll(conn, feeds, now, fetch=fetch_feed, sleep=time.sleep):
         good = res["status"] == "304" or res["entries"] is not None
         if res["status"] == "304":
             counts["unchanged"] += 1
-            conn.execute("UPDATE seen SET last_seen=? WHERE feed=?", (stamp, name))
+            # Unchanged: what it showed last time it shows now. Older keys keep ageing.
+            conn.execute("UPDATE seen SET last_seen=? WHERE feed=? AND last_seen=?",
+                         (stamp, name, prior.get("last_ok")))
         elif good:
             counts["ok"] += 1
-            entries += [(name, e, not prior.get("first_ok")) for e in res["entries"]]
+            entries += [(name, e, state.parse(prior.get("last_ok"))) for e in res["entries"]]
         else:
             counts["failed"] += 1
             log("  feed %s: %s %s" % (name, res["status"], res["error"] or ""))
@@ -160,10 +169,9 @@ def poll(conn, feeds, now, fetch=fetch_feed, sleep=time.sleep):
         # A refusal (4xx, 5xx) is left alone for six hours. No answer at all is retried next tick.
         backoff = state.iso(now + BACKOFF) if not good and res["status"][:1] in "45" else None
         conn.execute(
-            "INSERT OR REPLACE INTO feeds (name, url, etag, last_modified, last_status, first_ok,"
-            " last_ok, fails, backoff_until) VALUES (?,?,?,?,?,?,?,?,?)",
+            "INSERT OR REPLACE INTO feeds (name, url, etag, last_modified, last_status, last_ok,"
+            " fails, backoff_until) VALUES (?,?,?,?,?,?,?,?)",
             (name, feed["url"], keep.get("etag"), keep.get("last_modified"), res["status"],
-             prior.get("first_ok") or (stamp if good else None),
              stamp if good else prior.get("last_ok"),
              0 if good else (prior.get("fails") or 0) + 1, backoff))
     return entries, counts
@@ -171,40 +179,59 @@ def poll(conn, feeds, now, fetch=fetch_feed, sleep=time.sleep):
 
 # --- stage 1 -------------------------------------------------------------------------------
 
+def why_stale(entry, at, now, window, last_read):
+    """Why an item is not news on first sight, or None. The window counts back from the feed's last
+    good read, so what was published while the Mac slept is still news."""
+    if at < min(now, last_read or now) - window:
+        return "older than %d h" % (window.total_seconds() // 3600)
+    if not entry["date"] and last_read is None:
+        return "undated, on the feed's first poll"
+    if mech.is_replacement(entry):
+        return "new version of an old paper"
+    return None
+
+
+def store(conn, name, feed, e, now, last_read):
+    """Store one entry unless some feed has shown it before. Returns whether it was stored."""
+    stamp = state.iso(now)
+    keys = mech.seen_keys(e, urllib.parse.urlsplit(feed["url"]).netloc.lower())
+    known = conn.execute("SELECT 1 FROM seen WHERE key IN (%s) LIMIT 1" % ",".join("?" * len(keys)),
+                         keys).fetchone()
+    conn.executemany("INSERT OR REPLACE INTO seen (key, feed, last_seen) VALUES (?,?,?)",
+                     [(k, name, stamp) for k in keys])
+    if known:
+        return False
+    at = min(e["date"] or now, now)
+    note = why_stale(e, at, now, dt.timedelta(hours=feed.get("window_hours") or WINDOW_HOURS), last_read)
+    item = conn.execute(
+        "INSERT INTO items (feed, domain, title, url, summary, published, first_seen, at, status,"
+        " stage, note, settled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        (name, feed.get("domain"), e["title"], e["url"], e["summary"],
+         state.iso(e["date"]) if e["date"] else None, stamp, state.iso(at),
+         state.STALE if note else state.PENDING, "mechanical" if note else None, note,
+         stamp if note else None)).lastrowid
+    conn.executemany("INSERT OR IGNORE INTO item_keys (key, item) VALUES (?,?)",
+                     [(k, item) for k in mech.identity_keys(e["title"], e["summary"], e["url"], e["guid"])])
+    return True
+
+
 def ingest(conn, feeds, entries, now):
-    """Store each entry no feed has shown before; return the ids still open, oldest first."""
-    stamp, fresh = state.iso(now), []
-    for name, e, first_poll in entries:
-        host = urllib.parse.urlsplit(feeds[name]["url"]).netloc.lower()
-        keys = mech.seen_keys(e, host)
-        marks = ",".join("?" * len(keys))
-        known = conn.execute("SELECT 1 FROM seen WHERE key IN (%s) LIMIT 1" % marks, keys).fetchone()
-        conn.executemany("INSERT OR REPLACE INTO seen (key, feed, last_seen) VALUES (?,?,?)",
-                         [(k, name, stamp) for k in keys])
-        if not known and e["title"]:
-            fresh.append((min(e["date"] or now, now), name, e, first_poll))
-    open_ids = []
-    for at, name, e, first_poll in sorted(fresh, key=lambda f: f[0]):
-        window = dt.timedelta(hours=feeds[name].get("window_hours") or WINDOW_HOURS)
-        note = None
-        if now - at > window:
-            note = "older than %d h" % (window.total_seconds() // 3600)
-        elif not e["date"] and first_poll:
-            note = "undated, on the feed's first poll"
-        elif mech.is_replacement(e):
-            note = "new version of an old paper"
-        item = conn.execute(
-            "INSERT INTO items (feed, domain, title, url, summary, published, first_seen, at, status,"
-            " stage, note, settled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            (name, feeds[name].get("domain"), e["title"], e["url"], e["summary"],
-             state.iso(e["date"]) if e["date"] else None, stamp, state.iso(at),
-             state.STALE if note else state.PENDING, "mechanical" if note else None, note,
-             stamp if note else None)).lastrowid
-        conn.executemany("INSERT OR IGNORE INTO item_keys (key, item) VALUES (?,?)",
-                         [(k, item) for k in mech.identity_keys(e["title"], e["summary"], e["url"], e["guid"])])
-        if not note:
-            open_ids.append(item)
-    return open_ids
+    """Store the entries no feed has shown before, oldest first. One that has no title yet is left
+    for a later tick, and so is one that cannot be stored; both are logged."""
+    untitled = 0
+    for name, e, last_read in sorted(entries, key=lambda x: min(x[1]["date"] or now, now)):
+        if not e["title"]:
+            untitled += 1
+            continue
+        conn.execute("SAVEPOINT entry")
+        try:
+            store(conn, name, feeds[name], e, now, last_read)
+        except Exception as exc:
+            conn.execute("ROLLBACK TO entry")
+            log("  not stored, %s: %s (%s)" % (name, ascii(e["title"])[:80], str(exc)[:80]))
+        conn.execute("RELEASE entry")
+    if untitled:
+        log("  %d entries without a title, left for later" % untitled)
 
 
 def published_stories(repo, now, days=state.HISTORY_DAYS):
@@ -219,34 +246,54 @@ def published_stories(repo, now, days=state.HISTORY_DAYS):
 
 
 def key_index(conn, stories, now):
-    """{identity key: [(ref, when)]} over published stories and stored items, oldest first."""
+    """{identity key: [(ref, when, is_stale)]} over published stories and settled items, oldest first."""
     index = {}
     for s in stories:
         for k in mech.identity_keys(s["title"], s["summary"], s["url"]):
-            index.setdefault(k, []).append((s["ref"], s["at"]))
+            index.setdefault(k, []).append((s["ref"], s["at"], False))
     since = state.iso(now - dt.timedelta(days=state.HISTORY_DAYS))
-    for r in conn.execute("SELECT k.key, i.id, i.at FROM item_keys k JOIN items i ON i.id = k.item"
+    for r in conn.execute("SELECT k.key, i.id, i.at, i.status FROM item_keys k JOIN items i ON i.id = k.item"
                           " WHERE i.at >= ? AND i.status != ?", (since, state.PENDING)):
-        index.setdefault(r["key"], []).append(("i:%d" % r["id"], state.parse(r["at"])))
+        index.setdefault(r["key"], []).append(("i:%d" % r["id"], state.parse(r["at"]), r["status"] == state.STALE))
     for rows in index.values():
         rows.sort(key=lambda x: x[1])
     return index
 
 
+def originals(conn):
+    """A function giving the item a ref was called the same as, followed to the end of the chain (the
+    ref itself when it is nobody's copy). Two copies of a story must never be each other's duplicate:
+    then neither would be new."""
+    parent = {"i:%d" % r["id"]: r["match"] for r in
+              conn.execute("SELECT id, match FROM items WHERE status=? AND match IS NOT NULL", (state.SAME,))}
+
+    def original(ref):
+        for _ in range(len(parent)):
+            if ref not in parent:
+                break
+            ref = parent[ref]
+        return ref
+    original.parent = parent
+    return original
+
+
 def stage_mechanical(conn, stories, now):
-    """Settle the open items that share an identity key with an earlier one. Returns how many."""
-    index, settled = key_index(conn, stories, now), 0
+    """Settle the open items identical to an earlier one. Returns {item id: refs} for the pairs the
+    model must look at whatever their cosine."""
+    index, original, nominated = key_index(conn, stories, now), originals(conn), {}
     for r in conn.execute("SELECT id, at FROM items WHERE status=? ORDER BY at, id",
                           (state.PENDING,)).fetchall():
+        me, at = "i:%d" % r["id"], state.parse(r["at"])
         keys = [k["key"] for k in conn.execute("SELECT key FROM item_keys WHERE item=?", (r["id"],))]
-        at = state.parse(r["at"])
-        hit = mech.match(keys, at, index)
+        hit, look = mech.match(keys, at, index, skip=lambda ref: original(ref) == me)
         if hit:
             state.settle(conn, r["id"], state.SAME, "mechanical", now, match=hit[0], note=hit[1][:200])
-            settled += 1
+            original.parent[me] = hit[0]
+        elif look:
+            nominated[r["id"]] = look
         for k in keys:                      # later items of this tick compare with this one too
-            index.setdefault(k, []).append(("i:%d" % r["id"], at))
-    return settled
+            index.setdefault(k, []).append((me, at, False))
+    return nominated
 
 
 # --- stages 2 and 3 ------------------------------------------------------------------------
@@ -305,19 +352,24 @@ def item_records(conn, where, args=()):
     return out
 
 
-def neighbours(rec, pool):
-    """The closest earlier items, best first: [(cosine, record)]. Another paper is never one."""
+def candidates(rec, pool, nominated):
+    """The earlier items worth a question, at most NEIGHBOURS: those stage 1 nominated, then those at
+    or above the cut-off, each group closest first. Also the closest item overall, for the record.
+    Never another paper."""
     query = list(rec["vec"])
-    return heapq.nlargest(NEIGHBOURS, ((math.sumprod(query, p["vec"]), p) for p in pool
-                                       if not mech.distinct_documents(rec["docs"], p["docs"])),
-                          key=lambda x: x[0])
+    scored = [(math.sumprod(query, p["vec"]), p) for p in pool
+              if not mech.distinct_documents(rec["docs"], p["docs"])]
+    near = heapq.nlargest(NEIGHBOURS, scored, key=lambda x: x[0])
+    named = sorted((x for x in scored if x[1]["ref"] in nominated), key=lambda x: -x[0])
+    close = named + [x for x in near if x[0] >= COMPARE_MIN and x[1]["ref"] not in nominated]
+    return close[:NEIGHBOURS], (near[0] if near else (None, {"ref": None}))
 
 
 def _side(rec):
     return {"day": rec["at"].date().isoformat(), "title": rec["title"], "summary": rec["summary"]}
 
 
-def stage_compare(conn, stories, now, embed=run_embedder, ask=judge.ask, ready=judge.ready):
+def stage_compare(conn, stories, now, nominated, embed=run_embedder, ask=judge.ask, ready=judge.ready):
     """Settle the open items: `new` when nothing earlier is close, else what the model says about
     the closest three. Returns {calls, secs, waiting, unjudged}."""
     stats = {"calls": 0, "secs": 0.0, "waiting": 0, "unjudged": 0}
@@ -327,6 +379,9 @@ def stage_compare(conn, stories, now, embed=run_embedder, ask=judge.ask, ready=j
     since = state.iso(now - dt.timedelta(days=state.HISTORY_DAYS))
     pool = [dict(s, docs=mech.doc_ids(s["title"], s["summary"], s["url"])) for s in stories]
     pool += item_records(conn, "status != ? AND at >= ?", (state.PENDING, since))
+    # A copy of an item that is still open waits for it: the original is the one to compare with.
+    original, still_open = originals(conn), {rec["ref"] for rec in todo}
+    pool = [p for p in pool if original(p["ref"]) not in still_open]
     try:
         attach_vectors(conn, pool + todo, embed)
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as exc:
@@ -335,38 +390,36 @@ def stage_compare(conn, stories, now, embed=run_embedder, ask=judge.ask, ready=j
             state.settle(conn, rec["id"], state.NEW, "embeddings", now, unjudged=True, note="no embeddings")
         stats["unjudged"] = len(todo)
         return stats
-    model_up = None                         # asked once, and only if some item needs the model
+    answering, told = True, False
     for n, rec in enumerate(todo):
-        if stats["secs"] > MODEL_BUDGET:
-            stats["waiting"] = len(todo) - n
+        close, best = candidates(rec, pool, nominated.get(rec["id"], ()))
+        verdicts = []
+        for score, other in close:
+            if stats["secs"] > MODEL_BUDGET:
+                break
+            up, why = ready() if answering else (False, None)
+            if not up:
+                if not told:
+                    log("  model not used: %s" % (why or "it stopped answering"))
+                told = True
+                break
+            first, second = sorted((other, rec), key=lambda x: x["at"])
+            v = ask(_side(first), _side(second))
+            stats["calls"] += 1
+            stats["secs"] += v.secs
+            conn.execute("INSERT INTO decisions (item, other, score, label, model, secs, at, note)"
+                         " VALUES (?,?,?,?,?,?,?,?)", (rec["id"], other["ref"], score, v.label, v.model,
+                                                       round(v.secs, 2), state.iso(now), v.note))
+            verdicts.append((v.label, score, other["ref"]))
+            answering = not v.down
+            if v.label == state.SAME:
+                break
+        if stats["secs"] > MODEL_BUDGET and len(verdicts) < len(close) and state.SAME not in [v[0] for v in verdicts]:
+            stats["waiting"] = len(todo) - n    # this one and the rest are settled by the next tick
             break
-        near = neighbours(rec, pool)
-        close = [x for x in near if x[0] >= COMPARE_MIN]
-        best = near[0] if near else (None, {"ref": None})
         if not close:
             state.settle(conn, rec["id"], state.NEW, "embeddings", now, match=best[1]["ref"], score=best[0])
         else:
-            if model_up is None:
-                model_up, why = ready()
-                if not model_up:
-                    log("  model not used: %s" % why)
-            verdicts = []
-            for score, other in close:
-                if not model_up:
-                    break
-                first, second = sorted((other, rec), key=lambda x: x["at"])
-                v = ask(_side(first), _side(second))
-                stats["calls"] += 1
-                stats["secs"] += v.secs
-                conn.execute("INSERT INTO decisions (item, other, score, label, model, secs, at, note)"
-                             " VALUES (?,?,?,?,?,?,?,?)", (rec["id"], other["ref"], score, v.label, v.model,
-                                                           round(v.secs, 2), state.iso(now), v.note))
-                verdicts.append((v.label, score, other["ref"]))
-                if v.down:
-                    model_up = False
-                    log("  model stopped answering: %s" % v.note)
-                if v.label == state.SAME:
-                    break
             hit = next((v for want in (state.SAME, state.DEVELOPMENT) for v in verdicts if v[0] == want), None)
             unjudged = hit is None and (len(verdicts) < len(close) or any(v[0] is None for v in verdicts))
             stats["unjudged"] += unjudged
@@ -380,6 +433,19 @@ def stage_compare(conn, stories, now, embed=run_embedder, ask=judge.ask, ready=j
 
 # --- commands ------------------------------------------------------------------------------
 
+def refresh(repo, lock_age=3600):
+    """Bring the lane's private clone to its origin's main. A failure costs freshness, not the tick."""
+    lock = os.path.join(repo, ".git", "index.lock")
+    if os.path.exists(lock) and time.time() - os.path.getmtime(lock) > lock_age:
+        os.unlink(lock)                     # left by a killed run; nobody else works in this clone
+    for cmd in (["fetch", "-q", "origin", "main"], ["reset", "-q", "--hard", "FETCH_HEAD"]):
+        run = subprocess.run(["git", "-C", repo] + cmd, capture_output=True, text=True)
+        if run.returncode:
+            log("  WARN: published stories not refreshed: %s" % (run.stderr.strip()[:200] or cmd[0]))
+            return False
+    return True
+
+
 def tick(conn, repo, feeds, now, fetch=fetch_feed, **stages):
     """One pass. Every stage commits, so a tick that dies resumes at the item it was on."""
     t0 = time.time()
@@ -387,9 +453,9 @@ def tick(conn, repo, feeds, now, fetch=fetch_feed, **stages):
     ingest(conn, feeds, entries, now)
     conn.commit()
     stories = published_stories(repo, now)
-    stage_mechanical(conn, stories, now)
+    nominated = stage_mechanical(conn, stories, now)
     conn.commit()
-    asked = stage_compare(conn, stories, now, **stages)
+    asked = stage_compare(conn, stories, now, nominated, **stages)
     conn.commit()
     state.prune(conn, now)
     conn.commit()
@@ -412,6 +478,8 @@ def cmd_tick(a):
             return 0
         now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
         log("== tick %s ==" % state.iso(now))
+        if a.refresh:
+            refresh(a.repo)
         conn = state.connect(a.db)
         try:
             tick(conn, a.repo, load_feeds(a.feeds or os.path.join(a.repo, "sources", "feeds.yml")), now)
@@ -456,7 +524,10 @@ def main(argv=None):
     ap.add_argument("--repo", default=_REPO, help="checkout whose index/stories is read")
     ap.add_argument("--feeds", help="feed list (default: sources/feeds.yml of --repo)")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("tick", help="one pass over the feeds").set_defaults(fn=cmd_tick)
+    one = sub.add_parser("tick", help="one pass over the feeds")
+    one.add_argument("--refresh", action="store_true",
+                     help="first hard-reset --repo to its origin's main (the lane's private clone only)")
+    one.set_defaults(fn=cmd_tick)
     sub.add_parser("status", help="what the state file holds").set_defaults(fn=cmd_status)
     rep = sub.add_parser("report", help="what the lane decided, against what was published")
     rep.add_argument("--day", help="last day of the report, UTC (default: today)")

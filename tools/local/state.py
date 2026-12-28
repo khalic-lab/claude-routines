@@ -1,6 +1,6 @@
 """The lane's state: one SQLite file on this Mac (stdlib sqlite3, no server).
 
-    feeds      per feed: validators for a conditional GET, back-off, first good read
+    feeds      per feed: validators for a conditional GET, back-off, last good read
     seen       every GUID and URL a feed has shown; an item is judged only on first sight
     items      one row per item, with its verdict and the stage that gave it
     item_keys  identity keys of an item (URL, arXiv id, DOI, title), for the mechanical stage
@@ -28,7 +28,7 @@ NEW = "new"
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS feeds (
   name TEXT PRIMARY KEY, url TEXT, etag TEXT, last_modified TEXT, last_status TEXT,
-  first_ok TEXT, last_ok TEXT, fails INTEGER NOT NULL DEFAULT 0, backoff_until TEXT);
+  last_ok TEXT, fails INTEGER NOT NULL DEFAULT 0, backoff_until TEXT);
 CREATE TABLE IF NOT EXISTS seen (
   key TEXT NOT NULL, feed TEXT NOT NULL, last_seen TEXT NOT NULL, PRIMARY KEY (key, feed));
 CREATE INDEX IF NOT EXISTS seen_feed ON seen(feed);
