@@ -97,11 +97,11 @@ class LaneCase(unittest.TestCase):
         out = {}
         for ref, text in rows:
             self.embedded.append(ref)
-            v = [0.0] * 768
+            v = [0.0] * lane.embedder.DIM
             title = text.split(". ")[0]
             c = 1.0 if title == "Base" else self.near.get(title, 0.0)
             v[0], v[len(self.embedded)] = c, math.sqrt(1 - c * c)
-            out[ref] = struct.pack("<768e", *v)
+            out[ref] = struct.pack("<%de" % len(v), *v)
         return out
 
     def ask(self, a, b):
@@ -358,8 +358,8 @@ class CompareTest(LaneCase):
         self.tick({"b": ok(*entries)}, NOW + dt.timedelta(hours=kw.get("after", 1)))
         return self.rows()
 
-    def test_the_cut_off_is_0_70(self):
-        self.near = {"Just under": 0.695, "Just over": 0.705}
+    def test_the_cut_off_is_0_62(self):
+        self.near = {"Just under": 0.615, "Just over": 0.625}
         self.second_tick(entry("Just under", "https://b.org/1", hours_ago(2)),
                          entry("Just over", "https://b.org/2", hours_ago(1)))
         self.assertEqual(self.asked, [("Base", "Just over")])
@@ -375,7 +375,7 @@ class CompareTest(LaneCase):
                 self.assertEqual(len(self.asked), asked)
 
     def test_a_model_stopped_halfway_is_not_asked_again(self):
-        self.near = {"Near 1": 0.8, "Near 2": 0.8}
+        self.near = {"Near 1": 0.75, "Near 2": 0.75}
         self.feeds["a"]["topics"] = self.feeds["b"]["topics"] = ["world"]     # only the pairs ask for it
         states = [(True, None), (False, "stopped")]
         self.ready = lambda: states.pop(0) if len(states) > 1 else states[0]
@@ -384,11 +384,11 @@ class CompareTest(LaneCase):
         self.assertEqual((self.asked, r["Near 2"]["unjudged"]), ([("Base", "Near 1")], 1))
 
     def test_nothing_close_is_new_without_the_model(self):
-        self.near = {"Far": 0.69}
+        self.near = {"Far": 0.61}
         r = self.second_tick(entry("Far", "https://b.org/1", hours_ago(1)))["Far"]
         self.assertEqual((r["status"], r["stage"], r["unjudged"]), (state.NEW, "embeddings", 0))
         self.assertEqual(self.asked, [])
-        self.assertAlmostEqual(r["score"], 0.69, places=2)
+        self.assertAlmostEqual(r["score"], 0.61, places=2)
 
     def test_close_pair_takes_the_models_label(self):
         for label in ("same", "development"):
@@ -452,7 +452,7 @@ class CompareTest(LaneCase):
         self.assertEqual((self.asked, r["status"], r["unjudged"]), ([], state.NEW, 1))
 
     def test_after_the_model_goes_down_nothing_more_is_asked(self):
-        self.near = {"Near 1": 0.8, "Near 2": 0.8}
+        self.near = {"Near 1": 0.75, "Near 2": 0.75}
         self.labels = {("Base", "Near 1"): judge.Verdict(None, 1.0, None, True, "refused")}
         r = self.second_tick(entry("Near 1", "https://b.org/1", hours_ago(2)),
                              entry("Near 2", "https://b.org/2", hours_ago(1)))
@@ -486,7 +486,7 @@ class CompareTest(LaneCase):
         self.assertEqual((self.rows()["Base"]["status"], self.rows()["Base"]["unjudged"]), (state.NEW, 1))
 
     def test_what_exceeds_the_model_budget_waits_for_the_next_tick(self):
-        self.near = {"Near 1": 0.8, "Near 2": 0.8}
+        self.near = {"Near 1": 0.75, "Near 2": 0.75}
         self.labels = {("Base", "Near 1"): judge.Verdict("same", lane.MODEL_BUDGET + 1, "m", False, None)}
         r = self.second_tick(entry("Near 1", "https://b.org/1", hours_ago(2)),
                              entry("Near 2", "https://b.org/2", hours_ago(1)))
@@ -507,7 +507,7 @@ class CompareTest(LaneCase):
         path = os.path.join(self.repo, "lane.db")
         self.conn = state.connect(path)
         self.addCleanup(lambda: self.conn.close())
-        self.near = {"Near 1": 0.8, "Near 2": 0.8}
+        self.near = {"Near 1": 0.75, "Near 2": 0.75}
         asked, ask = [], self.ask
 
         def killed(a, b):
@@ -1096,7 +1096,7 @@ class FeedListTest(unittest.TestCase):
         for name, f in table.items():
             self.assertTrue(f["url"].startswith("https://"), name)
             self.assertTrue(f["domain"] and f["streams"], name)
-            self.assertIn(f["lang"], ("en",), name)
+            self.assertIn(f["lang"], ("en", "de", "fr"), name)
             self.assertTrue(f.get("enabled", True) or f.get("note"), name + ": say why it is off")
             self.assertLessEqual(set(f.get("topics", [])), set(topics.TOPICS), name)
         self.assertEqual(len({f["url"] for f in table.values()}), len(table), "one entry per address")

@@ -29,6 +29,9 @@ via RemoteTrigger and `routines/watch.md` mirrors it byte-for-byte in spirit (AS
 | Weekly Evaluator | `weekly-evaluator.md` | `trig_01F5npsKTQTLKekAZ5BczKtG` | `30 11 * * 0` (11:30 Zurich, Sun) | `claude-opus-5-6` | yes |
 | Watch | `watch.md` | `trig_01FgrFMfsreu597nKUXEEQMt` | `27 2,6,10,14,18,22 * * *` (every 4h at :27 Zurich) | `claude-haiku-5-5` (since 2026-11-28) | no (full inline) |
 
+> **Watch is disabled since 2026-12-28** (`enabled: false` on the trigger; nothing else changed): `watches.yml` is empty.
+> Enable the trigger again when there is a watch. Its cron stays in the table.
+>
 > **Retired 2026-06-29** (trigger IDs REUSED above): `morning-overview.md` → retargeted to **News** (daily,
 > CH+world — evening until 2026-07-03, midday since); `cyber-papers.md` → retargeted to **Science** (weekly Wed, non-AI science). Security
 > dropped pipeline-wide; the old consolidated evening email and the AI/ML/science split are gone. The

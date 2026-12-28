@@ -940,19 +940,26 @@ exact-string exclusion in the Cyber+Papers prompt ("read today's Overview brief,
 IDs it already cited"). That spanned no days, no other streams, and matched only arXiv IDs (not
 *stories*), which is why "Bilaterals III" ran every few days from May 3 → May 24 untouched.
 
-### 1.3b The local lane (SHADOW — nothing reads its output yet)
+### 1.3b The local lane and the desk sheets
 
-`tools/local/lane.py` polls the English RSS feeds in `sources/feeds.yml` and settles for each new item whether it is
-news: mechanical checks, then local embeddings (`gte-modernbert-base`), then the Mac's resident model for the pairs the
+`tools/local/lane.py` polls the English, German and French RSS feeds in `sources/feeds.yml` and settles for each new item whether it is
+news: mechanical checks, then local embeddings (`Qwen3-Embedding-4B`), then the Mac's resident model for the pairs the
 embeddings cannot settle. Verdicts are `stale`, `same`, `development` and `new`. The last two also get one or two of
-the site's topics, from the feed's entry or from the model. The writers keep deciding as in §1.3;
-the lane only logs. Design, measurements and the gate to go live: `docs/PLAN-2026-12-28-local-first-phases.md`.
+the site's topics, from the feed's entry or from the model.
+
+In the two hours before an edition, the tick also writes its **desk sheet** (`tools/local/desk.py`): every story of that
+desk since the last edition, copies merged, repeats marked and not hidden, with the article text of the 40 most reported.
+The bridge commits it to main as `index/desk/<slug>.json`. The writer reads it first, with `tools/desk.py list` and
+`show`, and fetches only what it does not cover. A sheet that is missing or older than six hours changes nothing: the
+edition works from its source plan. arXiv is not in the sheets. The dedup check of §1.3 still decides what is a repeat.
+Design and measurements: `docs/PLAN-2026-12-28-local-first-phases.md`.
 
 | To | Run |
 |---|---|
 | Install or update the hourly job | `tools/local/install.sh` (commit first; it installs HEAD) |
 | See whether it is installed and current | `tools/local/install.sh --check` |
 | Read a day, or two weeks | `python3 tools/local/lane.py report --day 2026-12-29`, `… report --days 14` |
+| Read a sheet as a writer does | `python3 tools/desk.py list --slug news`, then `… show --slug news 3 7` |
 | See failing feeds and counts | `python3 tools/local/lane.py status` |
 | Re-measure after a model, prompt or cut-off change | `python3 tools/local/bench.py embed`, `… bench.py judge`, `… bench.py topics` |
 | Stop it | `tools/local/install.sh --uninstall` (state and code stay) |

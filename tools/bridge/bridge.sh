@@ -329,6 +329,22 @@ if [ -f "$REPO/tools/feedback/fold.py" ]; then
   python3 "$REPO/tools/feedback/fold.py" || echo "WARN: feedback fold failed (non-fatal)" >&2
 fi
 
+# Desk sheets (2026-12-28): the local lane writes one per edition in the two hours before it starts
+# (tools/local/desk.py), and this tick carries it to main for the cloud writer. Only a fresh, readable
+# one: an old sheet would be committed again after every pull that replaced it. Best effort: without
+# a sheet the edition works from its source plan.
+DESK_DIR="${LANE_DIR:-/usr/local/src/claude-routines-local}/desk"
+if [ -d "$DESK_DIR" ]; then
+  while IFS= read -r sheet; do
+    if jq -e '.built and .stories' "$sheet" >/dev/null 2>&1; then
+      { mkdir -p index/desk && cp "$sheet" "index/desk/$(basename "$sheet")"; } \
+        || echo "WARN: desk sheet $sheet not copied (non-fatal)" >&2
+    else
+      echo "WARN: desk sheet $sheet is not readable, skipped" >&2
+    fi
+  done < <(find "$DESK_DIR" -maxdepth 1 -name '*.json' -mmin -150)
+fi
+
 shopt -s nullglob
 stubs=( pending-notifications/*.json )
 shopt -u nullglob
@@ -390,13 +406,17 @@ git add index/ledger/ 2>/dev/null || true
 git add sources/ 2>/dev/null || true
 git add index/admin/ 2>/dev/null || true
 git add index/usage/ 2>/dev/null || true
+git add index/desk/ 2>/dev/null || true
 fb_staged=0
 git diff --cached --quiet -- feedback/ proposals/ index/ledger/ sources/ index/admin/ index/usage/ || fb_staged=1
+desk_staged=0
+git diff --cached --quiet -- index/desk/ || desk_staged=1
 
-if [ "${tracked_drained:-0}" -gt 0 ] || [ "${fb_staged:-0}" -eq 1 ]; then
+if [ "${tracked_drained:-0}" -gt 0 ] || [ "${fb_staged:-0}" -eq 1 ] || [ "$desk_staged" -eq 1 ]; then
   msg="Drained $tracked_drained notification(s)"
   if [ "$fb_staged" -eq 1 ]; then msg="$msg + reader feedback"; fi
   if ! git diff --cached --quiet -- index/admin/; then msg="$msg + admin actions"; fi
+  if [ "$desk_staged" -eq 1 ]; then msg="$msg + desk sheet"; fi
   git -c user.email=bridge@khalic-lab -c user.name="Bridge" -c commit.gpgsign=false \
     commit -q -m "$msg"
 fi

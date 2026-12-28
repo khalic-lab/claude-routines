@@ -59,7 +59,7 @@ reason — the whole footer line, prefix included:
 
 # Research methodology
 
-1. **Source plan first** — run the preflight (see Source plan above), then sweep its fetch list per desk. Use the arXiv API with date filters; the Nature / Quanta / Science RSS feeds are rolling — filter to the past 7 days client-side.
+1. **Desk sheet, then source plan** — read the sheet and run the preflight (see Source plan above), then sweep what the sheet does not cover from its fetch list per desk. Use the arXiv API with date filters; the Nature / Quanta / Science RSS feeds are rolling — filter to the past 7 days client-side.
 2. **Broad query** (1–2 keywords). Scan results.
 3. **Refine and re-query** based on what surfaced.
 4. **Fetch full pages / abstracts** for findings that matter (use the arXiv API for abstracts — the abstract HTML page 403s); on failure, snippet + tag.

@@ -24,7 +24,8 @@ stdlib answer and say so in the commit message.
    Whether a development is worth publishing stays an editorial decision of the writer.
 5. **Fail open.** Anything unsettled (model down, bad JSON, timeout) counts as new and is marked
    `unjudged`. The lane never drops an item silently.
-6. **Embedding model: `Alibaba-NLP/gte-modernbert-base`** (English, 768 dimensions, Apache-2.0).
+6. **Embedding model: `Qwen3-Embedding-4B`, 4-bit** (English, German and French, 2,560 dimensions, Apache-2.0),
+   chosen in §4.6. The first build was English only and used `gte-modernbert-base`.
 7. **Model stage: the mlxctl `resident`** (`qwen4-35b-a3b-oq6e` today), reasoning on, one request at a
    time. Code uses the alias, so changing the model stays a one-line mlxctl change.
 8. **Shadow first.** The lane writes nothing to the repository until it passes §5.
@@ -49,7 +50,7 @@ stdlib answer and say so in the commit message.
                       │ no
                       ▼
  2 EMBEDDINGS    nearest earlier items, last 30 days
-                 none at or above 0.70, and none
+                 none at or above 0.62, and none
                  with the same title or cited paper? ──► new
                       │ up to 3 candidates
                       ▼
@@ -84,7 +85,7 @@ All new code lives in `tools/local/`. Everything is stdlib Python except the emb
 ### 3.1 Feeds — `sources/feeds.yml`
 
 One entry per feed: `url`, `domain`, `lang`, `streams`, optional `enabled: false`, `window_hours`
-(default 48) and `topics` (for a feed that only ever covers one, §3.8). Seeded from the feeds in `sources/registry.yml`, `lang: en` only. The lane reads this file and
+(default 48) and `topics` (for a feed that only ever covers one, §3.8). Seeded from the feeds in `sources/registry.yml`; `lang` is `en`, `de` or `fr`. The lane reads this file and
 never edits it.
 
 - `tools/feeds.py` gains the item description and GUID (`read_items` returns only title, URL and
@@ -126,11 +127,10 @@ settled, later items are compared with its copies too.
 - Input: title plus the first sentence of the description, at most 400 characters (the rule of
   `dedup.embed_text`).
 - Runs as a short-lived process: JSON lines in, vectors out, exit. Its own `uv` environment pins
-  `mlx-embeddings` and the model revision. It does not borrow another tool's environment.
-- **Pooling trap:** `mlx-embeddings` applies `classifier_pooling` (mean) to ModernBERT models. This
-  model needs the CLS token. Read the raw hidden state, take position 0, normalise. A golden-vector test
-  pins the result.
-- Neighbours: earlier items within 30 days, cosine ≥ 0.70, top 3. Brute force over a few thousand vectors.
+  `mlx-lm` and the model revision. It does not borrow another tool's environment.
+- **The model is told the task:** every text is prefixed with "Retrieve news items that report the same event". The
+  vector is the hidden state of the last token, normalised. A golden-vector test, in three languages, pins the result.
+- Neighbours: earlier items within 30 days, cosine ≥ 0.62, top 3. Brute force over a few thousand vectors.
 
 ### 3.4 Stage 3, model — `tools/local/judge.py`
 
@@ -315,12 +315,38 @@ The check also found bylines, citations and boilerplate in the descriptions (51 
 not change the topics, but it does matter for dedupe: the citation line every PNAS item carries put two unrelated
 items (a retrospective and the issue's table of contents) at 0.75, above the cut-off. Without it they are at 0.55.
 
-### 4.5 Coverage
+### 4.5 Coverage of the English feeds
 
 - 60 feeds tried, 48 answered. 31 of those support cheap re-checks (HTTP 304).
 - **English only caps the reach.** At most 26% of the News stories published in November and December came from a
   domain with an English feed (37% across all desks). The rest is mostly admin.ch, SRF, Le Temps, RFI and RTS.
 - Busy feeds roll over within a day (Al Jazeera shows 25 items, all from today), so a long sleep loses items.
+
+### 4.6 German and French
+
+21 feeds were added (8 German, 13 French), which makes 63. The set for this comparison is 455 items of three days: 219
+French, 162 German, 74 English. Two readers listed the repeats without scores, and two raters labelled the pairs blind;
+they agreed on 507 of 520. 353 pairs are `same`, 225 of them across two languages. 113 items repeat an earlier one, and
+for 46 of those every earlier copy is in another language.
+
+| Model | Repeats shown to the model, at 350 / 500 questions | Only a foreign-language copy, at 500 | English set of §4.2 |
+|---|---|---|---|
+| bge-m3 | 93 / 104 of 113 | 41 of 46 | 40 of 46 at 414 questions |
+| Qwen3-Embedding-0.6B | 84 / 96 | 35 | not measured here |
+| **Qwen3-Embedding-4B** | **95 / 104** | **40** | **44 of 46 at 253 questions** |
+| gte-modernbert-base | English only | – | 45 of 46 at 353 questions |
+
+bge-m3 and the 4B model tie on three languages; the 4B model wins clearly on English, so it is the one built. At its
+cut-off of 0.62 it asks 504 questions for the 455 items and shows 104 of the 113 repeats. Shorter vectors (1,024, 768 or
+512 numbers) ask more questions for the same result, so the full length is kept.
+
+The set is dominated by one story, the US strikes on Cuba, so it says more about a big news day than about a quiet one.
+At most two `same` pairs per item went into the benchmark file ("by": "three languages", 330 pairs).
+
+Qwen was asked about 114 of the new pairs (45 `same`, 40 or 41 `development`, 29 `different`), with both votes: 38 of its
+44 `same` answers are right, and it finds 38 of the 45 duplicates. The six wrong ones are all developments of the same
+story, the strikes on Cuba, and none is an unrelated item. In English it called none of 109 developments `same`, so it
+is less careful across languages. That is one reason the writers see repeats marked, not hidden.
 
 ---
 
@@ -335,8 +361,10 @@ Two weeks of hourly ticks, then all of:
 - Watch: every synthetic test item fires, and no real item fires wrongly.
 - Topics: on at least 90% of the documents both have, the lane shares a topic with the writer.
 
-After the gate, the lane's output goes to the writers as a desk sheet in git (designed then, on shadow data), and
-the owner disables the cloud Watch trigger. Disabled, not deleted: that is the rollback.
+**Changed on 2026-12-28 by the owner:** the switch does not wait for these two weeks. German and French come first, then
+all desks switch together. The lane's output goes to the writers as a desk sheet in git, with repeats marked and not
+hidden, so a wrong `same` cannot lose a story. The points above stay as what the report is read for. The cloud Watch
+trigger is disabled, not deleted: that is the rollback.
 
 ---
 
@@ -361,8 +389,7 @@ Run `python3 -m unittest discover -s tools/tests` before every commit. Nothing i
 
 1. ~~The two existing watches.~~ Both removed on 2026-12-28 at the owner's request (`meteoswiss-inca` was legacy,
    `smoke-test-anthropic-opus-4` was a test). `watches.yml` is empty, so S4 waits for the first watch worth having.
-2. **German and French feeds.** Out for now, as decided. They need a multilingual embedding model; `bge-m3` is ready
-   for that.
+2. ~~German and French feeds.~~ Added on 2026-12-28 (§4.6).
 
 ## 8. Later phases
 

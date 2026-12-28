@@ -1,5 +1,5 @@
 # Feeds the local lane polls (tools/local/lane.py), one entry per feed. Edited by hand; the lane
-# only reads it. English only for now (docs/PLAN-2026-12-28-local-first-phases.md).
+# only reads it. English, German and French (docs/PLAN-2026-12-28-local-first-phases.md).
 #   window_hours: an item older than this when first seen is stored as history, not news (default 48;
 #                 journals 168, they enter the feed days after their date)
 #   topics:       for a feed that only ever covers these; its items take them and the model is not asked
@@ -378,5 +378,148 @@ feeds:
     url: https://www.wto.org/library/rss/latest_news_e.xml
     domain: wto.org
     lang: en
+    streams:
+      - news
+  srf.ch:
+    url: https://www.srf.ch/news/bnf/rss/1646
+    domain: srf.ch
+    lang: de
+    streams:
+      - news
+      - weekend
+  srf.ch-schweiz:
+    url: https://www.srf.ch/news/bnf/rss/1890
+    domain: srf.ch
+    lang: de
+    streams:
+      - news
+  srf.ch-international:
+    url: https://www.srf.ch/news/bnf/rss/1922
+    domain: srf.ch
+    lang: de
+    streams:
+      - news
+  srf.ch-sport:
+    url: https://www.srf.ch/sport/bnf/rss/718
+    domain: srf.ch
+    lang: de
+    topics:
+      - sports
+    streams:
+      - sports
+  tagesschau.de:
+    url: https://www.tagesschau.de/infoservices/alle-meldungen-100~rss2.xml
+    domain: tagesschau.de
+    lang: de
+    streams:
+      - news
+  nzz.ch:
+    url: https://www.nzz.ch/recent.rss
+    domain: nzz.ch
+    lang: de
+    streams:
+      - news
+  nzz.ch-schweiz:
+    url: https://www.nzz.ch/schweiz.rss
+    domain: nzz.ch
+    lang: de
+    topics:
+      - switzerland
+    streams:
+      - news
+  kicker.de:
+    url: https://newsfeed.kicker.de/news/aktuell
+    domain: kicker.de
+    lang: de
+    topics:
+      - sports
+    streams:
+      - sports
+  letemps.ch:
+    url: https://www.letemps.ch/articles.rss
+    domain: letemps.ch
+    lang: fr
+    streams:
+      - news
+  letemps.ch-sport:
+    url: https://www.letemps.ch/sport.rss
+    domain: letemps.ch
+    lang: fr
+    topics:
+      - sports
+    streams:
+      - sports
+  rts.ch:
+    url: https://www.rts.ch/info/?format=rss/news
+    domain: rts.ch
+    lang: fr
+    streams:
+      - news
+  rts.ch-suisse:
+    url: https://www.rts.ch/info/suisse/?format=rss/news
+    domain: rts.ch
+    lang: fr
+    streams:
+      - news
+  rts.ch-vaud:
+    url: https://www.rts.ch/info/regions/vaud/?format=rss/news
+    domain: rts.ch
+    lang: fr
+    topics:
+      - switzerland
+    streams:
+      - news
+  rts.ch-monde:
+    url: https://www.rts.ch/info/monde/?format=rss/news
+    domain: rts.ch
+    lang: fr
+    streams:
+      - news
+  rts.ch-sport:
+    url: https://www.rts.ch/sport/?format=rss/news
+    domain: rts.ch
+    lang: fr
+    topics:
+      - sports
+    streams:
+      - sports
+  24heures.ch:
+    url: https://partner-feeds.publishing.tamedia.ch/rss/24heures/index
+    domain: 24heures.ch
+    lang: fr
+    streams:
+      - news
+  rfi.fr:
+    url: https://www.rfi.fr/fr/rss
+    domain: rfi.fr
+    lang: fr
+    streams:
+      - news
+  lemonde.fr:
+    url: https://www.lemonde.fr/rss/une.xml
+    domain: lemonde.fr
+    lang: fr
+    streams:
+      - news
+  lemonde.fr-international:
+    url: https://www.lemonde.fr/international/rss_full.xml
+    domain: lemonde.fr
+    lang: fr
+    streams:
+      - news
+  admin.ch:
+    url: https://www.newsd.admin.ch/newsd/feeds/rss?lang=fr&org-nr=1
+    domain: admin.ch
+    lang: fr
+    topics:
+      - switzerland
+    streams:
+      - news
+  fedlex.admin.ch:
+    url: https://fedlex.data.admin.ch/api/rss-oc-fr.xml
+    domain: fedlex.admin.ch
+    lang: fr
+    topics:
+      - switzerland
     streams:
       - news

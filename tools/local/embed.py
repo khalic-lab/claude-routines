@@ -1,44 +1,45 @@
 # /// script
 # requires-python = "==3.13.*"
-# dependencies = ["mlx-embeddings==0.1.0"]
+# dependencies = ["mlx-lm==0.31.*", "huggingface-hub"]
 # ///
 """Stage 2 of the lane: text in, vectors out, exit. Runs in its own pinned environment.
 
     uv run --locked --script embed.py < texts.jsonl > vectors.jsonl
         in:  {"id": any, "text": "..."} per line
-        out: {"id": same, "vec": base64 of 768 little-endian float16, unit length} per line
+        out: {"id": same, "vec": base64 of 2560 little-endian float16, unit length} per line
     uv run --locked --script embed.py --selftest
         checks the vectors against golden values; exit 1 when they moved
 
-The model is English: Alibaba-NLP/gte-modernbert-base at a fixed revision. It is downloaded once
-into the Hugging Face cache and then read offline.
+The model reads English, German and French: Qwen3-Embedding-4B, 4-bit, at a fixed revision (2.2 GB).
+It is downloaded once into the Hugging Face cache and then read offline.
 
-The vector is the CLS token's hidden state. mlx-embeddings pools ModernBERT models by the config's
-`classifier_pooling`, which says "mean" here and is wrong for this model, so this file calls the
-inner model and pools itself. The self-test is what notices a library update that changes this.
+It follows an instruction, and INSTRUCTION is part of what was measured: another wording gives other
+vectors and needs another cut-off. The vector is the hidden state of the last token, which is the
+end-of-text token the tokenizer adds itself. The self-test notices a library update that changes any of this.
 """
 import base64
 import json
 import sys
 
-REPO_ID = "Alibaba-NLP/gte-modernbert-base"
-REVISION = "e7f32e3c00f91d699e8c43b53106206bcc72bb22"
-DIM = 768
-BATCH = 32
+REPO_ID = "mlx-community/Qwen3-Embedding-4B-4bit-DWQ"
+REVISION = "b5d88f1fe49b50d2ac01b4692ca2d387f14f9c72"
+INSTRUCTION = "Instruct: Retrieve news items that report the same event\nQuery: "
+DIM = 2560
+BATCH = 16
 MAX_TOKENS = 512
 
 # Cosines of three fixed texts, recorded on 2026-12-28 when this file's vectors were checked against
-# the benchmark's on all 1,312 texts (docs/PLAN-2026-12-28-local-first-phases.md, 4.2).
+# the benchmark's (docs/PLAN-2026-12-28-local-first-phases.md, 4.6).
 GOLDEN_TEXTS = ("Parliament rejects the budget by three votes",
-                "Budget defeated in parliament, 101 to 98",
-                "A new species of frog is found in Ecuador")
-GOLDEN_COSINES = (0.8945, 0.4801, 0.5033)
+                "Das Parlament lehnt den Haushalt mit drei Stimmen Unterschied ab",
+                "Une nouvelle espèce de grenouille découverte en Équateur")
+GOLDEN_COSINES = (0.8838, 0.2088, 0.2103)
 
 
 def load():
     from huggingface_hub import snapshot_download
-    from mlx_embeddings.utils import load as load_model
-    want = dict(revision=REVISION, allow_patterns=["*.json", "*.safetensors"])
+    from mlx_lm.utils import load as load_model
+    want = dict(revision=REVISION, allow_patterns=["*.json", "*.safetensors", "*.txt", "*.jinja"])
     try:
         path = snapshot_download(REPO_ID, local_files_only=True, **want)
     except Exception:  # not in the cache yet: the one time this needs the network
@@ -52,17 +53,19 @@ def embed(model, tok, texts):
     import mlx.core as mx
     import numpy as np
     out = np.empty((len(texts), DIM), dtype=np.float32)
+    tok.padding_side = "right"
     order = sorted(range(len(texts)), key=lambda i: len(texts[i]))  # similar lengths pad less
     for start in range(0, len(order), BATCH):
         rows = order[start:start + BATCH]
-        b = tok([texts[i] for i in rows], padding=True, truncation=True, max_length=MAX_TOKENS,
-                return_tensors="np")
-        got = model.model(mx.array(b["input_ids"]), attention_mask=mx.array(b["attention_mask"]))
-        hidden = got["last_hidden_state"] if isinstance(got, dict) else got[0]
+        b = tok([INSTRUCTION + texts[i] for i in rows], padding=True, truncation=True,
+                max_length=MAX_TOKENS, return_tensors="np")
+        hidden = model.model(mx.array(b["input_ids"]))
         if hidden.ndim != 3 or hidden.shape[-1] != DIM:
             raise SystemExit("unexpected hidden state shape %s" % (hidden.shape,))
-        cls = hidden[:, 0, :].astype(mx.float32)
-        vecs = np.array(cls / mx.linalg.norm(cls, axis=1, keepdims=True))
+        # Attention only looks back, so padding on the right does not touch the last real token.
+        last = mx.array(b["attention_mask"].sum(axis=1) - 1)
+        vec = hidden[mx.arange(len(rows)), last].astype(mx.float32)
+        vecs = np.array(vec / mx.linalg.norm(vec, axis=1, keepdims=True))
         if not np.isfinite(vecs).all():
             raise SystemExit("the model returned a vector that is not finite")
         out[rows] = vecs

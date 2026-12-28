@@ -74,7 +74,7 @@ reason — the whole footer line, prefix included:
 # Research methodology
 
 The weekend brief warrants more aggressive iteration than the dailies. Per topic:
-1. **Source plan first, then feed sweep.** Run the preflight (see Source plan above), then hit its fetch list for the past 7 days (use the arXiv API with date filters; the Nature RSS feeds are rolling). This is your primary content source.
+1. **Desk sheet and source plan first, then feed sweep.** Read the sheet and run the preflight (see Source plan above), then hit what the sheet does not cover from its fetch list for the past 7 days (use the arXiv API with date filters; the Nature RSS feeds are rolling). This is your primary content source.
 2. **Multi-pass search** for stories the feeds didn't surface. Start broad, refine 2–4 times, drill into specifics.
 3. **Fetch full pages** liberally. arXiv abstracts (use the arXiv API — not the abstract HTML page, which 403s), full blog posts, GitHub READMEs, model cards. If fetch fails, fall back to snippets and tag with `[via snippet]`.
 4. **Cross-reference rigorously.** For paper claims, locate the paper PDF if the abstract is ambiguous. Use Semantic Scholar API to triangulate citation/influence.

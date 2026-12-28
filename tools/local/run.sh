@@ -17,4 +17,4 @@ exec >> "$LOG_FILE" 2>&1
 # The feed list on main wins, so an edit there needs no reinstall.
 FEEDS="$DIR/data/sources/feeds.yml"
 [ -f "$FEEDS" ] || FEEDS="$DIR/code/sources/feeds.yml"
-exec python3 "$DIR/code/tools/local/lane.py" --repo "$DIR/data" --feeds "$FEEDS" tick --refresh
+exec python3 "$DIR/code/tools/local/lane.py" --repo "$DIR/data" --feeds "$FEEDS" tick --refresh --desk "$DIR/desk"

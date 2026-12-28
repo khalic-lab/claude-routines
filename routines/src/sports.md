@@ -51,7 +51,7 @@ Most official sports sites (uefa.com, fifa.com, premierleague.com, formula1.com,
 
 # Research methodology
 
-1. **Source plan first** — run the preflight (above), then sweep its fetch list: BBC Sport / SRF feeds, the official league/governing pages, and Wikipedia results pages for cross-check.
+1. **Desk sheet, then source plan** — read the sheet and run the preflight (above), then sweep what the sheet does not cover from its fetch list: BBC Sport / SRF feeds, the official league/governing pages, and Wikipedia results pages for cross-check.
 2. **Establish the week's window** — build the dated weekday table (date-discipline below) so "this week" = the correct past-7-day span, and every fixture/result is dated correctly.
 3. **Per desk in season:** find the results and announcements that actually moved something; read the official page; decode what changed and why it matters.
 4. **Transfers:** separate confirmed (official) from reported (tag `[rumour]`); name the stage and the source.

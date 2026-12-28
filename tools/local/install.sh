@@ -19,7 +19,7 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 DOMAIN="gui/$(id -u)"
 unset CURL_CA_BUNDLE SSL_CERT_FILE REQUESTS_CA_BUNDLE   # the interactive shell's bundle breaks HTTPS
 
-LANE_FILES="tools/local tools/dedup tools/feeds.py tools/sources sources/feeds.yml"
+LANE_FILES="tools/local tools/dedup tools/feeds.py tools/sources tools/health/schedule.py sources/feeds.yml"
 version() { git -C "$TREE" log -1 --format=%H -- $LANE_FILES; }
 
 case "${1:-}" in

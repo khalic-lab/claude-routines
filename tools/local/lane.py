@@ -10,7 +10,8 @@
 An item reaches a stage only when the one before could not settle it. Verdicts: `stale` (old when
 first seen), `same` (already reported), `development` (a further step in a known story), `new`.
 Anything a stage cannot settle counts as new and is marked unjudged: the lane never drops an item
-silently. Shadow mode: it writes its own state file and a log line, nothing in the repository.
+silently. It writes its own state file, a log line and, with `tick --desk`, the desk sheets the writers
+read (desk.py); nothing in the repository.
 
 Design and contracts: docs/PLAN-2026-12-28-local-first-phases.md.
 """
@@ -55,7 +56,7 @@ FETCH_TIMEOUT = 25
 MAX_BYTES = 20_000_000    # one feed; the largest seen is under 2 MB
 BACKOFF = dt.timedelta(hours=6)
 PACE_SECONDS = {"export.arxiv.org": 4}   # same pace as tools/fetch.py
-COMPARE_MIN = 0.70        # below this cosine two items are unrelated (plan, 4.3)
+COMPARE_MIN = 0.62        # below this cosine two items are unrelated (plan, 4.6)
 NEIGHBOURS = 3
 SHARED_BY = 3            # a link this many entries of one answer share is not an item's own
 TOPIC_HOURS = 48         # an item still without topics after this stays without
@@ -76,7 +77,7 @@ def log(msg):
 
 # --- feeds ---------------------------------------------------------------------------------
 
-def load_feeds(path, langs=("en",)):
+def load_feeds(path, langs=("en", "de", "fr")):
     """{name: entry} for the feeds the lane polls."""
     with open(path, encoding="utf-8") as fh:
         table = registry.yaml_load(fh.read())["feeds"]
@@ -566,7 +567,11 @@ def cmd_tick(a):
             refresh(a.repo)
         conn = state.connect(a.db)
         try:
-            tick(conn, a.repo, load_feeds(a.feeds or os.path.join(_REPO, "sources", "feeds.yml")), now)
+            feeds = load_feeds(a.feeds or os.path.join(_REPO, "sources", "feeds.yml"))
+            tick(conn, a.repo, feeds, now)
+            if a.desk:
+                import desk
+                desk.write_due(conn, a.repo, feeds, now, a.desk)
         finally:
             conn.close()
     return 0
@@ -612,6 +617,7 @@ def main(argv=None):
     one = sub.add_parser("tick", help="one pass over the feeds")
     one.add_argument("--refresh", action="store_true",
                      help="first hard-reset --repo to its origin's main (the lane's private clone only)")
+    one.add_argument("--desk", help="folder for the desk sheets of the editions that start within two hours")
     one.set_defaults(fn=cmd_tick)
     sub.add_parser("status", help="what the state file holds").set_defaults(fn=cmd_status)
     rep = sub.add_parser("report", help="what the lane decided, against what was published")
