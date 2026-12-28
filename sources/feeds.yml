@@ -1,0 +1,525 @@
+# Feeds the local lane polls (tools/local/lane.py), one entry per feed. Edited by hand; the lane
+# only reads it. English, German and French (docs/PLAN-2026-12-28-local-first-phases.md).
+#   window_hours: an item older than this when first seen is stored as history, not news (default 48;
+#                 journals 168, they enter the feed days after their date)
+#   topics:       for a feed that only ever covers these; its items take them and the model is not asked
+#   enabled: false keeps an entry on record with the reason in `note`
+feeds:
+  aasnova.org:
+    url: https://aasnova.org/feed/
+    domain: aasnova.org
+    lang: en
+    topics:
+      - science
+    streams:
+      - science
+  aclanthology.org:
+    url: https://aclanthology.org/papers/index.xml
+    domain: aclanthology.org
+    lang: en
+    streams:
+      - ai-ml
+      - weekend
+    enabled: false
+    note: drops a whole proceedings at once (1,215 papers), not news
+  aljazeera.com:
+    url: https://www.aljazeera.com/xml/rss/all.xml
+    domain: aljazeera.com
+    lang: en
+    streams:
+      - ai-ml
+      - news
+      - weekend
+  arstechnica.com:
+    url: https://arstechnica.com/feed/
+    domain: arstechnica.com
+    lang: en
+    streams:
+      - ai-ml
+  arxiv-cs.ai:
+    url: https://export.arxiv.org/rss/cs.AI
+    domain: arxiv.org
+    lang: en
+    topics:
+      - ai-ml
+    streams:
+      - ai-ml
+      - weekend
+  arxiv-cs.cl:
+    url: https://export.arxiv.org/rss/cs.CL
+    domain: arxiv.org
+    lang: en
+    topics:
+      - ai-ml
+    streams:
+      - ai-ml
+      - weekend
+  arxiv-cs.cv:
+    url: https://export.arxiv.org/rss/cs.CV
+    domain: arxiv.org
+    lang: en
+    topics:
+      - ai-ml
+    streams:
+      - ai-ml
+      - weekend
+  arxiv-cs.lg:
+    url: https://export.arxiv.org/rss/cs.LG
+    domain: arxiv.org
+    lang: en
+    topics:
+      - ai-ml
+    streams:
+      - ai-ml
+      - weekend
+  arxiv-stat.ml:
+    url: https://export.arxiv.org/rss/stat.ML
+    domain: arxiv.org
+    lang: en
+    topics:
+      - ai-ml
+    streams:
+      - ai-ml
+      - weekend
+  autosport.com:
+    url: https://www.autosport.com/rss/feed/all
+    domain: autosport.com
+    lang: en
+    topics:
+      - sports
+    streams:
+      - sports
+  bbc.com:
+    url: https://feeds.bbci.co.uk/sport/rss.xml
+    domain: bbc.com
+    lang: en
+    topics:
+      - sports
+    streams:
+      - sports
+  bis.org:
+    url: https://www.bis.org/doclist/all_pressrels.rss
+    domain: bis.org
+    lang: en
+    streams:
+      - news
+  blogs.nvidia.com:
+    url: https://blogs.nvidia.com/feed/
+    domain: blogs.nvidia.com
+    lang: en
+    streams:
+      - ai-ml
+  diamondleague.com:
+    url: https://www.diamondleague.com/feed/
+    domain: diamondleague.com
+    lang: en
+    topics:
+      - sports
+    streams:
+      - sports
+  dw.com:
+    url: https://rss.dw.com/rdf/rss-en-all
+    domain: dw.com
+    lang: en
+    streams:
+      - news
+  earthquake.usgs.gov:
+    url: https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_month.atom
+    domain: earthquake.usgs.gov
+    lang: en
+    topics:
+      - world
+    streams:
+      - science
+  ecb.europa.eu:
+    url: https://www.ecb.europa.eu/rss/press.html
+    domain: ecb.europa.eu
+    lang: en
+    streams:
+      - news
+    enabled: false
+    note: certificate chain fails verification
+  elifesciences.org:
+    url: https://elifesciences.org/rss/recent.xml
+    domain: elifesciences.org
+    lang: en
+    streams:
+      - science
+      - weekend
+    window_hours: 168
+  espn.com:
+    url: https://www.espn.com/espn/rss/news
+    domain: espn.com
+    lang: en
+    topics:
+      - sports
+    streams:
+      - sports
+  europarl.europa.eu:
+    url: https://www.europarl.europa.eu/rss/doc/press-releases/en.xml
+    domain: europarl.europa.eu
+    lang: en
+    streams:
+      - news
+    enabled: false
+    note: certificate chain fails verification
+  finma.ch:
+    url: https://www.finma.ch/en/rss/news/
+    domain: finma.ch
+    lang: en
+    streams:
+      - news
+  iihf.com:
+    url: https://www.iihf.com/rss
+    domain: iihf.com
+    lang: en
+    topics:
+      - sports
+    streams:
+      - sports
+  iopscience.iop.org:
+    url: https://iopscience.iop.org/journal/rss/1367-2630
+    domain: iopscience.iop.org
+    lang: en
+    topics:
+      - science
+    streams:
+      - science
+    window_hours: 168
+  ita.sport:
+    url: https://ita.sport/feed/
+    domain: ita.sport
+    lang: en
+    topics:
+      - sports
+    streams:
+      - sports
+  journals.plos.org:
+    url: https://journals.plos.org/plosone/feed/atom
+    domain: journals.plos.org
+    lang: en
+    streams:
+      - science
+      - weekend
+    window_hours: 168
+  mlcommons.org:
+    url: https://mlcommons.org/feed/
+    domain: mlcommons.org
+    lang: en
+    topics:
+      - ai-ml
+    streams:
+      - ai-ml
+      - weekend
+  nature-natastron:
+    url: https://www.nature.com/natastron.rss
+    domain: nature.com
+    lang: en
+    topics:
+      - science
+    streams:
+      - science
+      - weekend
+    window_hours: 168
+  nature-nchem:
+    url: https://www.nature.com/nchem.rss
+    domain: nature.com
+    lang: en
+    topics:
+      - science
+    streams:
+      - science
+      - weekend
+    window_hours: 168
+  nature-nm:
+    url: https://www.nature.com/nm.rss
+    domain: nature.com
+    lang: en
+    topics:
+      - health
+    streams:
+      - science
+      - weekend
+    window_hours: 168
+  nature-nphys:
+    url: https://www.nature.com/nphys.rss
+    domain: nature.com
+    lang: en
+    topics:
+      - science
+    streams:
+      - science
+      - weekend
+    window_hours: 168
+  nature.com:
+    url: https://www.nature.com/nature.rss
+    domain: nature.com
+    lang: en
+    streams:
+      - science
+      - weekend
+    window_hours: 168
+  news.fnal.gov:
+    url: https://news.fnal.gov/feed/
+    domain: news.fnal.gov
+    lang: en
+    streams:
+      - science
+  news.un.org:
+    url: https://news.un.org/feed/subscribe/en/news/all/rss.xml
+    domain: news.un.org
+    lang: en
+    streams:
+      - news
+  newscenter.lbl.gov:
+    url: https://newscenter.lbl.gov/feed/
+    domain: newscenter.lbl.gov
+    lang: en
+    streams:
+      - science
+    enabled: false
+    note: answers 403
+  nist.gov:
+    url: https://www.nist.gov/news-events/news/rss.xml
+    domain: nist.gov
+    lang: en
+    streams:
+      - ai-ml
+      - science
+  noaa.gov:
+    url: https://www.noaa.gov/rss.xml
+    domain: noaa.gov
+    lang: en
+    streams:
+      - science
+  noirlab.edu:
+    url: https://noirlab.edu/public/news/feed/
+    domain: noirlab.edu
+    lang: en
+    topics:
+      - science
+    streams:
+      - science
+  ornl.gov:
+    url: https://www.ornl.gov/news/feed/
+    domain: ornl.gov
+    lang: en
+    streams:
+      - science
+    enabled: false
+    note: answers 403
+  physics.aps.org:
+    url: https://feeds.aps.org/rss/recent/physics.xml
+    domain: physics.aps.org
+    lang: en
+    topics:
+      - science
+    streams:
+      - science
+    window_hours: 168
+  pnas.org:
+    url: https://www.pnas.org/rss/current.xml
+    domain: pnas.org
+    lang: en
+    streams:
+      - science
+      - weekend
+    window_hours: 168
+  public.nrao.edu:
+    url: https://public.nrao.edu/feed/
+    domain: public.nrao.edu
+    lang: en
+    streams:
+      - science
+    enabled: false
+    note: answers 404
+  quantamagazine.org:
+    url: https://www.quantamagazine.org/feed/
+    domain: quantamagazine.org
+    lang: en
+    streams:
+      - science
+      - weekend
+  science-news:
+    url: https://www.science.org/rss/news_current.xml
+    domain: science.org
+    lang: en
+    streams:
+      - science
+      - weekend
+    window_hours: 168
+  terrytao.wordpress.com:
+    url: https://terrytao.wordpress.com/feed/
+    domain: terrytao.wordpress.com
+    lang: en
+    streams:
+      - science
+      - weekend
+  theverge.com:
+    url: https://www.theverge.com/rss/index.xml
+    domain: theverge.com
+    lang: en
+    streams:
+      - ai-ml
+  ungeneva.org:
+    url: https://www.ungeneva.org/en/news-media/press-releases-list/rss.xml
+    domain: ungeneva.org
+    lang: en
+    streams:
+      - news
+  who.int:
+    url: https://www.who.int/rss-feeds/news-english.xml
+    domain: who.int
+    lang: en
+    streams:
+      - news
+      - science
+  wto.org:
+    url: https://www.wto.org/library/rss/latest_news_e.xml
+    domain: wto.org
+    lang: en
+    streams:
+      - news
+  srf.ch:
+    url: https://www.srf.ch/news/bnf/rss/1646
+    domain: srf.ch
+    lang: de
+    streams:
+      - news
+      - weekend
+  srf.ch-schweiz:
+    url: https://www.srf.ch/news/bnf/rss/1890
+    domain: srf.ch
+    lang: de
+    streams:
+      - news
+  srf.ch-international:
+    url: https://www.srf.ch/news/bnf/rss/1922
+    domain: srf.ch
+    lang: de
+    streams:
+      - news
+  srf.ch-sport:
+    url: https://www.srf.ch/sport/bnf/rss/718
+    domain: srf.ch
+    lang: de
+    topics:
+      - sports
+    streams:
+      - sports
+  tagesschau.de:
+    url: https://www.tagesschau.de/infoservices/alle-meldungen-100~rss2.xml
+    domain: tagesschau.de
+    lang: de
+    streams:
+      - news
+  nzz.ch:
+    url: https://www.nzz.ch/recent.rss
+    domain: nzz.ch
+    lang: de
+    streams:
+      - news
+  nzz.ch-schweiz:
+    url: https://www.nzz.ch/schweiz.rss
+    domain: nzz.ch
+    lang: de
+    topics:
+      - switzerland
+    streams:
+      - news
+  kicker.de:
+    url: https://newsfeed.kicker.de/news/aktuell
+    domain: kicker.de
+    lang: de
+    topics:
+      - sports
+    streams:
+      - sports
+  letemps.ch:
+    url: https://www.letemps.ch/articles.rss
+    domain: letemps.ch
+    lang: fr
+    streams:
+      - news
+  letemps.ch-sport:
+    url: https://www.letemps.ch/sport.rss
+    domain: letemps.ch
+    lang: fr
+    topics:
+      - sports
+    streams:
+      - sports
+  rts.ch:
+    url: https://www.rts.ch/info/?format=rss/news
+    domain: rts.ch
+    lang: fr
+    streams:
+      - news
+  rts.ch-suisse:
+    url: https://www.rts.ch/info/suisse/?format=rss/news
+    domain: rts.ch
+    lang: fr
+    streams:
+      - news
+  rts.ch-vaud:
+    url: https://www.rts.ch/info/regions/vaud/?format=rss/news
+    domain: rts.ch
+    lang: fr
+    topics:
+      - switzerland
+    streams:
+      - news
+  rts.ch-monde:
+    url: https://www.rts.ch/info/monde/?format=rss/news
+    domain: rts.ch
+    lang: fr
+    streams:
+      - news
+  rts.ch-sport:
+    url: https://www.rts.ch/sport/?format=rss/news
+    domain: rts.ch
+    lang: fr
+    topics:
+      - sports
+    streams:
+      - sports
+  24heures.ch:
+    url: https://partner-feeds.publishing.tamedia.ch/rss/24heures/index
+    domain: 24heures.ch
+    lang: fr
+    streams:
+      - news
+  rfi.fr:
+    url: https://www.rfi.fr/fr/rss
+    domain: rfi.fr
+    lang: fr
+    streams:
+      - news
+  lemonde.fr:
+    url: https://www.lemonde.fr/rss/une.xml
+    domain: lemonde.fr
+    lang: fr
+    streams:
+      - news
+  lemonde.fr-international:
+    url: https://www.lemonde.fr/international/rss_full.xml
+    domain: lemonde.fr
+    lang: fr
+    streams:
+      - news
+  admin.ch:
+    url: https://www.newsd.admin.ch/newsd/feeds/rss?lang=fr&org-nr=1
+    domain: admin.ch
+    lang: fr
+    topics:
+      - switzerland
+    streams:
+      - news
+  fedlex.admin.ch:
+    url: https://fedlex.data.admin.ch/api/rss-oc-fr.xml
+    domain: fedlex.admin.ch
+    lang: fr
+    topics:
+      - switzerland
+    streams:
+      - news

@@ -106,7 +106,13 @@ def _html_entities_to_xml(raw):
     return re.sub(rb"&([A-Za-z][A-Za-z0-9]*);", repl, raw)
 
 
-def _items_xml(raw):
+# Where a feed keeps an item's description, best first (`encoded` and `content` hold the article).
+_SUMMARY_TAGS = ("description", "summary", "encoded", "content")
+_ENTRY_TAGS = _SUMMARY_TAGS + ("title", "guid", "id", "identifier", "announce_type")
+
+
+def _entries_xml(raw):
+    """One dict of raw strings per item: title, link, date, guid, summary, announce."""
     try:
         root = ET.fromstring(raw)
     except ET.ParseError:
@@ -116,8 +122,12 @@ def _items_xml(raw):
         if _local(el.tag) not in ("item", "entry"):
             continue
         title = link = date = ""
+        extra = {}
         for ch in el:
             name = _local(ch.tag)
+            # media:title and media:description caption a picture, not the item.
+            if name in _ENTRY_TAGS and "/mrss" not in str(ch.tag):
+                extra[name] = extra.get(name) or _text(ch)
             if name == "title":
                 title = _text(ch)
             elif name == "link":
@@ -132,7 +142,10 @@ def _items_xml(raw):
             elif name == "guid" and not link and ch.get("isPermaLink", "true") != "false":
                 link = _text(ch)
         if title or link:
-            out.append((title, link, date))
+            out.append({"title": title, "link": link, "date": date, "own_title": extra.get("title") or title,
+                        "guid": extra.get("guid") or extra.get("id") or extra.get("identifier") or "",
+                        "summary": next((extra[t] for t in _SUMMARY_TAGS if extra.get(t)), ""),
+                        "announce": extra.get("announce_type") or ""})
     return out
 
 
@@ -145,7 +158,7 @@ def _str(v):
     return html.unescape(re.sub(r"<[^>]+>", "", str(v)))
 
 
-def _items_json(raw):
+def _entries_json(raw):
     """JSON Feed ({"items": [...]}) or a bare array of posts (WordPress /wp-json/wp/v2/posts)."""
     data = json.loads(raw)
     items = data if isinstance(data, list) else (data.get("items") if isinstance(data, dict) else None)
@@ -154,23 +167,85 @@ def _items_json(raw):
     out = []
     for it in items:
         if isinstance(it, dict):
-            out.append((_str(it.get("title")),
-                        _str(it.get("url") or it.get("external_url") or it.get("link")),
-                        _str(it.get("date_published") or it.get("date_modified")
-                             or it.get("date_gmt") or it.get("date"))))
+            out.append({"title": _str(it.get("title")),
+                        "link": _str(it.get("url") or it.get("external_url") or it.get("link")),
+                        "date": _str(it.get("date_published") or it.get("date_modified")
+                                     or it.get("date_gmt") or it.get("date")),
+                        "guid": _str(it.get("id") or it.get("guid")),
+                        "summary": _str(it.get("summary") or it.get("content_text")
+                                        or it.get("excerpt") or it.get("content_html")
+                                        or it.get("content")),
+                        "announce": ""})
     return out
 
 
-def read_items(path):
-    """[(title, url, aware datetime | None)] from one saved feed file. Raises ValueError."""
+def _read_rows(path):
     with open(path, "rb") as fh:
         raw = fh.read()
     head = raw.lstrip()[:1]
     try:
-        rows = _items_json(raw) if head in (b"{", b"[") else _items_xml(raw)
+        return _entries_json(raw) if head in (b"{", b"[") else _entries_xml(raw)
     except (ET.ParseError, ValueError) as exc:
         raise ValueError("not a feed (%s)" % str(exc).split("\n")[0][:80])
-    return [(re.sub(r"\s+", " ", t).strip(), clean_url(u), parse_date(d)) for t, u, d in rows]
+
+
+def read_items(path):
+    """[(title, url, aware datetime | None)] from one saved feed file. Raises ValueError."""
+    return [(re.sub(r"\s+", " ", r["title"]).strip(), clean_url(r["link"]), parse_date(r["date"]))
+            for r in _read_rows(path)]
+
+
+_ARXIV_LEAD = re.compile(r"^arXiv:\S+\s+Announce Type:\s*(\S+)\s+Abstract:\s*", re.I)
+
+
+def _plain(s, cap):
+    """Text without markup, one line, at most `cap` characters, storable (no lone surrogates)."""
+    s = html.unescape(re.sub(r"<[^>]+>", " ", s or "")).encode("utf-8", "replace").decode("utf-8")
+    return re.sub(r"\s+", " ", s).strip()[:cap]
+
+
+_BLOCK_MARKUP = re.compile(r"</?(?:p|br|div|h[1-6]|li|ul|ol|blockquote|tr|table|section)\b[^>]*>", re.I)
+# Blocks that say who wrote an item or where it appeared, not what it says.
+_NOT_CONTENT = re.compile(
+    r"^(?:(?-i:by)|authors?(?:\(s\))?:)\s.{0,3000}$"                       # PLOS ("by A, B"), APS ("Author(s): A")
+    r"|^.{0,120}\bVolume \d+, Issue \d+\b.{0,60}$"                         # PNAS, Science: a citation
+    r"|^.{0,80}\bPublished online: .{0,120}$"                               # Nature
+    r"|^The post .{0,400} appeared first on .{0,120}$", re.I | re.S)       # WordPress
+_LEAD_IN = re.compile(
+    r"^[^.]{2,80}\set al\.?\s\d{4}\s[A-Za-z&]+\s\d+\s[A-Z]?\d+\s+")         # AAS Nova: "X et al 2026 ApJL 1011 L36"
+
+
+def _content(s, title, cap):
+    """An item's description without its byline, citation or a repeat of its title. A feed that
+    offers nothing else has no description: the same words on every item would make them look alike."""
+    blocks = [_plain(b, cap) for b in _BLOCK_MARKUP.split(s)]
+    keep = [b for b in blocks if b and not _NOT_CONTENT.match(b) and b.lower() != title.lower()]
+    return _LEAD_IN.sub("", " ".join(keep))[:cap].strip()
+
+
+def _utc(d):
+    """The date in UTC, or None when it has none: .NET's 0001-01-01 with an offset, for one."""
+    try:
+        return d.astimezone(dt.timezone.utc) if d else None
+    except (OverflowError, ValueError):
+        return None
+
+
+def read_entries(path, summary_max=2000):
+    """What read_items gives plus the fields the local lane needs, as dicts: title, url, date,
+    guid, summary (plain text), announce (arXiv: new, cross, replace, replace-cross).
+
+    Reads one more date shape than read_items: science.org writes `2026-12-24 T02:00:00 Z`."""
+    out = []
+    for r in _read_rows(path):
+        lead, title = _ARXIV_LEAD.match(r["summary"]), _plain(r.get("own_title") or r["title"], 400)
+        out.append({"title": title,
+                    "url": _plain(clean_url(r["link"]), 2000),
+                    "date": _utc(parse_date(r["date"]) or parse_date(re.sub(r"\s+(?=[TZ])", "", r["date"]))),
+                    "guid": _plain(r["guid"], 500),
+                    "summary": _content(r["summary"][lead.end():] if lead else r["summary"], title, summary_max),
+                    "announce": (r["announce"] or (lead.group(1) if lead else "")).lower()})
+    return out
 
 
 def cmd_titles(a):
@@ -288,9 +363,10 @@ def _tidy(parts):
     return "\n".join(l for l in lines if l)
 
 
-def extract_text(raw_html):
+def extract_text(raw_html, article_only=False):
     """Readable text of a page: article > main > body, chrome removed; falls back to the whole
-    body text (chrome included) when the cleaned region is under 400 characters."""
+    body text (chrome included) when the cleaned region is under 400 characters. With
+    `article_only` it gives '' then, for a caller that cannot tell menus from an article."""
     p = _Extract()
     try:
         p.feed(raw_html)
@@ -301,6 +377,8 @@ def extract_text(raw_html):
         t = _tidy(p.regions[region])
         if len(t) >= 400:
             return t
+    if article_only:
+        return ""
     plain = re.sub(r"(?is)<(script|style|noscript)\b.*?</\1>", " ", raw_html)
     plain = html.unescape(re.sub(r"(?s)<[^>]+>", "\n", plain))
     return _tidy([plain])
@@ -313,7 +391,7 @@ def cmd_text(a):
     except OSError as exc:
         print("unreadable: %s" % exc)
         return 0
-    t = extract_text(raw)
+    t = extract_text(raw, a.article_only)
     if a.max and len(t) > a.max:
         t = t[: a.max].rstrip() + "\n[... cut at %d of %d characters]" % (a.max, len(t))
     print(t)
@@ -330,6 +408,7 @@ def main(argv=None):
     t.add_argument("files", nargs="+")
     x = sub.add_parser("text", help="an article's readable text")
     x.add_argument("--max", type=int, default=6000)
+    x.add_argument("--article-only", action="store_true", help="nothing rather than a page without a readable body")
     x.add_argument("file")
     a = ap.parse_args(argv)
     return cmd_titles(a) if a.cmd == "titles" else cmd_text(a)

@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -95,6 +96,7 @@ class TickTest(unittest.TestCase):
             fh.write("NTFY_TOPIC=test-topic\nNTFY_SERVER=https://ntfy.invalid\nREPO=%s\n"
                      "PATH=%s:$PATH\nFAKE_NTFY_CODE=%s\nFAKE_NTFY_LOG=%s\n"
                      % (self.repo, fakebin, self.code_file, self.ntfy_log))
+            fh.write("LANE_DIR=%s\n" % os.path.join(self.tmp, "lane"))
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
@@ -132,6 +134,35 @@ class TickTest(unittest.TestCase):
 
     def _fix_origin(self):
         _git(self.repo, "remote", "set-url", "origin", self.origin)
+
+    def _sheet(self, name, text, age_minutes=0):
+        folder = os.path.join(self.tmp, "lane", "desk")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, name)
+        with open(path, "w") as fh:
+            fh.write(text)
+        when = time.time() - 60 * age_minutes
+        os.utime(path, (when, when))
+
+    def _on_main(self, rel):
+        got = subprocess.run(["git", "-C", self.origin, "show", "main:" + rel], capture_output=True, text=True)
+        return got.stdout if got.returncode == 0 else None
+
+    def test_a_fresh_desk_sheet_reaches_main_once(self):
+        self._sheet("news.json", '{"built": "2026-12-28T10:17:00Z", "stories": []}')
+        self.assertEqual(self._tick(), 0)
+        self.assertIn('"stories"', self._on_main("index/desk/news.json"))
+        head = subprocess.run(["git", "-C", self.origin, "rev-parse", "main"], capture_output=True, text=True).stdout
+        self.assertEqual(self._tick(), 0)
+        self.assertEqual(head, subprocess.run(["git", "-C", self.origin, "rev-parse", "main"],
+                                              capture_output=True, text=True).stdout, "nothing new, no commit")
+
+    def test_an_old_or_broken_desk_sheet_stays_home(self):
+        self._sheet("news.json", '{"built": "2026-12-25T10:17:00Z", "stories": []}', age_minutes=200)
+        self._sheet("science.json", '{"built": "2026-12-2')
+        self.assertEqual(self._tick(), 0)
+        self.assertIsNone(self._on_main("index/desk/news.json"))
+        self.assertIsNone(self._on_main("index/desk/science.json"))
 
     def test_pull_failure_streak_alerts_once_then_recovers(self):
         self._break_origin()

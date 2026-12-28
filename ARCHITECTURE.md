@@ -907,6 +907,8 @@
 | Notification stub | `pending-notifications/{ts}-{slug}.json` (watch: `{ts}-watch-{id}.json`; missing-story alert: `{ts}-alert-{slug}.json`) | `{title, click, body, tags}` | writer/watch/`publish.py` alert → bridge (then deleted) |
 | Missing-story alert state | `index/alerts/{sha1(key)[:16]}.json` (site-excluded) | `{key: "warn\|parity\|<edition>\|<story>", edition}` — one file per problem already alerted; pruned after 30 days | `publish.py` (after the feed step) → `publish.py` dedupe |
 | Watch registry | `watches.yml` | `[{id, query, match_when, cooldown_days, last_fired}]` | user + Watch (writes `last_fired`) |
+| Local lane state (shadow) | `~/Library/Application Support/claude-routines/lane.db` (SQLite; Mac only, not in git) | `feeds, seen, items, item_keys, vectors, decisions` — schema in `tools/local/state.py`; 60 days | `tools/local/lane.py tick` → `lane.py report` |
+| Local lane feeds | `sources/feeds.yml` | `{name: {url, domain, lang, streams, window_hours?, enabled?, note?}}` | user → `lane.py` |
 | Bridge config | `/usr/local/src/news-brief-ntfy-bridge/.env` | `NTFY_TOPIC, NTFY_SERVER, REPO, FEEDBACK_WORKER_URL, FEEDBACK_TOKEN` | bridge.sh |
 | Bridge state | `/usr/local/src/news-brief-ntfy-bridge/.{pull,freshness}-fail-count`, `.{pull,freshness}-alerted`, `.freshness-alerted.json` | failure streaks of the pull and of the edition check, and whether their alert reached ntfy; editions whose alert ntfy accepted (pruned at 14 days) | bridge.sh (source: `tools/bridge/bridge.sh`) |
 | Git creds | `…/git-credentials` (mode 600) | `https://x-access-token:<tok>@github.com` | bridge git push |
@@ -937,6 +939,34 @@ This superseded the **original** mechanism — a same-day, same-stream-pair, arX
 exact-string exclusion in the Cyber+Papers prompt ("read today's Overview brief, exclude any arXiv
 IDs it already cited"). That spanned no days, no other streams, and matched only arXiv IDs (not
 *stories*), which is why "Bilaterals III" ran every few days from May 3 → May 24 untouched.
+
+### 1.3b The local lane and the desk sheets
+
+`tools/local/lane.py` polls the English, German and French RSS feeds in `sources/feeds.yml` and settles for each new item whether it is
+news: mechanical checks, then local embeddings (`Qwen3-Embedding-4B`), then the Mac's resident model for the pairs the
+embeddings cannot settle. Verdicts are `stale`, `same`, `development` and `new`. The last two also get one or two of
+the site's topics, from the feed's entry or from the model.
+
+In the two hours before a News edition (the only desk that reads one so far; `DESKS` in the file below, and
+`_shared/desk-sheet.md` in the writer's prompt), the tick also writes its **desk sheet** (`tools/local/desk_sheet.py`): every story of that
+desk since the last edition, copies merged, repeats marked and not hidden, with the article text of the 40 most reported.
+The bridge commits it to main as `index/desk/<slug>.json`. The writer reads it first, with `tools/desk.py list` and
+`show`, and fetches only what it does not cover. A sheet that is missing or older than six hours changes nothing: the
+edition works from its source plan. arXiv is not in the sheets. The dedup check of §1.3 still decides what is a repeat.
+Design and measurements: `docs/PLAN-2026-12-28-local-first-phases.md`.
+
+| To | Run |
+|---|---|
+| Install or update the hourly job | `tools/local/install.sh` (commit first; it installs HEAD) |
+| See whether it is installed and current | `tools/local/install.sh --check` |
+| Read a day, or two weeks | `python3 tools/local/lane.py report --day 2026-12-29`, `… report --days 14` |
+| Read a sheet as a writer does | `python3 tools/desk.py list --slug news`, then `… show --slug news 3 7` |
+| See failing feeds and counts | `python3 tools/local/lane.py status` |
+| Re-measure after a model, prompt or cut-off change | `python3 tools/local/bench.py embed`, `… bench.py judge`, `… bench.py topics` |
+| Stop it | `tools/local/install.sh --uninstall` (state and code stay) |
+
+`python3` here is Homebrew's (3.12 or later). When the resident model is stopped, items that need it count as new and
+are marked unjudged; the lane never loads a model. Log: `~/Library/Logs/claude-routines-lane.log`.
 
 ### 1.4 Reader feedback loop (LIVE 2026-06-18; homepage-only since 2026-07-18; passkeys-only 2026-07-25)
 

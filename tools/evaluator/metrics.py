@@ -59,7 +59,7 @@ _WORDS_RE = re.compile(r"^- Word count:\s*~?([\d,]+)", re.M)
 _CALLS_RE = re.compile(r"tool calls[^:]*:\s*~?(\d+)")
 _DIRECT_RE = re.compile(r"Direct fetches:\s*~?(\d+)\s*\|\s*via-snippet citations:\s*~?(\d+)")
 _FEEDS_LINE_RE = re.compile(r"^- Feeds hit[^:]*:\s*(.*)$", re.M)
-_FEED_OK_RE = re.compile(r"(?:(\d+)\s+)?ok via (curl|proxy|WebFetch|MCP)", re.I)
+_FEED_OK_RE = re.compile(r"(?:(\d+)\s+)?ok via (curl|proxy|WebFetch|MCP|desk)", re.I)
 _FEED_FAIL_RE = re.compile(r"(?:(\d+)\s+)?fail", re.I)
 
 
@@ -429,7 +429,8 @@ def _parse_feeds(footer, feeds_acc):
                 continue
             label = segment.split("{")[0].strip(" -—:") or "unlabelled"
             acc = feeds_acc.setdefault(label, {"ok_curl": 0, "ok_proxy": 0,
-                                               "ok_webfetch": 0, "ok_mcp": 0, "fail": 0})
+                                               "ok_webfetch": 0, "ok_mcp": 0, "ok_desk": 0,
+                                               "fail": 0})
             for ok in _FEED_OK_RE.finditer(segment):
                 n = int(ok.group(1) or 1)
                 acc["ok_%s" % ok.group(2).lower()] += n
@@ -505,7 +506,8 @@ def build_feeds_walled(feeds):
     every proxy-only host fails curl once per success (29-47 feeds tripped it each week)."""
     out = []
     for label, c in feeds.items():
-        ok = c.get("ok_curl", 0) + c.get("ok_proxy", 0) + c.get("ok_webfetch", 0) + c.get("ok_mcp", 0)
+        ok = c.get("ok_curl", 0) + c.get("ok_proxy", 0) + c.get("ok_webfetch", 0) + c.get("ok_mcp", 0) \
+            + c.get("ok_desk", 0)
         fail = c.get("fail", 0)
         if fail - c.get("ok_proxy", 0) > ok:
             out.append({"feed": label, "ok": ok, "fail": fail})
