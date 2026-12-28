@@ -88,7 +88,8 @@ One entry per feed: `url`, `domain`, `lang`, `streams`, optional `enabled: false
 never edits it.
 
 - `tools/feeds.py` gains the item description and GUID (`read_items` returns only title, URL and
-  date today). Existing output stays byte-identical.
+  date today). Existing output stays byte-identical. The description comes without what is not about the item:
+  a byline (PLOS, APS), a journal citation (PNAS), "The post … appeared first on …", or a repeat of the title.
 - Polling: at most 8 hosts at once, one request per host at a time, a generic User-Agent, 25 s
   timeout. Any refusal (4xx, 5xx) backs that feed off for 6 hours; no answer at all is retried next tick. An empty feed is valid (arXiv publishes nothing on
   holidays).
@@ -100,9 +101,11 @@ never edits it.
 
 In this order:
 
-1. **Seen:** the GUID or canonical URL is in `lane.db` → stop. Nothing is judged twice.
+1. **Seen:** the GUID or canonical URL is in `lane.db` → stop. Nothing is judged twice. A link or GUID that three or
+   more differently titled entries of one answer share names a page, not an item: it is ignored, and logged.
 2. **Stale:** published before the feed's window → stored as `stale`: never news, but still history to compare
-   with. The window counts back from the feed's last good read, so what appeared while the Mac slept is news. An
+   with. The window counts back from the feed's last good read, so what appeared while the Mac slept or the feed
+   failed is news, also when the feed comes back at a new address. An
    undated item uses its first-seen time, except on a feed's first poll, where it is stale. A new version of an old
    arXiv paper (`Announce Type: replace`) is stale too.
 3. **Settles `same`:** the same link (`dedup.canon_url`, plus a fragment that is not a tracking one), or the same
@@ -115,7 +118,8 @@ In this order:
 sent to stage 3 as a pair. This is `dedup._distinct_paper` extended to DOIs.
 
 **Copies and originals:** a copy of an item that is still open is not compared with anything until its original is
-settled. Otherwise each could be called the other's duplicate, and neither would be new.
+settled. Otherwise each could be called the other's duplicate, and neither would be new. Once the original is
+settled, later items are compared with its copies too.
 
 ### 3.3 Stage 2, embeddings — `tools/local/embed.py`
 
@@ -168,15 +172,18 @@ is new only once.
   (every pair judged, with score, label, model id and time). Items are kept 60 days with their description: they are
   the frozen input for phase 2. Raw feed files are not kept; they would add gigabytes and nothing the items lack.
 - `lane.py report [--day D] [--days N]`: items per stage, every `same` decision with both titles, which published
-  stories the lane had seen, and each published story it had called `same` or `stale`.
+  stories the lane had seen, and each published story it had called `same` or `stale`. Published stories come from the
+  installed job's clone, and the report warns when they stop before its last day. A story and an item are the same
+  document only by link, arXiv id or DOI.
 
 ### 3.7 Install
 
 `tools/local/install.sh`, modelled on `tools/bridge/install.sh`. The job runs an installed copy of committed code
 (`/usr/local/src/claude-routines-local/code`), never a checkout someone is editing. Published stories come from its own
 clone of `main` (`…/data`), refreshed by every tick from the checkout the bridge keeps current, so the job needs no
-credentials. `launchd` agent `ch.khalic.routines.lane`, minute 17 of every hour; a tick missed in sleep runs at wake.
-A lock file, a rotated log at `~/Library/Logs/claude-routines-lane.log`, `--check` and `--uninstall`.
+credentials. A refresh is a hard reset, so it only touches a clone that `install.sh` marked (`git config
+lane.private`). `launchd` agent `ch.khalic.routines.lane`, minute 17 of every hour; a tick missed in sleep runs at
+wake. A lock file, a rotated log at `~/Library/Logs/claude-routines-lane.log`, `--check` and `--uninstall`.
 
 ### 3.8 Topics — `tools/local/topics.py`
 
@@ -184,7 +191,8 @@ A lock file, a rotated log at `~/Library/Logs/claude-routines-lane.log`, `--chec
   first, in `items.topics`. Empty means not yet; an empty string means asked without a usable answer.
 - A feed with `topics` in `sources/feeds.yml` settles its items. The rest are one quick question each, without
   reasoning, asked again with reasoning when the answer holds no topic.
-- Topics run after the comparisons and share their 900 s of model time. What is left waits for the next tick.
+- Topics run after the comparisons and share their 900 s of model time. What is left waits for the next tick. An item
+  the model fails on while it is still up is given up, so that it cannot block the older ones.
 - The report counts the topics, and lists every published story whose topics share none with the lane's.
 
 ---
@@ -254,14 +262,27 @@ which shows the rules are clear, not that the labels are true: both raters are t
 
 | Method | Main topic right |
 |---|---|
-| Vote of the ten nearest published stories (embeddings) | 56% of feed items, although 85% on published stories |
-| The same vote among labelled feed items | 58–66% on feeds with mixed topics |
+| Embeddings, vote of the ten nearest published stories | 58%; 49% of the 164 from feeds with mixed topics |
+| Embeddings, linear classifier trained on published stories | 67%; 60% of the 164 |
+| Embeddings, the same trained on labelled feed items too (ten-fold) | 83%; 70% of the 164 |
 | Qwen, no reasoning, all 299 items | 280 (94%); 291 (97%) counting a rater's second topic |
 | **Feed's own topic, then Qwen (what is built)** | **281 of 299: all 135 settled by feed, 146 of the 164 left to Qwen (89%)** |
 | Time | mean 0.4 s per item, 5 s for the few asked again with reasoning |
 
-The embedding vote fails because the published papers are mostly about AI, so any paper lands next to them. That is
-why topics skip stage 2. Most of Qwen's misses swap the two topics of an item that has both (science and health).
+Most of Qwen's misses swap the two topics of an item that has both (science and health).
+
+Why embeddings do worse was checked in three places:
+
+- **The embedder is right.** On 160 texts our vectors match the reference PyTorch implementation (cosine 1.0000).
+- **The model is not the cause.** Eleven embedding models, up to `qwen3-embedding-4b`, get 46–62% from the vote among
+  published stories on 219 of the items, and 82–87% once trained on labelled feed items as well.
+- **The examples were wrong.** Published stories do not resemble feed items: 28 are about sport, and most papers are
+  about AI. With feed items as examples the result rises from 58% to 83%, which is still below Qwen, most of all on
+  the feeds with mixed topics (70% against 89%). So topics skip stage 2.
+
+The check also found bylines, citations and boilerplate in the descriptions (51 of the 300 texts). Removing them does
+not change the topics, but it does matter for dedupe: the citation line every PNAS item carries put two unrelated
+items (a retrospective and the issue's table of contents) at 0.75, above the 0.72 cut-off. Without it they are at 0.55.
 
 ### 4.5 Coverage
 

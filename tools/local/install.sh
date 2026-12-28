@@ -59,6 +59,7 @@ if [ ! -d "$DIR/data/.git" ]; then
   # The main checkout, also when this script runs from a worktree of it.
   git clone -q --single-branch --branch main "$(dirname "$(git -C "$TREE" rev-parse --path-format=absolute --git-common-dir)")" "$DIR/data"
 fi
+git -C "$DIR/data" config --local lane.private true     # `tick --refresh` hard-resets only a clone marked so
 
 mkdir -p "$(dirname "$PLIST")"
 cat > "$PLIST" <<XML

@@ -2,9 +2,9 @@
 
 Two steps. A feed that only ever covers one topic says so in sources/feeds.yml, and its items take
 that. Every other item is one short question to the local model, without reasoning (about 0.5 s).
-There is no embedding step: a vote of the ten nearest published stories got 56% of real feed items
-right where the model gets 94%, because the published papers are mostly about AI and any paper
-lands next to them (docs/PLAN-2026-12-28-local-first-phases.md, 4.4).
+There is no embedding step. The best one tried, a linear classifier trained on labelled feed items, gets
+83% of the main topics right, and 70% on feeds with mixed topics; the model gets 94% and 89%
+(docs/PLAN-2026-12-28-local-first-phases.md, 4.4).
 
 ask() never raises. Its Verdict's label is the topics joined by a comma, the best one first, or
 None when the model gave nothing usable.

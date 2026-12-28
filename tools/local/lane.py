@@ -57,10 +57,12 @@ BACKOFF = dt.timedelta(hours=6)
 PACE_SECONDS = {"export.arxiv.org": 4}   # same pace as tools/fetch.py
 COMPARE_MIN = 0.72        # below this cosine two items are unrelated (plan, 4.3)
 NEIGHBOURS = 3
+SHARED_BY = 3            # a link this many entries of one answer share is not an item's own
 TOPIC_HOURS = 48         # an item still without topics after this stays without
 MODEL_BUDGET = 900        # seconds of model time in one tick; what is left waits for the next
 VECTOR_MODEL = "%s@%s" % (embedder.REPO_ID.split("/")[1], embedder.REVISION[:8])
 # The owner's shell points these at a bundle curl rejects, and then every HTTPS request fails.
+DATA_CLONE = os.path.join(os.environ.get("LANE_DIR") or "/usr/local/src/claude-routines-local", "data")
 _CA_VARS = ("CURL_CA_BUNDLE", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE")
 
 
@@ -130,7 +132,9 @@ def poll(conn, feeds, now, fetch=fetch_feed, sleep=time.sleep):
     for name, feed in feeds.items():
         prior = rows.get(name) or {}
         if prior.get("url") != feed["url"]:
-            prior = {}                      # a changed address has no validators and no back-off
+            # A changed address has no validators and no back-off, but the last good read stands:
+            # an address usually changes after an outage, and what appeared meanwhile is news.
+            prior = {"last_ok": prior.get("last_ok")}
         if prior.get("backoff_until") and state.parse(prior["backoff_until"]) > now:
             waiting += 1
             continue
@@ -193,10 +197,30 @@ def why_stale(entry, at, now, window, last_read):
     return None
 
 
-def store(conn, name, feed, e, now, last_read):
+def host_of(feed):
+    return urllib.parse.urlsplit(feed["url"]).netloc.lower()
+
+
+def shared_keys(entries, feeds):
+    """{feed: the links and GUIDs that SHARED_BY or more differently titled entries of one answer have in
+    common}. They name a page or a site, not an item. Two entries with one link are common and fine
+    (the BBC lists an article under two headlines)."""
+    titles = {}
+    for name, e, _ in entries:
+        for k in mech.seen_keys(e, host_of(feeds[name])):
+            titles.setdefault((name, k), set()).add(e["title"])
+    out = {}
+    for (name, k), t in titles.items():
+        if len(t) >= SHARED_BY:
+            out.setdefault(name, set()).add(k)
+    return out
+
+
+def store(conn, name, feed, e, now, last_read, shared=frozenset()):
     """Store one entry unless some feed has shown it before. Returns whether it was stored."""
     stamp = state.iso(now)
-    keys = mech.seen_keys(e, urllib.parse.urlsplit(feed["url"]).netloc.lower())
+    host = host_of(feed)
+    keys = [k for k in mech.seen_keys(e, host) if k not in shared] or [mech.title_seen_key(e, host)]
     known = conn.execute("SELECT 1 FROM seen WHERE key IN (%s) LIMIT 1" % ",".join("?" * len(keys)),
                          keys).fetchone()
     conn.executemany("INSERT OR REPLACE INTO seen (key, feed, last_seen) VALUES (?,?,?)",
@@ -213,21 +237,24 @@ def store(conn, name, feed, e, now, last_read):
          state.STALE if note else state.PENDING, "mechanical" if note else None, note,
          stamp if note else None)).lastrowid
     conn.executemany("INSERT OR IGNORE INTO item_keys (key, item) VALUES (?,?)",
-                     [(k, item) for k in mech.identity_keys(e["title"], e["summary"], e["url"], e["guid"])])
+                     [(k, item) for k in mech.identity_keys(e["title"], e["summary"], e["url"], e["guid"])
+                      if not (k.startswith("url:") and "u:" + k[4:] in shared)])
     return True
 
 
 def ingest(conn, feeds, entries, now):
     """Store the entries no feed has shown before, oldest first. One that has no title yet is left
     for a later tick, and so is one that cannot be stored; both are logged."""
-    untitled = 0
+    untitled, shared = 0, shared_keys(entries, feeds)
+    for name, keys in sorted(shared.items()):
+        log("  feed %s: %d links or GUIDs shared by many entries, told apart without them" % (name, len(keys)))
     for name, e, last_read in sorted(entries, key=lambda x: min(x[1]["date"] or now, now)):
         if not e["title"]:
             untitled += 1
             continue
         conn.execute("SAVEPOINT entry")
         try:
-            store(conn, name, feeds[name], e, now, last_read)
+            store(conn, name, feeds[name], e, now, last_read, shared.get(name, frozenset()))
         except Exception as exc:
             conn.execute("ROLLBACK TO entry")
             log("  not stored, %s: %s (%s)" % (name, ascii(e["title"])[:80], str(exc)[:80]))
@@ -384,9 +411,13 @@ def stage_compare(conn, stories, now, nominated, embed=run_embedder, ask=judge.a
     pool += item_records(conn, "status != ? AND at >= ?", (state.PENDING, since))
     # A copy of an item that is still open waits for it: the original is the one to compare with.
     original, still_open = originals(conn), {rec["ref"] for rec in todo}
+    held = {}
+    for p in pool:
+        if original(p["ref"]) in still_open:
+            held.setdefault(original(p["ref"]), []).append(p)
     pool = [p for p in pool if original(p["ref"]) not in still_open]
     try:
-        attach_vectors(conn, pool + todo, embed)
+        attach_vectors(conn, pool + todo + [p for copies in held.values() for p in copies], embed)
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as exc:
         log("  no embeddings: %s" % str(exc)[:200])
         for rec in todo:
@@ -429,7 +460,7 @@ def stage_compare(conn, stories, now, nominated, embed=run_embedder, ask=judge.a
             state.settle(conn, rec["id"], hit[0] if hit else state.NEW, "model", now,
                          match=hit[2] if hit else best[1]["ref"], score=hit[1] if hit else best[0],
                          unjudged=unjudged)
-        pool.append(rec)
+        pool += [rec] + held.pop(rec["ref"], [])
         conn.commit()
     return stats
 
@@ -440,7 +471,7 @@ def stage_topics(conn, feeds, now, spent=0.0, ask=topics.ask, ready=judge.ready)
     """Give the open topics of the last two days' `new` and `development` items: the feed's own when it
     has one, else the model's. NULL is still to do; '' is asked without a usable answer, not asked
     again. `spent` is the model time this tick has used. Returns {fixed, calls, secs, waiting}."""
-    stats = {"fixed": 0, "calls": 0, "secs": 0.0, "waiting": 0}
+    stats, failed = {"fixed": 0, "calls": 0, "secs": 0.0, "waiting": 0}, 0
     rows = conn.execute("SELECT id, feed, domain, title, summary FROM items WHERE status IN (?, ?) AND topics IS NULL"
                         " AND first_seen >= ? ORDER BY at DESC, id DESC",
                         (state.NEW, state.DEVELOPMENT, state.iso(now - dt.timedelta(hours=TOPIC_HOURS)))).fetchall()
@@ -460,7 +491,10 @@ def stage_topics(conn, feeds, now, spent=0.0, ask=topics.ask, ready=judge.ready)
         v = ask(r)
         stats["calls"] += 1
         stats["secs"] += v.secs
-        if v.down:
+        failed = failed + 1 if v.down else 0
+        # One failure with the model still up is about this item: give it up, or it would block the
+        # older ones every hour. Two in a row, or a model that is gone, are about the model.
+        if v.down and (failed > 1 or not ready()[0]):
             stats["waiting"] = len(todo) - n
             break
         conn.execute("UPDATE items SET topics=? WHERE id=?", (v.label or "", r["id"]))
@@ -471,12 +505,22 @@ def stage_topics(conn, feeds, now, spent=0.0, ask=topics.ask, ready=judge.ready)
 # --- commands ------------------------------------------------------------------------------
 
 def refresh(repo, lock_age=3600):
-    """Bring the lane's private clone to its origin's main. A failure costs freshness, not the tick."""
+    """Bring the lane's private clone to its origin's main. A failure costs freshness, not the tick.
+
+    This throws away whatever the repository holds, so it only touches one that install.sh marked as
+    the lane's own (git config lane.private true) and whose top is `repo` itself."""
+    def git(*args):
+        return subprocess.run(["git", "-C", repo] + list(args), capture_output=True, text=True)
+    top = git("rev-parse", "--show-toplevel").stdout.strip()
+    if not top or os.path.realpath(top) != os.path.realpath(repo) \
+            or git("config", "--local", "--get", "lane.private").stdout.strip() != "true":
+        log("  WARN: published stories not refreshed: %s is not the lane's own clone" % repo)
+        return False
     lock = os.path.join(repo, ".git", "index.lock")
     if os.path.exists(lock) and time.time() - os.path.getmtime(lock) > lock_age:
         os.unlink(lock)                     # left by a killed run; nobody else works in this clone
     for cmd in (["fetch", "-q", "origin", "main"], ["reset", "-q", "--hard", "FETCH_HEAD"]):
-        run = subprocess.run(["git", "-C", repo] + cmd, capture_output=True, text=True)
+        run = git(*cmd)
         if run.returncode:
             log("  WARN: published stories not refreshed: %s" % (run.stderr.strip()[:200] or cmd[0]))
             return False
@@ -522,7 +566,7 @@ def cmd_tick(a):
             refresh(a.repo)
         conn = state.connect(a.db)
         try:
-            tick(conn, a.repo, load_feeds(a.feeds or os.path.join(a.repo, "sources", "feeds.yml")), now)
+            tick(conn, a.repo, load_feeds(a.feeds or os.path.join(_REPO, "sources", "feeds.yml")), now)
         finally:
             conn.close()
     return 0
@@ -552,8 +596,8 @@ def cmd_report(a):
         return 0
     conn = state.connect(a.db)
     stories = published_stories(a.repo, dt.datetime(end.year, end.month, end.day, 23, tzinfo=dt.timezone.utc),
-                                days=max(a.days, state.HISTORY_DAYS))
-    log(report.build(conn, stories, end - dt.timedelta(days=a.days - 1), end))
+                                days=a.days + state.HISTORY_DAYS)
+    log(report.build(conn, stories, end - dt.timedelta(days=a.days - 1), end, source=a.repo))
     conn.close()
     return 0
 
@@ -561,8 +605,9 @@ def cmd_report(a):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--db", default=state.DEFAULT_DB, help="state file")
-    ap.add_argument("--repo", default=_REPO, help="checkout whose index/stories is read")
-    ap.add_argument("--feeds", help="feed list (default: sources/feeds.yml of --repo)")
+    ap.add_argument("--repo", help="checkout whose index/stories is read (default: the installed job's own"
+                                   " clone, or without one the tree this file is in)")
+    ap.add_argument("--feeds", help="feed list (default: sources/feeds.yml next to this code)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     one = sub.add_parser("tick", help="one pass over the feeds")
     one.add_argument("--refresh", action="store_true",
@@ -574,6 +619,7 @@ def main(argv=None):
     rep.add_argument("--days", type=int, default=1, help="how many days, ending at --day")
     rep.set_defaults(fn=cmd_report)
     a = ap.parse_args(argv)
+    a.repo = a.repo or (DATA_CLONE if os.path.isdir(os.path.join(DATA_CLONE, "index", "stories")) else _REPO)
     return a.fn(a)
 
 

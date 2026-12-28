@@ -204,6 +204,25 @@ def _plain(s, cap):
     return re.sub(r"\s+", " ", s).strip()[:cap]
 
 
+_BLOCK_MARKUP = re.compile(r"</?(?:p|br|div|h[1-6]|li|ul|ol|blockquote|tr|table|section)\b[^>]*>", re.I)
+# Blocks that say who wrote an item or where it appeared, not what it says.
+_NOT_CONTENT = re.compile(
+    r"^(?:(?-i:by)|authors?(?:\(s\))?:)\s.{0,3000}$"                       # PLOS ("by A, B"), APS ("Author(s): A")
+    r"|^.{0,120}\bVolume \d+, Issue \d+\b.{0,60}$"                         # PNAS, Science: a citation
+    r"|^.{0,80}\bPublished online: .{0,120}$"                               # Nature
+    r"|^The post .{0,400} appeared first on .{0,120}$", re.I | re.S)       # WordPress
+_LEAD_IN = re.compile(
+    r"^[^.]{2,80}\set al\.?\s\d{4}\s[A-Za-z&]+\s\d+\s[A-Z]?\d+\s+")         # AAS Nova: "X et al 2026 ApJL 1011 L36"
+
+
+def _content(s, title, cap):
+    """An item's description without its byline, citation or a repeat of its title. A feed that
+    offers nothing else has no description: the same words on every item would make them look alike."""
+    blocks = [_plain(b, cap) for b in _BLOCK_MARKUP.split(s)]
+    keep = [b for b in blocks if b and not _NOT_CONTENT.match(b) and b.lower() != title.lower()]
+    return _LEAD_IN.sub("", " ".join(keep))[:cap].strip()
+
+
 def _utc(d):
     """The date in UTC, or None when it has none: .NET's 0001-01-01 with an offset, for one."""
     try:
@@ -219,12 +238,12 @@ def read_entries(path, summary_max=2000):
     Reads one more date shape than read_items: science.org writes `2026-12-24 T02:00:00 Z`."""
     out = []
     for r in _read_rows(path):
-        lead = _ARXIV_LEAD.match(r["summary"])
-        out.append({"title": _plain(r.get("own_title") or r["title"], 400),
+        lead, title = _ARXIV_LEAD.match(r["summary"]), _plain(r.get("own_title") or r["title"], 400)
+        out.append({"title": title,
                     "url": _plain(clean_url(r["link"]), 2000),
                     "date": _utc(parse_date(r["date"]) or parse_date(re.sub(r"\s+(?=[TZ])", "", r["date"]))),
                     "guid": _plain(r["guid"], 500),
-                    "summary": _plain(r["summary"][lead.end():] if lead else r["summary"], summary_max),
+                    "summary": _content(r["summary"][lead.end():] if lead else r["summary"], title, summary_max),
                     "announce": (r["announce"] or (lead.group(1) if lead else "")).lower()})
     return out
 

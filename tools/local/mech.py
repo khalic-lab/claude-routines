@@ -76,6 +76,10 @@ def identity_keys(title, summary, url, guid=""):
     return keys
 
 
+def title_seen_key(entry, host):
+    return "t:%s:%s" % (host, entry["title"].lower())
+
+
 def seen_keys(entry, host):
     """What makes a feed entry the one already handled: its URL (whatever feed shows it) or its
     GUID (unique only inside one site). The title only when it has neither."""
@@ -85,7 +89,7 @@ def seen_keys(entry, host):
         keys.append("u:" + uk)
     if entry["guid"]:
         keys.append("g:%s:%s" % (host, entry["guid"]))
-    return keys or ["t:%s:%s" % (host, entry["title"].lower())]
+    return keys or [title_seen_key(entry, host)]
 
 
 def distinct_documents(ids_a, ids_b):

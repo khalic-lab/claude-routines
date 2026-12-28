@@ -20,6 +20,7 @@ ask() never raises. It returns a Verdict whose label is None when the model coul
 pair, and `down` says whether it answered at all, so the caller can stop asking for this tick.
 """
 import collections
+import http.client
 import json
 import os
 import re
@@ -73,8 +74,11 @@ def parse_label(text):
 def _open(req, timeout):
     # No proxy: this is a loopback address, whatever the shell exports.
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(req, timeout=timeout) as resp:
-        return json.load(resp)
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            return json.load(resp)
+    except http.client.HTTPException as exc:      # the model stopped in the middle of its answer
+        raise ConnectionError("answer cut off: %s" % type(exc).__name__) from exc
 
 
 def _post(body):
