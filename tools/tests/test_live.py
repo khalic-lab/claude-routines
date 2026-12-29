@@ -123,15 +123,99 @@ class ChoosingTest(LiveCase):
 
     def test_stories_joined_in_the_second_look_become_one_entry(self):
         self.same, self.keep = [{"n": 2, "with": 1}], [1]
-        self.hour({"a": ok(entry("Strike", "https://a.org/1", hours_ago(2)), entry("Markets", "https://a.org/2", hours_ago(1)))})
+        self.hour({"a": ok(entry("Strike", "https://a.org/1", hours_ago(2))), "b": ok(entry("Markets", "https://b.org/2", hours_ago(1)))})
         self.assertEqual((len(self.entries()), self.left()), (1, []))
         self.hour({}, later(1))
         self.assertEqual(len(self.entries()), 1, "both are handled")
 
     def test_a_story_joined_in_the_first_look_too(self):
         self.with_ = {"Markets": 1}
-        self.hour({"a": ok(entry("Strike", "https://a.org/1", hours_ago(2)), entry("Markets", "https://a.org/2", hours_ago(1)))})
+        self.hour({"a": ok(entry("Strike", "https://a.org/1", hours_ago(2))), "b": ok(entry("Markets", "https://b.org/2", hours_ago(1)))})
         self.assertEqual((len(self.entries()), self.left()), (1, []))
+
+    def test_a_joined_story_the_writer_never_read_is_not_done_with(self):
+        """Both are the same outlet's, so only the newer page was read: the other one's turn comes."""
+        self.with_, self.update["Strike"] = {"Markets": 1}, {"change": "none"}
+        self.hour(self.two("Strike", "Markets"))
+        self.assertEqual((len(self.entries()), self.left()), (1, ["Strike"]))
+        self.with_, self.entry_of = {}, {"Strike": 1}
+        self.assertEqual(self.hour({}, later(1))["none"], 1)
+        self.assertEqual((len(self.entries(later(1))), self.left(later(1))), (1, []))
+
+    def wide(self, outlets, topics="world"):
+        """One story in so many outlets, judged as nothing by the first look."""
+        self.tick({"a": ok(*(entry("W%d" % i, "https://a.org/w%d" % i, hours_ago(1)) for i in range(outlets)))}, NOW)
+        for i, r in enumerate(self.conn.execute("SELECT id FROM items ORDER BY id").fetchall()):
+            self.conn.execute("UPDATE items SET domain=?, topics=?, status=?, match=? WHERE id=?", (
+                "o%d.org" % i, topics, "same" if i else "new", "i:%d" % first if i else None, r["id"]))
+            first = r["id"] if not i else first
+        self.grades = {"W%d" % i: 0 for i in range(outlets)}
+        live.step(self.conn, self.feeds, NOW, self.client, read=lambda u: "")
+        return len(self.entries())
+
+    def big(self, name, outlets, now=NOW):
+        """A story of its own in so many outlets."""
+        self.tick({"a": ok(*(entry(name + str(i), "https://a.org/%s%d" % (name, i), now) for i in range(outlets)))}, now)
+        first = None
+        for i, r in enumerate(self.conn.execute("SELECT id FROM items WHERE title LIKE ? ORDER BY id", (name + "%",)).fetchall()):
+            self.conn.execute("UPDATE items SET domain=?, status=?, match=? WHERE id=?", (
+                "o%d.org" % i, "same" if first else "new", "i:%d" % first if first else None, r["id"]))
+            first = first or r["id"]
+
+    def pass_(self, now=NOW):
+        return live.step(self.conn, self.feeds, now, self.client, read=lambda u: "")
+
+    def test_two_big_stories_are_not_made_one(self):
+        for war, missile, entries in ((live.OWN, live.OWN, 2), (live.OWN - 1, live.OWN, 1), (live.OWN, live.OWN - 1, 1)):
+            for look in ("first", "second"):
+                self.setUp()
+                self.big("War", war)
+                self.big("Missile", missile)
+                self.with_ = {"%s%d" % (n, i): 1 for n in ("Missile", "War") for i in range(5)} if look == "first" else {}
+                self.same, self.keep = ([{"n": 2, "with": 1}], [1]) if look == "second" else ([], None)
+                if look == "first":
+                    self.with_ = {t: w for t, w in self.with_.items() if t.startswith("Missile")}
+                self.pass_()
+                self.assertEqual(len(self.entries()), entries, (war, missile, look))
+
+    def test_what_joins_the_one_kept_apart_goes_with_it(self):
+        for name, size in (("War", live.OWN), ("Missile", live.OWN), ("Small", 1)):
+            self.big(name, size)
+        self.with_ = dict({"Missile%d" % i: 1 for i in range(5)}, Small0=2)
+        self.pass_()
+        homes = {r["title"][:-1]: r["entry"] for r in self.conn.execute(
+            "SELECT i.title, l.entry FROM live_items l JOIN items i ON i.id=l.item WHERE i.title LIKE '%0' AND l.what != 'waiting'")}
+        docs = {r["id"]: json.loads(r["doc"])["title"] for r in self.conn.execute("SELECT id, doc FROM live_entries")}
+        self.assertEqual(len(docs), 2)
+        self.assertIn("Small", docs[homes["Missile"]] + docs[homes.get("Small", homes["Missile"])])
+        self.assertNotEqual(homes["War"], homes.get("Small"))
+
+    def test_nor_is_a_big_story_put_into_a_big_entry(self):
+        for size, entries in ((live.OWN, 2), (live.OWN - 1, 1)):
+            for look in ("first", "second"):
+                self.setUp()
+                self.entry_of, self.same, self.keep = {}, [], None
+                self.big("Missile", live.OWN)
+                self.pass_()
+                number = self.conn.execute("SELECT id FROM live_entries").fetchone()["id"]
+                self.big("War", size, later(1))
+                if look == "first":
+                    self.entry_of = {"War%d" % i: number for i in range(5)}
+                else:
+                    self.same, self.keep = [{"n": 1, "entry": number}], []
+                self.update = {"War%d" % i: {"change": "none"} for i in range(5)}
+                self.pass_(later(1))
+                self.assertEqual(len(self.entries(later(1))), entries, (size, look))
+
+    def test_what_many_outlets_carry_gets_an_entry_whatever_the_model_says(self):
+        self.keep = []
+        self.assertEqual(self.wide(live.WIDE), 1)
+
+    def test_a_story_in_few_outlets_is_the_models_to_judge(self):
+        self.assertEqual(self.wide(live.WIDE - 1), 0)
+
+    def test_so_is_a_sports_result_everybody_carries(self):
+        self.assertEqual(self.wide(live.WIDE, "switzerland,sports"), 0)
 
     def test_joined_stories_that_do_not_matter_are_all_done_with(self):
         self.with_, self.grades = {"Markets": 1}, {"Strike": 1, "Markets": 0}
@@ -240,15 +324,124 @@ class ChoosingTest(LiveCase):
         self.assertEqual((got["major"], self.left(later(1))), (1, ["Y"]))
         self.assertNotIn("SOURCE [3]", self.put("proof")[-1][1]["content"])
 
-    def test_a_report_nobody_wants_ends_as_a_headline(self):
+    def set_apart(self):
+        """An hour in which the writer says that Unlike is another event than entry 1."""
         self.hour({"a": ok(entry("Base", "https://a.org/1", hours_ago(1)))})
         self.entry_of, self.update["Unlike"] = {"Unlike": 1}, {"change": "none", "other": [2]}
         self.hour({"b": ok(entry("Unlike", "https://b.org/3", NOW))}, later(1))
-        for h in range(2, live.GIVE_UP + 1):
+
+    def test_what_was_set_apart_is_not_put_there_again(self):
+        for look in ("first", "second"):
+            self.setUp()
+            self.set_apart()
+            if look == "second":
+                self.entry_of, self.same, self.keep = {}, [{"n": 1, "entry": 1}], []
+            self.hour({}, later(2))
+            self.assertEqual(([e["title"] for e in self.entries(later(2))], self.left(later(2))),
+                             (["Entry on Unlike", "Entry on Base"], []), look)
+
+    def test_not_even_when_the_lane_tied_it_to_that_entry(self):
+        self.hour({"a": ok(entry("Base", "https://a.org/1", hours_ago(1)))})
+        self.update["Later"] = {"change": "none", "other": [2]}
+        self.hour(self.second(), later(1))
+        self.assertEqual(self.left(later(1)), ["Later"])
+        self.hour({}, later(2))
+        self.assertEqual((len(self.entries(later(2))), self.left(later(2))), (2, []))
+
+    def test_one_report_inside_a_story_can_be_set_apart(self):
+        """The lane took a ticker's new headline for a copy; the writer saw that it is something else."""
+        self.near["Ticker"], self.labels[("Base", "Ticker")] = 0.9, "same"
+        good = {"title": "One", "body": BODY, "why": None, "unknown": None}
+        self.first["Base"], self.first["Ticker"] = dict(good, other=[2]), dict(good, title="Two")
+        self.tick({"a": ok(entry("Base", "https://a.org/1", hours_ago(2)))}, hours_ago(1))
+        self.hour({"b": ok(entry("Ticker", "https://b.org/2", hours_ago(1)))})
+        self.assertEqual(([e["title"] for e in self.entries()], len(self.left())), (["One"], 1))
+        self.hour({}, later(1))
+        self.assertEqual(([e["title"] for e in self.entries(later(1))], self.left(later(1))), (["Two", "One"], []))
+        shown = self.put("first")[-1][1]["content"]
+        self.assertEqual(len(re.findall(r"SOURCE \[", shown)), 1, "only the report set apart")
+
+    def whats(self):
+        return {r["title"]: r["what"] for r in self.conn.execute(
+            "SELECT i.title, l.what FROM live_items l JOIN items i ON i.id=l.item")}
+
+    def pair(self, name, hours, now=NOW):
+        """One story of the lane's: two reports, `hours` old."""
+        self.tick({"a": ok(*(entry(name + str(i), "https://a.org/%s%d" % (name, i), now - dt.timedelta(hours=h))
+                             for i, h in enumerate(hours)))}, now)
+        one, two = [r["id"] for r in self.conn.execute("SELECT id FROM items WHERE title LIKE ? ORDER BY title", (name + "%",))]
+        self.conn.execute("UPDATE items SET status='same', match=? WHERE id=?", ("i:%d" % one, two))
+
+    def test_a_joined_story_never_read_is_found_wherever_it_was_joined(self):
+        """All reports are one outlet's, so only the newest, of the first story, is read."""
+        self.pair("Strike", (5, 1))
+        self.pair("Markets", (4, 3))
+        self.with_ = {"Markets0": 1, "Markets1": 1}
+        self.pass_()
+        self.assertEqual(self.whats(), {"Strike0": "used", "Strike1": "used"})
+        self.setUp()
+        self.hour({"b": ok(entry("Base", "https://b.org/1", hours_ago(1)))})
+        self.pair("Strike", (5, 1), later(1))
+        self.pair("Markets", (4, 3), later(1))
+        self.entry_of = {t: 1 for t in ("Strike0", "Strike1", "Markets0", "Markets1")}
+        self.update["Strike1"] = {"change": "none"}
+        self.pass_(later(1))
+        self.assertEqual(self.whats(), {"Base": "used", "Strike0": "used", "Strike1": "used"})
+
+    def test_a_story_set_apart_takes_all_its_reports_along(self):
+        self.hour({"b": ok(entry("Base", "https://b.org/1", hours_ago(1)))})
+        self.pair("Unlike", (4, 3), later(1))
+        self.entry_of = {"Unlike0": 1, "Unlike1": 1}
+        self.update["Unlike1"] = {"change": "none", "other": [2]}
+        self.pass_(later(1))
+        self.assertEqual(self.whats(), {"Base": "used", "Unlike0": "apart", "Unlike1": "apart"})
+
+    def test_later_reports_of_the_story_do_not_tick_off_what_was_set_apart(self):
+        self.hour({"a": ok(entry("Base", "https://a.org/1", hours_ago(1)))})
+        self.near.update(Ticker=0.9, Kopie=0.9)
+        self.labels.update({("Base", "Ticker"): "same", ("Base", "Kopie"): "same"})
+        self.update.update(Ticker={"change": "none", "other": [2]}, Kopie={"change": "none"})
+        self.first["Ticker"] = "nonsense"
+        self.hour({"b": ok(entry("Ticker", "https://b.org/2", NOW))}, later(1))
+        self.hour({"a": ok(entry("Kopie", "https://a.org/3", later(1)))}, later(2))
+        self.assertEqual(self.whats(), {"Base": "used", "Ticker": "apart", "Kopie": "used"})
+
+    def test_nor_with_another_new_story(self):
+        for look in ("first", "second"):
+            self.setUp()
+            self.set_apart()
+            self.entry_of = {}
+            if look == "first":
+                self.with_ = {"Unlike": 1}
+            else:
+                self.same, self.keep = [{"n": 2, "with": 1}], [1]
+            self.hour({"a": ok(entry("Afore", "https://a.org/9", hours_ago(3)))}, later(2))
+            self.assertEqual(len(self.entries(later(2))), 3, look)
+
+    def test_what_was_set_apart_and_matters_little_ends_as_a_headline(self):
+        self.set_apart()
+        self.grades = {"Unlike": 1}
+        self.hour({}, later(2))
+        asked = len(self.questions)
+        self.hour({}, later(3))
+        self.assertEqual((len(self.questions), self.left(later(3))), (asked, ["Unlike"]))
+
+    def test_what_was_set_apart_stands_alone_until_it_is_written(self):
+        self.set_apart()
+        self.first["Unlike"] = "nonsense"
+        self.hour({}, later(2))
+        self.assertEqual(self.conn.execute("SELECT what, tries FROM live_items WHERE what != 'used'").fetchone()[:], ("apart", 1))
+        for h in range(3, live.GIVE_UP + 2):
             self.hour({}, later(h))
         asked = len(self.questions)
         self.hour({}, later(9))
         self.assertEqual((len(self.questions), self.left(later(9))), (asked, ["Unlike"]))
+
+    def test_a_story_not_read_yet_loses_no_try(self):
+        self.with_ = {"Markets": 1}
+        self.hour(self.two("Strike", "Markets"))
+        self.assertEqual([r["what"] for r in self.conn.execute("SELECT what FROM live_items")], ["used"])
+        self.assertEqual(self.left(), ["Strike"])
 
     def test_a_number_that_is_not_whole_is_refused(self):
         for same, keep in (([{"n": 2, "with": 1.0}], [1]), ([], [1.0, 2])):
@@ -659,7 +852,10 @@ class HourlyTest(LiveCase):
 
     def test_an_entry_and_its_marks_are_stored_together_or_not_at_all(self):
         self.tick({"a": ok(entry("Base", "https://a.org/1", hours_ago(1)))})
-        with mock.patch.object(live, "_mark", side_effect=RuntimeError("a bug")):
+        def crash(conn, rows, what, *_):
+            if what == "used":            # the entry is written by then, its reports are not marked
+                raise RuntimeError("a bug")
+        with mock.patch.object(live, "_mark", side_effect=crash):
             self.assertIn("a bug", self.run_live())
         self.assertEqual(self.entries(), [])
         self.run_live(later(1))

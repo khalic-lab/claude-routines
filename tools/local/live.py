@@ -42,6 +42,8 @@ A_DAY, A_PASS = 28, 2                # new entries in 24 hours; what one pass ma
 ARTICLES, ARTICLE_CHARS = 4, 5000    # read for one entry
 AT_ONCE = 4                          # entries written at a time
 GIVE_UP = 3
+WIDE = 5                             # a story in so many outlets gets its entry, whatever the model says
+OWN = 4                              # and two that each are in so many, and that the lane kept apart, stay two
 SPARE = 3                            # outlets tried beyond ARTICLES when a page has no readable text
 QUOTE_WORDS = 40
 PASS_TIME = 15 * 60                  # seconds; what is not done by then waits for the next pass
@@ -56,7 +58,8 @@ CREATE TABLE IF NOT EXISTS live_items (
   item INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE, entry INTEGER, what TEXT NOT NULL,
   tries INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL);
 """
-# live_items.what: used (in an entry), left (not written up), waiting (tried, to be tried again)
+# live_items.what: used (in an entry), left (not written up), waiting (tried, to be tried again),
+# apart (the writer said it is another event than the entry it was put into: judged again, and joined to nothing)
 
 READER = """The reader lives in Switzerland (canton of Vaud) and works in software. This feed is their only contact with the news: they see no other source. They want to be fully up to date without scrolling, so the feed must be complete on what matters and must end."""
 
@@ -64,7 +67,7 @@ CHOOSE = READER + """
 
 You get CANDIDATE stories from news feeds and the OPEN ENTRIES already in the feed. For each candidate decide two things.
 
-1. "entry": the number of the open entry it belongs to, when it is about the same event or the same running story (a reaction, a consequence, a new figure). Or "with": the number of an earlier candidate it belongs to. Otherwise null for both. Two separate events are two stories, also when they share a region, a war, a person or a cause: a toll in Gaza and a protest in Beirut are two. In doubt, null.
+1. "entry": the number of the open entry it belongs to, when it is about the same event or the same running story (a reaction, a consequence, a new figure). Or "with": the number of an earlier candidate it belongs to. Otherwise null for both. The reactions to an event, the markets after it, its legal side and its background belong to it, whichever country they come from. Two separate events are two stories, also when they share a region, a war, a person or a cause: a toll in Gaza and a protest in Beirut are two.
 2. "grade":
    3 = everybody should know this today: war and peace, a head of government changing, a disaster with many deaths, a decision that changes life in Switzerland
    2 = a well-informed person would want to know: a government, parliament or court decision, an election, a serious accident or crime with wider meaning, a notable economic change, an important Swiss or Vaud story, a foreign decision or pressure aimed at Switzerland
@@ -78,7 +81,7 @@ SETTLE = READER + """
 
 You get PICKED stories, which already passed a first look, and the OPEN ENTRIES already in the feed. Decide two things.
 
-1. Which are one story. The same event told from another angle is one story: a strike, the reactions to it, the markets after it, its legal side. So is a later step of the same event. Two separate events of one long conflict, one region or one long debate are two stories: a toll in Gaza and a protest in Beirut, a court case about a fire and new rules for bars. If one headline cannot tell both, they are two.
+1. Which are one story. The same event told from another angle is one story: a strike, the reactions to it, the markets after it, its legal side. So is a later step of the same event. Two separate events of one long conflict, one region or one long debate are two stories: a toll in Gaza and a protest in Beirut, a court case about a fire and new rules for bars. No event gets two entries: look through the picked stories and the open entries once more for reactions, consequences and background of the same event.
 2. Which to keep. The reader wants the day's news complete and short: what a well-informed person must know, and what matters for living in Switzerland. Leave out what is only local, only a statement, only a forecast, or only of interest where it happened.
 Switzerland comes first at equal weight. On a normal day about a third of the entries are Swiss: a federal or cantonal decision, a change in cost, health, work or transport, a foreign decision or pressure aimed at Switzerland, its economy or its products. A new figure or one more clash in a distant conflict gives way to those.
 
@@ -96,7 +99,8 @@ Rules:
 - Give the main fact of every source, and what the person or country the story is about answers or denies. If they deny it, the title says who claims it, and does not state it.
 - Keep the words that limit a statement, in the title too: only, if, may, inside, reportedly. One border crossing is not the border; a first with only domestic parts is not a first.
 - Say who killed or struck, according to whom. Say who a person, a group or a place is when first named. For a conviction, name the crime.
-- The title tells one event, the latest that matters, and says no more than the body.
+- The title tells one event, the most important thing that happened, not the latest reaction to it, and says no more than the body.
+- A live ticker or a round-up tells of several events: take from it only what belongs to the event of this entry.
 - Describe people and parties neutrally. No label the sources do not use. Put a loaded word ("terrorist", "final", "precision strike") in quotation marks with who said it.
 - Sources are in several languages. Translate faithfully, into words an English reader understands, with places and names as English papers write them. A quotation keeps its exact meaning.
 - After every sentence, cite the sources it rests on, like [2] or [2][5]. A citation is a mark, never a name: not "[1] reported".
@@ -409,11 +413,16 @@ def gather(conn, feeds, now, became=()):
     out = []
     for items, tied in _groups(conn, feeds, now, became):
         fresh = [r for r in items if r["first_seen"] >= since
-                 and (r["id"] not in done or done[r["id"]]["what"] == "waiting")]
+                 and (r["id"] not in done or done[r["id"]]["what"] in ("waiting", "apart"))]
+        apart = [r for r in fresh if r["id"] in done and done[r["id"]]["what"] == "apart"]
+        if apart:
+            out.append({"items": apart, "fresh": apart, "parts": [apart], "alone": True, "entry": None})
+            gone = {r["id"] for r in apart}
+            items, fresh = [r for r in items if r["id"] not in gone], [r for r in fresh if r["id"] not in gone]
         if not fresh:
             continue
         homes = {done[i]["entry"] for i in tied if i in done and done[i]["entry"] in alive}
-        out.append({"items": items, "fresh": fresh, "parts": [items],
+        out.append({"items": items, "fresh": fresh, "parts": [items], "alone": False,
                     "entry": max(homes, key=lambda h: (alive[h]["touched"], h)) if homes else None})
     out.sort(key=lambda s: s["items"][0]["at"])
     return out
@@ -452,9 +461,9 @@ def _choose(client, part, entries):
     got = ask(client, CHOOSE, "OPEN ENTRIES\n%s\n\nCANDIDATES\n%s" % (
         _opened(entries), "\n".join(_candidate(n, s) for n, s in enumerate(part, 1))), good)
     for n, s in enumerate(part, 1):
-        s["grade"], s["entry"] = got[n]["grade"], got[n].get("entry")
+        s["grade"], s["entry"] = got[n]["grade"], _entry_for(s, got[n].get("entry"), entries)
         other = got[n].get("with")
-        s["with"] = part[other - 1] if other and s["entry"] is None else None
+        s["with"] = part[other - 1] if other and s["entry"] is None and not s["alone"] else None
 
 
 def _choose_all(client, part, entries):
@@ -519,11 +528,30 @@ def settle(client, stories, entries, room):
         lane.log("  live: no second look: %s" % str(exc)[:140])
         same, keep = {}, sorted(range(1, len(stories) + 1), key=lambda n: -stories[n - 1]["grade"])[:most]
     for n, s in enumerate(stories, 1):
-        if n in same:
+        if n in same and s["alone"]:
+            continue
+        elif n in same:
             other, entry = same[n]
-            s["entry"], s["with"] = entry, stories[other - 1] if entry is None else None
-        elif n not in keep and s["grade"] < 3:
+            s["entry"], s["with"] = _entry_for(s, entry, entries), stories[other - 1] if entry is None else None
+        elif n not in keep and s["grade"] < 3 and not _wide(s):
             s["grade"] = 1
+
+
+def _both_big(outlets, others):
+    return min(len(outlets), len(others)) >= OWN
+
+
+def _entry_for(story, entry, entries):
+    """The open entry the model put a story into, unless it stands alone or both are big enough to."""
+    if entry is None or story["alone"] or _both_big(entries[entry]["outlets"], _domains(story["items"])):
+        return None
+    return entry
+
+
+def _wide(story):
+    """In many outlets, and not a sports result: those the model judges alone."""
+    sports = sum("sports" in (r["topics"] or "").split(",") for r in story["items"])
+    return len(_domains(story["items"])) >= WIDE and 2 * sports <= len(story["items"])
 
 
 def merge(stories):
@@ -533,7 +561,8 @@ def merge(stories):
         home = s.get("with")
         while home is not None and home.get("with") is not None:
             home = home["with"]
-        if home is None:
+        if home is None or _both_big(_domains(home["items"]), _domains(s["items"])):
+            s["with"] = None
             kept.append(s)
             continue
         home["items"] = sorted(home["items"] + s["items"], key=lambda r: (r["at"], r["id"]))
@@ -560,7 +589,7 @@ def clean(text):
 def _pick(items, feeds, reduce=()):
     """The reports to read for one entry, best first: the newest of each outlet, outlets in different languages first."""
     newest = {}
-    for r in items:
+    for r in sorted(items, key=lambda r: r["at"]):
         newest[r["domain"] or r["feed"]] = r
     ranked = sorted(newest.values(), key=lambda r: ((r["domain"] or "") in reduce, r["at"]))
     out, langs = [], set()
@@ -611,12 +640,15 @@ def _without(made, other):
 
 
 def _parts(story, made, other):
-    """The items of the stories that were joined to this one by mistake: those with a source in `other` and none
-    that was used."""
-    out = {s["item"] for s, _, _ in made if s["n"] in other}
-    kept = {s["item"] for s, _, _ in made} - out
-    return {r["id"] for part in story["parts"] for r in part
-            if any(x["id"] in out for x in part) and not any(x["id"] in kept for x in part)}
+    """The items this entry does not tell: (set apart by the writer, with the whole story they came with when
+    nothing of it was used; of a joined story, never read). Both are judged again."""
+    seen = {s["item"]: s["n"] in other for s, _, _ in made}
+    apart, unread = {i for i, away in seen.items() if away}, set()
+    for part in story["parts"]:
+        got = [seen[r["id"]] for r in part if r["id"] in seen]
+        if all(got):
+            (apart if got else unread).update(r["id"] for r in part)
+    return apart, unread
 
 
 def write_first(client, story, feeds, now, read, reduce=()):
@@ -636,12 +668,12 @@ def write_first(client, story, feeds, now, read, reduce=()):
         doc = _corrected(client, FIRST, _today(now) + shown, doc, doc, _without(made, doc["other"]), good)
     if doc is None:                          # a page that needs a browser, a bare headline
         return None
-    away = _parts(story, made, doc["other"])
-    items = [r for r in story["items"] if r["id"] not in away]
+    apart, unread = _parts(story, made, doc["other"])
+    items = [r for r in story["items"] if r["id"] not in apart | unread]
     kept = [s for s, _, _ in made if s["n"] not in doc["other"]]
     return dict(doc, grade=story["grade"], topics=_topics(items), sources=kept,
                 facts=" ".join(sorted(set().union(*(numbers(texts[s["n"]]) for s in kept)))),
-                outlets=_domains(items), updates=[], other=away)
+                outlets=_domains(items), updates=[], other=(apart, unread))
 
 
 def write_update(client, entry, story, feeds, now, read, reduce=()):
@@ -649,7 +681,7 @@ def write_update(client, entry, story, feeds, now, read, reduce=()):
     known = {_page(s) for s in entry["sources"]}
     base = max(s["n"] for s in entry["sources"])
     fresh = [r for r in _pick(story["fresh"], feeds, reduce) if _page(r) not in known]
-    new = dict(entry, other=set(), outlets=list(dict.fromkeys(entry["outlets"] + _domains(story["fresh"]))))
+    new = dict(entry, other=(set(), set()), outlets=list(dict.fromkeys(entry["outlets"] + _domains(story["fresh"]))))
     if not fresh:
         return new, "none"
     made = _sources(fresh, feeds, base + 1, read)
@@ -679,8 +711,8 @@ def write_update(client, entry, story, feeds, now, read, reduce=()):
         doc, change = _corrected(client, UPDATE, question, dict(doc, change=change), (doc, change),
                                  "SOURCE [0] the entry before this update, checked then: what it says is sourced\n%s\n\n%s" % (
                                      old, _without(made, doc["other"])), good)
-    new["other"] = _parts(story, made, doc["other"])
-    new["outlets"] = list(dict.fromkeys(entry["outlets"] + _domains([r for r in story["fresh"] if r["id"] not in new["other"]])))
+    apart, unread = new["other"] = _parts(story, made, doc["other"])
+    new["outlets"] = list(dict.fromkeys(entry["outlets"] + _domains([r for r in story["fresh"] if r["id"] not in apart | unread])))
     made = [x for x in made if x[0]["n"] not in doc["other"]]
     if change == "none":
         return new, change
@@ -709,7 +741,8 @@ def _failed(conn, rows, now):
     """One more failed try for these items. After GIVE_UP they are left out, as headlines."""
     for r in rows:
         conn.execute("INSERT INTO live_items (item, entry, what, tries, at) VALUES (?,NULL,'waiting',1,?)"
-                     " ON CONFLICT(item) DO UPDATE SET what='waiting', tries=tries+1, at=excluded.at",
+                     " ON CONFLICT(item) DO UPDATE SET what=CASE what WHEN 'apart' THEN what ELSE 'waiting' END,"
+                     " tries=tries+1, at=excluded.at",
                      (r["id"], state.iso(now)))
         conn.execute("UPDATE live_items SET what='left' WHERE item=? AND tries >= ?", (r["id"], GIVE_UP))
 
@@ -761,6 +794,9 @@ def step(conn, feeds, now, client, read=desk_sheet.read_article, never=(), reduc
         _failed(conn, s["fresh"], now)
         stats["failed"] += 1
     ready = merge([s for s in loose if not any(s is u for u in unjudged)])
+    for s in ready:
+        if _wide(s):
+            s["grade"] = max(s["grade"], 2)
     picked = [s for s in ready if s["entry"] is None and s["grade"] >= 2]
     today = conn.execute("SELECT COUNT(*) FROM live_entries WHERE opened >= ?",
                          (state.iso(now - dt.timedelta(hours=24)),)).fetchone()[0]
@@ -806,11 +842,11 @@ def step(conn, feeds, now, client, read=desk_sheet.read_article, never=(), reduc
                     _mark(conn, s["fresh"], "left", None, now)
                     stats["left"] += len(s["fresh"])
                     continue
-                other = doc.pop("other")
-                _failed(conn, [r for r in s["fresh"] if r["id"] in other], now)      # its turn comes in the next pass
+                apart, unread = doc.pop("other")
+                _mark(conn, [r for r in s["fresh"] if r["id"] in apart], "apart", None, now)
                 used = {r["item"] for r in conn.execute("SELECT item FROM live_items WHERE what='used'")}
                 rows = s["items"] if change == "new" else [r for r in s["fresh"] + s["items"] if r["id"] not in used]
-                rows = [r for r in rows if r["id"] not in other]
+                rows = [r for r in rows if r["id"] not in apart | unread]
                 _mark(conn, rows, "used", _save(conn, doc, change, now), now)
                 stats[change] += 1
             conn.commit()
@@ -879,7 +915,7 @@ def _left(conn, feeds, now, became):
     out = []
     for items, tied in _groups(conn, feeds, now, became):
         rest = [r for r in items if r["first_seen"] >= day and what.get(r["id"]) != "used"]
-        own = [r for r in rest if r["status"] != state.SAME]
+        own = [r for r in rest if r["status"] != state.SAME or what.get(r["id"]) == "apart"]
         out += own if own or any(what.get(i) == "used" for i in tied) else rest[:1]
     out.sort(key=lambda r: (r["at"], r["id"]), reverse=True)
     return out[:LEFT_OUT]
