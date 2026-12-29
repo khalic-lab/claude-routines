@@ -996,6 +996,8 @@ that. `mistralai/mistral-5-flash` (the owner's choice) answers five questions:
 5. *proof*: for each sentence of a new or changed entry, the passage it rests on, copied word for word, and what is wrong
    with it: the speaker, the day, the scope, a missing denial. The writer then corrects those points.
 
+The writer can also set a source apart as another event's: that report goes back and is judged again in the next pass.
+
 Code checks each answer before it counts: every sentence cites a source that exists, every number and every copied passage
 is in a source, the length fits. A refused answer is asked for once more with the reason. A story that fails three passes
 stays a headline, and so does one still waiting: what is in no entry is listed at the foot of the page for a day. An entry

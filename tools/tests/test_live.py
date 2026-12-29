@@ -195,6 +195,61 @@ class ChoosingTest(LiveCase):
             self.hour({"a": ok(*(entry(t, "https://a.org/" + t, hours_ago(1)) for t in ("Base", "Second", "Third")))})
         self.assertEqual(([e["title"] for e in self.entries()], len(self.left())), (["Entry on Second"], 2))
 
+    def joined(self):
+        """Two stories the first look took for one, as sources [1] and [2]."""
+        self.with_ = {"Second": 1}
+        self.feeds["a"]["domain"] = None        # each item is its own outlet: both are read
+        return {"a": ok(entry("Base", "https://a.org/1", hours_ago(2))), "b": ok(entry("Second", "https://b.org/2", hours_ago(1)))}
+
+    def test_a_report_of_something_else_gets_its_own_entry(self):
+        good = {"title": "One", "body": BODY, "why": None, "unknown": None, "other": [2]}
+        self.first["Base"] = self.first["Second"] = [good, dict(good, title="Two", other=[])]
+        answers = self.joined()
+        self.hour(answers)
+        e, = self.entries()
+        self.assertEqual((e["title"], [s["n"] for s in e["sources"]], e["also"], self.left()), ("One", [1], [], ["Second"]))
+        self.assertEqual(len(json.loads(self.conn.execute("SELECT doc FROM live_entries").fetchone()["doc"])["sources"]), 1)
+        self.assertNotIn("SOURCE [2]", self.put("proof")[0][1]["content"])
+        self.with_ = {}
+        self.hour({}, later(1))
+        self.assertEqual((sorted(e["title"] for e in self.entries(later(1))), self.left(later(1))), (["One", "Two"], []))
+
+    def test_what_is_set_apart_must_make_sense(self):
+        good = {"title": "One", "body": BODY, "why": None, "unknown": None}
+        for other in ([1], [1, 2], [3], "2", [2.0]):       # cited, all, unknown, no list, no whole number
+            self.first["Base"] = self.first["Second"] = [dict(good, other=other), dict(good, title="Fine", other=[])]
+            self.hour(self.joined()) if not self.questions else self.hour({}, NOW)
+            self.assertEqual([e["title"] for e in self.entries()], ["Fine"], other)
+            self.conn.executescript("DELETE FROM live_entries; DELETE FROM live_items;")
+
+    def test_an_update_sets_apart_what_is_something_else(self):
+        self.hour({"a": ok(entry("Base", "https://a.org/1", hours_ago(1)))})
+        self.entry_of, self.update["Unlike"] = {"Unlike": 1}, {"change": "none", "other": [2]}
+        self.hour({"b": ok(entry("Unlike", "https://b.org/3", NOW))}, later(1))
+        e, = self.entries(later(1))
+        self.assertEqual((e["also"], e["updates"], self.left(later(1))), ([], [], ["Unlike"]))
+        self.entry_of = {}
+        self.hour({}, later(2))
+        self.assertEqual(len(self.entries(later(2))), 2)
+
+    def test_an_update_from_one_report_leaves_the_other_out(self):
+        self.hour({"a": ok(entry("Base", "https://a.org/1", hours_ago(1)))})
+        self.entry_of = {"X": 1, "Y": 1}
+        self.update["X"] = self.update["Y"] = self.moved("major", n=2, other=[3])
+        got = self.hour({"a": ok(entry("X", "https://a.org/3", NOW)), "b": ok(entry("Y", "https://b.org/4", later(1)))}, later(1))
+        self.assertEqual((got["major"], self.left(later(1))), (1, ["Y"]))
+        self.assertNotIn("SOURCE [3]", self.put("proof")[-1][1]["content"])
+
+    def test_a_report_nobody_wants_ends_as_a_headline(self):
+        self.hour({"a": ok(entry("Base", "https://a.org/1", hours_ago(1)))})
+        self.entry_of, self.update["Unlike"] = {"Unlike": 1}, {"change": "none", "other": [2]}
+        self.hour({"b": ok(entry("Unlike", "https://b.org/3", NOW))}, later(1))
+        for h in range(2, live.GIVE_UP + 1):
+            self.hour({}, later(h))
+        asked = len(self.questions)
+        self.hour({}, later(9))
+        self.assertEqual((len(self.questions), self.left(later(9))), (asked, ["Unlike"]))
+
     def test_a_number_that_is_not_whole_is_refused(self):
         for same, keep in (([{"n": 2, "with": 1.0}], [1]), ([], [1.0, 2])):
             self.same, self.keep = same, keep
@@ -266,7 +321,7 @@ class CheckTest(unittest.TestCase):
             self.assertEqual(len(live.loose_numbers(text, [source])), 1, text)
 
     def test_when_a_report_came_out_is_no_number_of_the_story(self):
-        row = {"domain": "a.org", "feed": "a", "at": "2026-12-28T10:47:00Z", "url": "u", "title": "T", "summary": "S"}
+        row = {"id": 1, "domain": "a.org", "feed": "a", "at": "2026-12-28T10:47:00Z", "url": "u", "title": "T", "summary": "S"}
         (_, said, shown), = live._sources([row], {}, 1, lambda u: "")
         self.assertEqual(live.numbers(said), set())
         self.assertIn("2026-12-28 10:47", shown)
@@ -482,7 +537,7 @@ class WritingTest(LiveCase):
         self.assertRegex(self.put("proof")[-1][1]["content"], r"SOURCE \[0\][^\n]*\n[^\n]*Entry on Base")
 
     def test_pages_with_a_text_are_read_before_those_without(self):
-        rows = [{"domain": "%s.org" % c, "feed": "a", "at": "2026-12-28T00:00:00Z", "url": c, "title": c, "summary": ""} for c in "abcdefghi"]
+        rows = [{"id": 1, "domain": "%s.org" % c, "feed": "a", "at": "2026-12-28T00:00:00Z", "url": c, "title": c, "summary": ""} for c in "abcdefghi"]
         got = live._sources(rows, self.feeds, 5, lambda u: "word " * 200 if u in "bdg" else "short")
         self.assertEqual([(s["n"], s["domain"][0]) for s, _, _ in got], [(5, "b"), (6, "d"), (7, "g"), (8, "a")])
         self.assertIn("only the summary", got[3][2])
