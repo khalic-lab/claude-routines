@@ -381,7 +381,7 @@ class CompareTest(LaneCase):
         self.ready = lambda: states.pop(0) if len(states) > 1 else states[0]
         r = self.second_tick(entry("Near 1", "https://b.org/1", hours_ago(2)),
                              entry("Near 2", "https://b.org/2", hours_ago(1)))
-        self.assertEqual((self.asked, r["Near 2"]["unjudged"]), ([("Base", "Near 1")], 1))
+        self.assertEqual((self.asked, r["Near 1"]["status"], r["Near 2"]["status"]), ([("Base", "Near 1")], state.NEW, state.PENDING))
 
     def test_nothing_close_is_new_without_the_model(self):
         self.near = {"Far": 0.61}
@@ -449,7 +449,10 @@ class CompareTest(LaneCase):
     def test_a_model_that_is_not_loaded_is_not_asked(self):
         self.near, self.ready = {"Near": 0.8}, lambda: (False, "stopped")
         r = self.second_tick(entry("Near", "https://b.org/1", hours_ago(1)))["Near"]
-        self.assertEqual((self.asked, r["status"], r["unjudged"]), ([], state.NEW, 1))
+        self.assertEqual((self.asked, r["status"]), ([], state.PENDING))
+        self.ready = lambda: (True, None)
+        self.tick({}, NOW + dt.timedelta(hours=2))
+        self.assertEqual((self.asked, self.rows()["Near"]["status"]), ([("Base", "Near")], state.NEW))
 
     def test_after_the_model_goes_down_nothing_more_is_asked(self):
         self.near = {"Near 1": 0.75, "Near 2": 0.75}
@@ -457,7 +460,17 @@ class CompareTest(LaneCase):
         r = self.second_tick(entry("Near 1", "https://b.org/1", hours_ago(2)),
                              entry("Near 2", "https://b.org/2", hours_ago(1)))
         self.assertEqual(self.asked, [("Base", "Near 1")])
-        self.assertEqual([r[t]["unjudged"] for t in ("Near 1", "Near 2")], [1, 1])
+        self.assertEqual([r[t]["status"] for t in ("Near 1", "Near 2")], [state.PENDING] * 2)
+
+    def test_an_item_that_fails_every_time_does_not_hold_up_the_others(self):
+        self.near = {"Near 1": 0.75, "Near 2": 0.75}
+        self.labels = {("Base", "Near 1"): judge.Verdict(None, 1.0, None, True, "timed out")}
+        self.second_tick(entry("Near 1", "https://b.org/1", hours_ago(2)), entry("Near 2", "https://b.org/2", hours_ago(1)))
+        self.tick({}, NOW + dt.timedelta(hours=2))
+        self.assertEqual(self.rows()["Near 2"]["status"], state.PENDING)
+        self.tick({}, NOW + dt.timedelta(hours=3))
+        r = self.rows()
+        self.assertEqual([(r[t]["status"], r[t]["unjudged"]) for t in ("Near 1", "Near 2")], [(state.NEW, 1), (state.NEW, 0)])
 
     def test_an_unsettled_pair_does_not_hide_a_settled_one(self):
         self.near = {"Old 1": 0.9, "Old 2": 0.8}
@@ -478,12 +491,15 @@ class CompareTest(LaneCase):
         r = self.rows()
         self.assertEqual((r["Base"]["status"], r["Base"]["match"]), (state.SAME, "i:%d" % r["Old 2"]["id"]))
 
-    def test_no_embedder_means_new_and_unjudged(self):
+    def test_without_an_embedder_the_items_wait(self):
         def broken(rows):
             raise RuntimeError("no uv")
         self.embed = broken
         self.tick({"a": ok(entry("Base", "https://a.org/1", hours_ago(1)))})
-        self.assertEqual((self.rows()["Base"]["status"], self.rows()["Base"]["unjudged"]), (state.NEW, 1))
+        self.assertEqual(self.rows()["Base"]["status"], state.PENDING)
+        del self.embed
+        self.tick({}, NOW + dt.timedelta(hours=1))
+        self.assertEqual((self.rows()["Base"]["status"], self.rows()["Base"]["unjudged"]), (state.NEW, 0))
 
     def test_what_exceeds_the_model_budget_waits_for_the_next_tick(self):
         self.near = {"Near 1": 0.75, "Near 2": 0.75}

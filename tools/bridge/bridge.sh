@@ -35,6 +35,8 @@
 #   - git pull failing 6 ticks in a row (~an hour), and once when it recovers
 #   - the edition check itself failing 3 ticks in a row, and once when it recovers
 #   - a writer edition overdue (tools/health/freshness.py; once per edition)
+#   - the feed job stopped, its hosted models gone, a silent source, the budget (tools/health/lane.py)
+#   - and, sent by ntfy itself, that these ticks have stopped (watchdog)
 # Each of these counts as sent only when ntfy answers 200; otherwise it is tried again on the
 # next tick (a 429 or a 5xx must not swallow the one alert a problem gets).
 
@@ -75,12 +77,38 @@ export GIT_TERMINAL_PROMPT=0
 
 notify() {  # notify <title> <tags> <body> -- 0 only when ntfy answered 200; never fails the tick
   local code
+  [ -z "${BRIDGE_QUIET:-}" ] || return 1    # not sent, so not marked as sent: the 07:00 tick does it
   code=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' -H "Title: $1" -H "Tags: $2" -d "$3" \
     "$NTFY_SERVER/$NTFY_TOPIC" 2>/dev/null) || true
   [ "$code" = "200" ] && return 0
   echo "WARN: ntfy alert '$1' failed to send (HTTP ${code:-000})"
   return 1
 }
+
+# --- watchdog (2026-12-29) ---
+# Every alert here needs this script to run, so none can say that the Mac is off. ntfy holds one
+# scheduled message instead, and about once an hour a tick pushes it further into the future. When the
+# ticks stop, ntfy delivers it: four hours after the last push (three of silence; a closed lid at lunch is
+# no alarm), or at 08:30 the next morning when that would be after 22:00.
+# Same sequence id = the waiting message is replaced (docs.ntfy.sh/publish, "Updating scheduled notifications").
+watchdog() {
+  local at was code file="$SCRIPT_DIR/.watchdog-pushed"
+  [ -z "${BRIDGE_QUIET:-}" ] || return 0
+  [ -z "$(find "$file" -mmin -50 2>/dev/null)" ] || return 0
+  was=$(cat "$file" 2>/dev/null || true)
+  case "$was" in ''|*[!0-9]*) was=0 ;; esac
+  if [ "$was" -gt 0 ] && [ "$was" -lt "$(/bin/date +%s)" ]; then
+    notify "News: your Mac is back" "white_check_mark" "The feed job and the notifications run again." || return 0
+    echo 0 > "$file"
+  fi
+  if [ "$(/bin/date +%H)" -ge 18 ]; then at=$(/bin/date -v+1d -v8H -v30M -v0S +%s); else at=$(/bin/date -v+4H +%s); fi
+  code=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' -H "Title: News: nothing heard from your Mac" \
+    -H "Tags: warning" -H "At: $at" \
+    -d "Last sign of life $(/bin/date '+%d.%m. %H:%M'). While it is off, asleep or offline, new stories and notifications wait." \
+    "$NTFY_SERVER/$NTFY_TOPIC/bridge-watchdog" 2>/dev/null) || true
+  if [ "$code" = "200" ]; then echo "$at" > "$file"; else echo "WARN: watchdog not pushed (HTTP ${code:-000})"; fi
+}
+watchdog || true
 
 # --- failure streaks (2026-11-28) ---
 # A failing `git pull` aborts the tick, so drains, feedback and the edition check all stall.
@@ -250,7 +278,7 @@ restore_stash() {
   else
     git reset --hard -q HEAD   # undo the partial apply; the work is intact in stash@{0}
     echo "ERROR: auto-stash conflicts with pulled commits -- your uncommitted changes are PARKED IN 'git stash' (stash@{0}); tree reset so automation can continue"
-    curl -sS --max-time 15 -o /dev/null \
+    [ -n "${BRIDGE_QUIET:-}" ] || curl -sS --max-time 15 -o /dev/null \
       -H "Title: Bridge: local changes parked in git stash" -H "Tags: warning" \
       -d "Uncommitted edits in $REPO conflicted with pulled commits during a bridge tick. Recover them with: git stash list / git stash pop." \
       "$NTFY_SERVER/$NTFY_TOPIC" || true
@@ -278,7 +306,7 @@ if ! pull_out=$(git -c user.email=bridge@khalic-lab -c user.name="Bridge" pull -
   git rebase --abort 2>/dev/null || true   # a mid-rebase failure leaves a rebase in progress; clear it
   restore_stash
   pull_failed "$(printf '%s' "$pull_out" | grep -m1 -E 'fatal|error|CONFLICT' | cut -c1-160)"
-  pages_selfheal || true    # detection is read-only; don't let a pull failure blind the deploy check
+  [ -n "${BRIDGE_QUIET:-}" ] || pages_selfheal || true    # detection is read-only; don't let a pull failure blind the deploy check
   exit 1
 fi
 printf '%s\n' "$pull_out"
@@ -312,6 +340,29 @@ if [ -z "${BRIDGE_QUIET:-}" ] && [ -f "$REPO/tools/health/freshness.py" ]; then
     echo "WARN: freshness check failed (non-fatal)"
     streak_fail freshness 3 "Bridge: edition check failing" \
       "tools/health/freshness.py has failed %n bridge ticks in a row, so a missed edition would go unnoticed. The traceback is in ~/Library/Logs/news-brief-bridge.log."
+  fi
+fi
+
+# The feed job's health (2026-12-29): stopped, hosted models gone, silent sources, budget. Same contract
+# as the edition check: a message is marked only once ntfy took it.
+LANE_HOME="${LANE_DIR:-/usr/local/src/claude-routines-local}"
+LANE_STATE="$SCRIPT_DIR/.lane-alerted.json"
+if [ -z "${BRIDGE_QUIET:-}" ] && [ -d "$LANE_HOME/code" ] && [ -f "$REPO/tools/health/lane.py" ]; then
+  if lane_out=$(python3 "$REPO/tools/health/lane.py" --status "$LANE_HOME/status.json" --state "$LANE_STATE"); then
+    streak_ok lanecheck "Bridge: feed job check works again" "tools/health/lane.py runs again."
+    while IFS=$'\t' read -r l_keys l_title l_body; do
+      [ -n "$l_keys" ] && [ -n "$l_title" ] || continue
+      echo "feed job: $l_title"
+      l_tag=warning; case "$l_keys" in -*) l_tag=white_check_mark ;; esac
+      if notify "$l_title" "$l_tag" "$l_body"; then
+        python3 "$REPO/tools/health/lane.py" --status "$LANE_HOME/status.json" --state "$LANE_STATE" "--mark=$l_keys" \
+          || echo "WARN: feed job alert '$l_keys' not recorded as sent (it will alert again)"
+      fi
+    done <<< "$lane_out"
+  else
+    echo "WARN: feed job check failed (non-fatal)"
+    streak_fail lanecheck 3 "Bridge: feed job check failing" \
+      "tools/health/lane.py has failed %n bridge ticks in a row, so a stopped feed job would go unnoticed."
   fi
 fi
 

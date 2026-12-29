@@ -946,13 +946,24 @@ IDs it already cited"). That spanned no days, no other streams, and matched only
 ### 1.3b The local lane and the desk sheets
 
 `tools/local/lane.py` polls the English, German and French RSS feeds in `sources/feeds.yml` and settles for each new item whether it is
-news: mechanical checks, then local embeddings (`Qwen3-Embedding-4B`), then the Mac's resident model for the pairs the
+news: mechanical checks, then embeddings (`Qwen3-Embedding-4B`), then Qwen 4 for the pairs the
 embeddings cannot settle. Verdicts are `stale`, `same`, `development` and `new`. The last two also get one or two of
 the site's topics, from the feed's entry or from the model.
 
-**Hours.** Every hourly tick reads the feeds. Both models work only from 01:00 to 06:00 (`--model-hours` in `run.sh`), so
-the owner's day is not slowed; what came during the day is settled then. News runs at 05:30, and the bridge carries its
-sheet at 04:25, 04:55, 05:25 without notifying anybody. The News notification goes out at 07:00.
+**Models and hours.** Both models are hosted on OpenRouter since 2026-12-29 (`tools/local/openrouter.py`): `qwen/qwen4-35b-a3b`
+for the questions and `qwen/qwen3-embedding-4b` for similarity, about $1 to $3 a month. The job sends nothing more once a
+month has cost $5. It reads the key from opencode's file on the Mac at run time. When the hosted models fail, new stories
+wait, and between 01:00 and 06:00 (`--model-hours` in `run.sh`) the Mac's own two models settle them. They never run
+during the owner's day. News runs at 05:30; the bridge carries its sheet at 04:25, 04:55 and 05:25 without notifying
+anybody, and the News notification goes out at 07:00.
+
+**Alerts.** Each tick writes `status.json` next to the installed code: when it ran, the month's cost, and every problem
+with the date it began. The bridge reads it with `tools/health/lane.py` and sends one ntfy message per problem, and one
+when it is over: no finished tick for 3 hours, hosted models gone for 2 hours (at once when the account is refused or the
+budget is spent), a source silent for 3 days, 80% of the budget used. Late editions are `tools/health/freshness.py`.
+None of this runs when the Mac is off, so ntfy itself holds a scheduled "nothing heard from your Mac" message, which the
+bridge pushes further into the future about once an hour: it arrives after about three hours of silence, or at 08:30
+when that would be late in the evening.
 
 In the two hours before a News edition (the only desk that reads one so far; `DESKS` in the file below, and
 `_shared/desk-sheet.md` in the writer's prompt), the tick also writes its **desk sheet** (`tools/local/desk_sheet.py`): every story of that
@@ -969,11 +980,11 @@ Design and measurements: `docs/PLAN-2026-12-28-local-first-phases.md`.
 | Read a day, or two weeks | `python3 tools/local/lane.py report --day 2026-12-29`, `… report --days 14` |
 | Read a sheet as a writer does | `python3 tools/desk.py list --slug news`, then `… show --slug news 3 7` |
 | See failing feeds and counts | `python3 tools/local/lane.py status` |
-| Re-measure after a model, prompt or cut-off change | `python3 tools/local/bench.py embed`, `… bench.py judge`, `… bench.py topics` |
+| Re-measure after a model, prompt or cut-off change | `python3 tools/local/bench.py embed`, `… bench.py judge`, `… bench.py topics`; add `--openrouter` for the hosted models |
 | Stop it | `tools/local/install.sh --uninstall` (state and code stay) |
 
-`python3` here is Homebrew's (3.12 or later). When the resident model is stopped, items that need it count as new and
-are marked unjudged; the lane never loads a model. Log: `~/Library/Logs/claude-routines-lane.log`.
+`python3` here is Homebrew's (3.12 or later). An item no model could be asked about waits; the desk
+sheet lists it as unjudged. The lane never loads the resident model. Log: `~/Library/Logs/claude-routines-lane.log`.
 
 ### 1.4 Reader feedback loop (LIVE 2026-06-18; homepage-only since 2026-07-18; passkeys-only 2026-07-25)
 

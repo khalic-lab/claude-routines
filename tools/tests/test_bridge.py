@@ -27,7 +27,7 @@ FAKE_CURL = """#!/bin/sh
 title=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    -H) case "$2" in "Title: "*) title="${2#Title: }" ;; esac; shift 2 ;;
+    -H) case "$2" in "Title: "*) title="${2#Title: }" ;; "At: "*) echo "${2#At: }" >> "$FAKE_NTFY_LOG.at" ;; esac; shift 2 ;;
     -d|-o|-w|--max-time|-X) shift 2 ;;
     *) shift ;;
   esac
@@ -73,7 +73,7 @@ class TickTest(unittest.TestCase):
                        capture_output=True)
         # the pieces the edition check needs, and nothing else from the real repo
         for rel in ("routines/MANIFEST.md", "tools/health/schedule.py",
-                    "tools/health/freshness.py", "tools/evaluator/metrics.py"):
+                    "tools/health/freshness.py", "tools/health/lane.py", "tools/evaluator/metrics.py"):
             dst = os.path.join(self.repo, rel)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy(os.path.join(REPO, rel), dst)
@@ -134,6 +134,74 @@ class TickTest(unittest.TestCase):
 
     def _fix_origin(self):
         _git(self.repo, "remote", "set-url", "origin", self.origin)
+
+    def _status(self, **status):
+        folder = os.path.join(self.tmp, "lane")
+        os.makedirs(os.path.join(folder, "code"), exist_ok=True)
+        with open(os.path.join(folder, "status.json"), "w") as fh:
+            json.dump(dict({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "trouble": []}, **status), fh)
+
+    def test_feed_job_trouble_is_sent_once_and_again_when_refused(self):
+        self._status(trouble=[{"kind": "models", "since": "2026-01-01T00:00:00Z", "detail": "HTTP 503"}])
+        self._ntfy(500)
+        self._tick()
+        self._ntfy(200)
+        self._tick()
+        self._tick()
+        self.assertEqual(self._pushes("News feeds: the hosted.*", 200), 1)
+        self._status()
+        self._tick()
+        self._tick()
+        self.assertEqual(self._pushes("News feeds: working again", 200), 1)
+
+    def test_a_stopped_feed_job_alerts_on_the_second_sight(self):
+        self._status(at="2026-01-01T00:00:00Z")
+        self._tick()
+        self.assertEqual(self._pushes("News feeds:.*"), 0)
+        self._tick()
+        self._tick()
+        self.assertEqual(self._pushes("News feeds: the hourly job has stopped", 200), 1)
+
+    def test_the_watchdog_is_pushed_about_once_an_hour(self):
+        watchdog, mark = "News: nothing heard from your Mac", os.path.join(self.bridge_dir, ".watchdog-pushed")
+        self._ntfy(500)
+        self._tick()
+        self._ntfy(200)
+        self._tick()
+        self._tick()
+        self.assertEqual((self._pushes(watchdog), self._pushes(watchdog, 200)), (2, 1))
+        with open(self.ntfy_log + ".at") as fh:
+            at = int(fh.read().split()[-1])
+        due = time.localtime(at)
+        self.assertTrue(at - time.time() > 3.9 * 3600 and at - time.time() < 16 * 3600, due)
+        self.assertTrue((due.tm_hour, due.tm_min) == (8, 30) or due.tm_hour < 22, due)
+        os.utime(mark, (time.time() - 3300,) * 2)
+        self._tick(BRIDGE_QUIET="1")
+        self.assertEqual(self._pushes(watchdog, 200), 1)
+        self._break_origin()                    # a failing pull has its own alert: the Mac is alive
+        self._tick()
+        self.assertEqual(self._pushes(watchdog, 200), 2)
+
+    def test_the_mac_says_when_it_is_back(self):
+        mark = os.path.join(self.bridge_dir, ".watchdog-pushed")
+        with open(mark, "w") as fh:
+            fh.write("1700000000\n")            # the message was due then, so it has been delivered
+        os.utime(mark, (1700000000,) * 2)
+        self._tick(BRIDGE_QUIET="1")
+        self.assertEqual(self._pushes(".*"), 0)
+        self._tick()
+        self._tick()
+        self.assertEqual(self._pushes("News: your Mac is back", 200), 1)
+
+    def test_a_quiet_tick_that_cannot_pull_notifies_nobody(self):
+        self._break_origin()
+        for _ in range(5):
+            self._tick()
+        before = self._pushes(".*")
+        self._tick(BRIDGE_QUIET="1")
+        self.assertEqual(self._pushes(".*"), before)
+        self._tick()
+        self.assertEqual(self._pushes("Bridge: git pull failing", 200), 1)
 
     def _sheet(self, name, text, age_minutes=0):
         folder = os.path.join(self.tmp, "lane", "desk")
