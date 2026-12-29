@@ -209,7 +209,7 @@ _Coverage: {date 7 days ago} to {today}. Generated {timestamp} Europe/Zurich._
 - Length target: 4000–8000 words, aiming mid-range (see Volume rules).
 - Paper summaries in your own words. Never copy abstract text directly.
 - If you'd cite an X/Twitter thread or HN comment, find the actual paper or blog post and cite that.
-- Stay descriptive throughout. No editorial, no opinion of your own and no section that comments on the week: the reader had those removed. The one-line *Why this matters* under an item stays, and says a consequence, not a view.
+- Stay descriptive throughout. No editorial, no opinion of your own and no section that comments on the week: the reader had those removed. The one exception is the essays' short read on whether a piece is worth the time. The one-line *Why this matters* under an item stays, and says a consequence, not a view.
 - Don't pad. If a section has 3 strong items and 5 weak, ship the 3.
 
 <!-- include: _shared/pedagogical-tone.md -->

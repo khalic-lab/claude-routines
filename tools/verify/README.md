@@ -73,6 +73,8 @@ contract clause each one serves):
   a photo never sits above a headline. A front whose stories are all arXiv/doi links has no image
   slot, so for these checks the suite serves the day's homepage with slots injected where the
   template puts them (always ≥ 2, one on the first openable card of the rest band)
+- the closed lead at 760px or more has its "Why it matters" beside its photo; without one the photo keeps
+  its own width
 - a fold opens below the head the reader read, and the head stays still; Less with the head
   scrolled past brings the head back under the chrome; opening the lead or a
   rest card never leaves a void (measured between the content's own line boxes, inside every grid

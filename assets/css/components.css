@@ -169,13 +169,14 @@
     .js .fc:not(.is-folded) > article > :is(.hl, .deck, .photo, .line) { margin-block-start: 10px; }
     .js .fc:not(.is-folded) > article > .photo { block-size: auto; aspect-ratio: 4 / 3; max-block-size: 320px; align-self: start; }
     .js .fc:not(.is-folded) > article > .fc__text { max-inline-size: var(--measure); }
-    /* a closed card this wide (the lead) with a photo: the headline across, then the photo with
-       the text beside it, so no hole is left at the photo's right */
-    .js .fc.is-folded:has(> article > .photo:not([hidden])) > article {
+    /* a closed card this wide (the lead) with a photo and a "Why it matters": the headline
+       across, then the photo with that text beside it, so no hole is left at the photo's right.
+       Without the text there is nothing to put there, and the card stays one column */
+    .js .fc.is-folded:has(> article > .photo:not([hidden])):has(> article > .fc__text > .why) > article {
       display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 28px;
       grid-template-areas: "kick kick" "hl hl" "deck deck" "photo text" "line line"; row-gap: 0;
     }
-    .js .fc.is-folded:has(> article > .photo:not([hidden])) > article > :is(.hl, .deck, .photo, .fc__text, .line) { margin-block-start: 10px; }
+    .js .fc.is-folded:has(> article > .photo:not([hidden])):has(> article > .fc__text > .why) > article > :is(.hl, .deck, .photo, .fc__text, .line) { margin-block-start: 10px; }
     .fc > article > .kick { grid-area: kick; }
     .fc > article > .hl { grid-area: hl; }
     .fc > article > .deck { grid-area: deck; }

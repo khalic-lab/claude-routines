@@ -1169,7 +1169,6 @@ def _norm_label(s):
     return re.sub(r"[^a-z]", "", (s or "").lower())
 
 
-# the bold run, plus the "." or ":" a writer may put just outside it (`**lede**. The rest`)
 FRONT_RESERVE_ROUNDS = 4                       # the Unread front can refill from up to 16 stories
 
 

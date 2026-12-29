@@ -1091,6 +1091,21 @@ async function runCase(browser, ctxOpts, state, fault = null) {
         A.openCard = [under && (wide ? beside : below), `card ${Math.round(L.R(withPhoto).width)}px open: headline y ${Math.round(h.top)}–${Math.round(h.bottom)} x ${Math.round(h.left)}–${Math.round(h.right)}, photo y ${Math.round(ph.top)}–${Math.round(ph.bottom)} (under ${under}), text x ${Math.round(tx.left)} y ${Math.round(tx.top)} (${wide ? `beside ${beside}` : `below ${below}`})`];
         setOpen(withPhoto, was);
       }
+      // the closed lead, at least 760px wide, with a photo and a why: the why stands beside the photo.
+      // Without a why (hidden here) nothing could stand there, so the photo keeps its own width
+      const top = document.querySelector('.fcards--top .fc'), photo = top?.querySelector('.photo.is-loaded'), why = top?.querySelector('.fc__text > .why');
+      if (!top || !photo || !why || L.R(top).width < 760) A.closedLead = [null, 'no closed lead at least 760px wide with a loaded photo and a why'];
+      else {
+        const was = isOpen(top);
+        setOpen(top, false);
+        const p = L.R(photo), w = L.R(why), beside = w.left >= p.right && w.top < p.bottom && w.bottom > p.top;
+        const at = why.nextSibling, home = why.parentNode;
+        why.remove();
+        const alone = L.R(photo), wide = alone.width >= Math.min(L.R(top).width, 40 * parseFloat(getComputedStyle(photo).fontSize)) - 2;
+        home.insertBefore(why, at);
+        A.closedLead = [beside && wide, `lead ${Math.round(L.R(top).width)}px closed: photo x ${Math.round(p.left)}–${Math.round(p.right)}, why x ${Math.round(w.left)}–${Math.round(w.right)} (beside ${beside}); without a why the photo is ${Math.round(alone.width)}px (full ${wide})`];
+        setOpen(top, was);
+      }
     }
     if (X.state === 'unread-edition') {
       // every story of one edition ticked, then Unread: the count drops by one a tick, read text
@@ -2104,6 +2119,8 @@ if (process.env.FAULTS !== '0') {
     { key: 'hlSize', state: 'expanded', css: '.js .fcards--rest .fc.is-open .hl{font-size:48px!important}' },
     { key: 'fold', state: 'expanded', css: '.js .is-open .fold{display:none!important}' },
     { key: 'openCard', state: 'expanded', css: '.js .fc:not(.is-folded) > article{display:flex!important}' },
+    { key: 'closedLead', state: 'expanded', css: '.js .fc.is-folded > article{display:flex!important}' },
+    { key: 'closedLead', state: 'expanded', css: '.fcards--top .fc.is-folded > article{display:grid!important;grid-template-columns:minmax(0,7fr) minmax(0,5fr)!important;grid-template-areas:"kick kick" "hl hl" "deck deck" "photo text" "line line"!important}' },
     { key: 'counts', state: 'beat', css: '[data-story][hidden]{display:flex!important}' },
     { key: 'beatMark', state: 'beat', css: '.chip[aria-pressed="true"]::before{content:none!important}' },
     { key: 'emptyFirst', state: 'empty', css: '#empty{display:none!important}' },
