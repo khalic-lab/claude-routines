@@ -128,6 +128,9 @@ trigger's id, cron, and full `session_context`.
   `tools/feedback/fold.py` (bridge-side). Spec suite: `python3 -m unittest discover -s tools/tests`
   — run it before committing changes to any of these. Details: ARCHITECTURE.md §1.2 + the
   2026-07-07 SPIKE.
+- Live feed (2026-12-29, first version, News only): `tools/local/live.py` writes and updates one entry per story every
+  hour with Mistral 5 Flash; the bridge carries it to `_data/live.json`; page `/live/` (`_layouts/live.html`,
+  `assets/js/live.js`, checked by `tools/verify/live.mjs`). ARCHITECTURE.md §1.3b.
 - Local lane (2026-12-28; LIVE for News, models hosted on OpenRouter since 2026-12-29, alerts in `tools/health/lane.py`): `tools/local/` + `sources/feeds.yml` — hourly launchd job on the Mac that settles
   whether an RSS item is new (mechanical → local embeddings → resident model). Reads the index, writes only its own
   SQLite file outside the repo; no writer depends on it. Runbook: ARCHITECTURE.md §1.3b.

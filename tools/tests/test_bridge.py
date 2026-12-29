@@ -247,6 +247,29 @@ class TickTest(unittest.TestCase):
         self.assertIsNone(self._on_main("index/desk/news.json"))
         self.assertIsNone(self._on_main("index/desk/science.json"))
 
+    def _live(self, text, age_minutes=0):
+        folder = os.path.join(self.tmp, "lane", "live")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, "news.json")
+        with open(path, "w") as fh:
+            fh.write(text)
+        when = time.time() - 60 * age_minutes
+        os.utime(path, (when, when))
+
+    def test_the_live_feed_reaches_main_when_it_is_fresh_and_whole(self):
+        for text, age in (('{"built": "2026-12-28T10:17:00Z", "days": []}', 200), ('{"built": "2026-12-2', 0)):
+            self._live(text, age)
+            self.assertEqual(self._tick(), 0)
+            self.assertIsNone(self._on_main("_data/live.json"))
+        self._live('{"built": "2026-12-28T10:17:00Z", "days": []}')
+        self.assertEqual(self._tick(BRIDGE_QUIET="1"), 0)
+        self.assertIn('"days"', self._on_main("_data/live.json"))
+        log = subprocess.run(["git", "-C", self.origin, "log", "--format=%s", "main"], capture_output=True, text=True).stdout
+        self.assertIn("+ live feed", log.splitlines()[0])
+        self.assertEqual(self._tick(), 0)
+        self.assertEqual(log, subprocess.run(["git", "-C", self.origin, "log", "--format=%s", "main"],
+                                             capture_output=True, text=True).stdout, "nothing new, no commit")
+
     def test_pull_failure_streak_alerts_once_then_recovers(self):
         self._break_origin()
         for _ in range(7):

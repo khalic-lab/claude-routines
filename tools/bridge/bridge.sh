@@ -398,6 +398,17 @@ if [ -d "$DESK_DIR" ]; then
   done < <(find "$DESK_DIR" -maxdepth 1 -name '*.json' -mmin -150)
 fi
 
+# The live feed (2026-12-29): the lane writes its page's data every hour (tools/local/live.py) and this
+# tick carries it to main. Same rules as the sheets: fresh and readable, or it stays home.
+LIVE_FILE="${LANE_DIR:-/usr/local/src/claude-routines-local}/live/news.json"
+if [ -n "$(find "$LIVE_FILE" -mmin -150 2>/dev/null)" ]; then
+  if jq -e '.built and .days' "$LIVE_FILE" >/dev/null 2>&1; then
+    { mkdir -p _data && cp "$LIVE_FILE" _data/live.json; } || echo "WARN: live feed not copied (non-fatal)" >&2
+  else
+    echo "WARN: $LIVE_FILE is not readable, skipped" >&2
+  fi
+fi
+
 shopt -s nullglob
 stubs=( pending-notifications/*.json )
 shopt -u nullglob
@@ -463,14 +474,18 @@ git add index/usage/ 2>/dev/null || true
 git add index/desk/ 2>/dev/null || true
 fb_staged=0
 git diff --cached --quiet -- feedback/ proposals/ index/ledger/ sources/ index/admin/ index/usage/ || fb_staged=1
+git add _data/live.json 2>/dev/null || true
 desk_staged=0
 git diff --cached --quiet -- index/desk/ || desk_staged=1
+live_staged=0
+git diff --cached --quiet -- _data/live.json || live_staged=1
 
-if [ "${tracked_drained:-0}" -gt 0 ] || [ "${fb_staged:-0}" -eq 1 ] || [ "$desk_staged" -eq 1 ]; then
+if [ "${tracked_drained:-0}" -gt 0 ] || [ "${fb_staged:-0}" -eq 1 ] || [ "$desk_staged" -eq 1 ] || [ "$live_staged" -eq 1 ]; then
   msg="Drained $tracked_drained notification(s)"
   if [ "$fb_staged" -eq 1 ]; then msg="$msg + reader feedback"; fi
   if ! git diff --cached --quiet -- index/admin/; then msg="$msg + admin actions"; fi
   if [ "$desk_staged" -eq 1 ]; then msg="$msg + desk sheet"; fi
+  if [ "$live_staged" -eq 1 ]; then msg="$msg + live feed"; fi
   git -c user.email=bridge@khalic-lab -c user.name="Bridge" -c commit.gpgsign=false \
     commit -q -m "$msg"
 fi

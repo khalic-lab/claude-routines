@@ -44,6 +44,17 @@ def _domain(feeds, r):
     return r["domain"] or feeds.get(r["feed"], {}).get("domain") or r["feed"]
 
 
+def became(conn, stories):
+    """{item: the published story made from it}. A published story is usually made from an item here, which was
+    `new` when it came."""
+    by_key = {}
+    for s in stories:
+        for k in mech.identity_keys(s["title"], s["summary"], s["url"]):
+            if k.startswith(SURE_KEYS):
+                by_key[k] = s["ref"]
+    return {"i:%d" % r["item"]: by_key[r["key"]] for r in conn.execute("SELECT key, item FROM item_keys") if r["key"] in by_key}
+
+
 def gather(conn, feeds, stories, slug, since):
     """The desk's stories first seen in the window, those in most outlets first, each with its marks.
 
@@ -52,20 +63,11 @@ def gather(conn, feeds, stories, slug, since):
     are listed too, marked as not checked."""
     original = lane.originals(conn)
     published = {s["ref"]: s for s in stories}
-    # A published story is usually made from an item here, which was `new` when it came.
-    by_key = {}
-    for s in stories:
-        for k in mech.identity_keys(s["title"], s["summary"], s["url"]):
-            if k.startswith(SURE_KEYS):
-                by_key[k] = s["ref"]
-    became = {}
-    for r in conn.execute("SELECT key, item FROM item_keys"):
-        if r["key"] in by_key:
-            became["i:%d" % r["item"]] = by_key[r["key"]]
+    printed = became(conn, stories)
 
     def home(ref):
         first = original(ref)
-        return became.get(ref) or became.get(first) or first
+        return printed.get(ref) or printed.get(first) or first
 
     rows = {"i:%d" % r["id"]: r for r in conn.execute("SELECT * FROM items")}
     groups = {}

@@ -12,7 +12,7 @@ first seen), `same` (already reported), `development` (a further step in a known
 An item the models could not be asked about stays open for a later tick, and the desk sheet lists it as
 unjudged: the lane never drops an item silently. With `tick --openrouter` both models are hosted
 (openrouter.py) and the Mac's own only stand in, within --model-hours. It writes its own state file, a log line and, with `tick --desk`, the desk sheets the writers
-read (desk_sheet.py); nothing in the repository.
+read (desk_sheet.py) and, with `tick --live`, the live feed (live.py); nothing in the repository.
 
 Design and contracts: docs/PLAN-2026-12-28-local-first-phases.md.
 """
@@ -624,6 +624,33 @@ def run_tick(conn, a, feeds, now, client=None):
     return engine
 
 
+def run_live(conn, feeds, now, client, path, repo):
+    """Take what this tick settled into the live feed and write its page data. Its trouble is its own: the
+    lane's work is done and saved by then."""
+    import live
+    calls, usd, why = client.calls, client.usd, None
+    try:
+        if not client.ready()[0]:
+            why = client.why
+        elif client.month_usd + client.usd >= openrouter.MONTH_CAP - live.RESERVE:
+            why = "the month's budget is spent but for the $%.0f kept to sort the news" % live.RESERVE
+        never, reduce = live.weights(repo)
+        became = live.desk_sheet.became(conn, published_stories(repo, now))
+        if not why:
+            got = live.step(conn, feeds, now, client, never=never, reduce=reduce, became=became)
+            log("live: %(new)d new, %(major)d moved, %(minor)d with a detail, %(none)d unchanged, %(left)d left out,"
+                " %(failed)d failed" % got)
+        live.save(conn, feeds, now, path, never, became)
+    except Exception as exc:                # whatever it is, it costs the live feed one hour
+        conn.rollback()
+        why = "%s: %s" % (type(exc).__name__, str(exc)[:140])
+    if why:
+        log("  live feed: %s" % why)
+    lane_health.add_spend(conn, now, client.calls - calls, client.usd - usd)
+    lane_health.note(conn, "live", why, now)
+    conn.commit()
+
+
 def cmd_tick(a):
     os.makedirs(os.path.dirname(os.path.abspath(a.db)), exist_ok=True)
     with open(a.db + ".lock", "w") as lock:
@@ -646,6 +673,8 @@ def cmd_tick(a):
             if a.desk:
                 import desk_sheet
                 desk_sheet.write_due(conn, a.repo, feeds, now, a.desk)
+            if a.live and client:
+                run_live(conn, feeds, now, client, a.live, a.repo)
             if a.status:
                 lane_health.write(conn, a.status, now, engine, openrouter.MONTH_CAP if client else None)
         finally:
@@ -697,6 +726,7 @@ def main(argv=None):
     one.add_argument("--model-hours", metavar="FROM-TO", help="use the Mac's own two models only in these local"
                      " hours, such as 1-6 (default: always)")
     one.add_argument("--openrouter", action="store_true", help="use the hosted models; the Mac's stand in, in their hours")
+    one.add_argument("--live", metavar="FILE", help="keep the live feed, and write its page's data there (needs --openrouter)")
     one.add_argument("--status", metavar="FILE", help="write the job's health there (tools/health/lane.py reads it)")
     one.set_defaults(fn=cmd_tick)
     sub.add_parser("status", help="what the state file holds").set_defaults(fn=cmd_status)

@@ -8,6 +8,7 @@ again. The keys of a "works again" message start with "-".
     stopped   no finished tick for 3 hours and none begun in the last one, seen on two runs in a row (after
               sleep the job needs a moment)
     models    the hosted models unusable for 2 hours; at once when the budget is spent or the account refused
+    live      the live feed not written for 3 hours, unless the models are the reason
     feed:X    a feed without a good read for 3 days
     spend     80% of the month's budget used, once a month
 
@@ -21,6 +22,7 @@ import sys
 
 STOPPED = dt.timedelta(hours=3)
 MODELS = dt.timedelta(hours=2)
+LIVE = dt.timedelta(hours=3)
 FEED = dt.timedelta(days=3)
 SPEND = 0.8
 WORKING = dt.timedelta(hours=1)
@@ -58,8 +60,12 @@ def problems(status, now):
         if t["kind"] == "models" and (age >= MODELS or "budget" in t["detail"] or "refused the account" in t["detail"]
                                       or "no OpenRouter key" in t["detail"]):
             out["models"] = t["detail"]
+        elif t["kind"] == "live":                           # None: not over, and nothing to tell yet
+            out["live"] = t["detail"] if age >= LIVE else None
         elif t["kind"].startswith("feed:") and age >= FEED:
             out[t["kind"]] = t["detail"]
+    if any(t["kind"] == "models" for t in status.get("trouble", [])):
+        out.update({"live": None} if "live" in out else {})     # one cause, one message
     if status.get("month_cap") and status.get("month_usd", 0) >= SPEND * status["month_cap"]:
         out["spend:" + status["at"][:7]] = "$%.2f of $%.0f" % (status["month_usd"], status["month_cap"])
     return out
@@ -75,6 +81,9 @@ def messages(found, sent, seen_before):
     if "models" in found and "models" not in sent:
         out.append((["models"], "News feeds: the hosted models are not available",
                     "%s. New stories wait; the Mac sorts them between 01:00 and 06:00." % found["models"]))
+    if found.get("live") and "live" not in sent:
+        out.append((["live"], "Live feed: nothing written for 3 hours",
+                    "%s. The page keeps what it has; the editions are not affected." % found["live"]))
     feeds = sorted(k for k in found if k.startswith("feed:") and k not in sent)
     if feeds:
         out.append((feeds, "News feeds: %d source%s silent for 3 days" % (len(feeds), "s" * (len(feeds) > 1)),
@@ -85,7 +94,7 @@ def messages(found, sent, seen_before):
                         "%s. At the limit the hosted models stop and the Mac takes over at night." % found[k]))
     if "stopped" not in found:
         over = sorted(k for k in sent if k not in found and not k.startswith("spend:"))
-        names = {"stopped": "the hourly job", "models": "the hosted models"}
+        names = {"stopped": "the hourly job", "models": "the hosted models", "live": "the live feed"}
         if over:
             out.append((["-" + k for k in over], "News feeds: working again",
                         ", ".join(names.get(k, k[5:]) for k in over)))

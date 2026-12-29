@@ -20,4 +20,4 @@ exec >> "$LOG_FILE" 2>&1
 FEEDS="$DIR/data/sources/feeds.yml"
 [ -f "$FEEDS" ] || FEEDS="$DIR/code/sources/feeds.yml"
 exec python3 "$DIR/code/tools/local/lane.py" --repo "$DIR/data" --feeds "$FEEDS" tick --refresh --desk "$DIR/desk" --status "$DIR/status.json" \
-  --openrouter --model-hours 1-6
+  --live "$DIR/live/news.json" --openrouter --model-hours 1-6

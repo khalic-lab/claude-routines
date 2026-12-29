@@ -1,0 +1,91 @@
+---
+layout: default
+css: [reset, base, prose, live, utilities, state]
+js: [live, state]
+body_class: live
+---
+{%- comment -%}
+  THE LIVE FEED (first version, News only, 2026-12-29). One entry per story, kept current. This page
+  decides nothing: tools/local/live.py chooses, writes, orders and dates everything in _data/live.json,
+  and Liquid prints it. Without script every entry is open. With it, assets/js/live.js closes what the
+  reader has already been through and says where they stopped, so the page has an end.
+{%- endcomment -%}
+{%- assign live = site.data.live -%}
+<div class="shell">
+  <header class="site-head">
+    <a class="site-name" href="{{ '/' | relative_url }}">{{ site.title | escape }}</a>
+    <nav class="site-nav" aria-label="Site">
+      <a href="{{ '/' | relative_url }}">Front page</a>
+    </nav>
+  </header>
+  <main id="main">
+    <header class="live-head">
+      <h1 class="live-head__title">Live</h1>
+      {%- if live.count and live.count > 0 %}
+      <p class="live-head__note">Last change: <time datetime="{{ live.changed }}">{{ live.changed_text }}</time></p>
+      <p class="live-head__news needs-js" data-news role="status"></p>
+      {%- else %}
+      <p class="live-head__note">Nothing here yet.</p>
+      {%- endif %}
+    </header>
+    {%- for day in live.days %}
+    <section class="live-day" aria-labelledby="d-{{ day.date }}">
+      <h2 class="live-day__name" id="d-{{ day.date }}"><time datetime="{{ day.date }}">{{ day.label }}</time></h2>
+      {%- for e in day.entries %}
+      <article class="entry entry--{{ e.grade }}" id="{{ e.id }}" data-moved="{{ e.moved }}" aria-labelledby="h-{{ e.id }}">
+        <details open>
+          <summary>
+            <span class="entry__time"><time datetime="{{ e.moved }}">{{ e.time }}</time>{% if e.opened %} <b class="entry__tag">Updated</b>{% endif %}</span>
+            <h3 class="entry__title" id="h-{{ e.id }}">{{ e.title | escape }}</h3>
+          </summary>
+          <div class="entry__text">
+            {%- for u in e.updates %}
+            {%- if forloop.index == 1 %}
+            <p class="entry__up"><b>New at {{ u.time }}{% if u.day %}, {{ u.day }}{% endif %}.</b> {{ u.text }}</p>
+            {%- endif %}
+            {%- endfor %}
+            {%- for para in e.body %}
+            <p>{{ para }}</p>
+            {%- endfor %}
+            {%- if e.why != "" %}
+            <p class="entry__why"><b>Why it matters</b> {{ e.why }}</p>
+            {%- endif %}
+            {%- if e.unknown != "" %}
+            <p class="entry__unknown"><b>Not settled</b> {{ e.unknown }}</p>
+            {%- endif %}
+            {%- if e.updates.size > 1 %}
+            <details class="entry__log">
+              <summary>Earlier updates ({{ e.updates.size | minus: 1 }})</summary>
+              <ol role="list">
+                {%- for u in e.updates offset: 1 %}
+                <li><b>{{ u.time }}{% if u.day %}, {{ u.day }}{% endif %}</b> {{ u.text }}</li>
+                {%- endfor %}
+              </ol>
+            </details>
+            {%- endif %}
+            <p class="entry__src">{% if e.opened %}First written {{ e.opened }}. {% endif %}Sources: {% for s in e.sources %}{% if s.url != "" %}<a href="{{ s.url | escape }}" target="_blank" rel="noopener noreferrer">{{ s.domain | escape }}</a>{% else %}{{ s.domain | escape }}{% endif %} <span aria-hidden="true">{{ s.n }}</span>{% unless forloop.last %}, {% endunless %}{% endfor %}.{% if e.also.size > 0 %} Also reported by {{ e.also | join: ", " | escape }}.{% endif %}</p>
+          </div>
+        </details>
+      </article>
+      {%- endfor %}
+    </section>
+    {%- endfor %}
+    {%- if live.count and live.count > 0 %}
+    <p class="live-end" data-end>That is all of it: {{ live.count }} stories from the last three days.</p>
+    {%- endif %}
+    {%- if live.left_out.size > 0 %}
+    <details class="live-left">
+      <summary>Not written up: {{ live.left_out.size }} headlines from the last 24 hours</summary>
+      <ul role="list">
+        {%- for h in live.left_out %}
+        <li>{% if h.url != "" %}<a href="{{ h.url | escape }}" lang="{{ h.lang }}" target="_blank" rel="noopener noreferrer">{{ h.title | escape }}</a>{% else %}<b lang="{{ h.lang }}">{{ h.title | escape }}</b>{% endif %} <span>{{ h.domain | escape }}</span></li>
+        {%- endfor %}
+      </ul>
+    </details>
+    {%- endif %}
+  </main>
+  <footer class="site-foot">
+    {% include colophon.html %}
+  </footer>
+</div>
+<script type="module" src="{{ '/assets/js/live.js' | relative_url }}?v={{ site.time | date: '%s' }}"></script>

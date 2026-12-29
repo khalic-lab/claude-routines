@@ -921,6 +921,7 @@
 | Missing-story alert state | `index/alerts/{sha1(key)[:16]}.json` (site-excluded) | `{key: "warn\|parity\|<edition>\|<story>", edition}` — one file per problem already alerted; pruned after 30 days | `publish.py` (after the feed step) → `publish.py` dedupe |
 | Watch registry | `watches.yml` | `[{id, query, match_when, cooldown_days, last_fired}]` | user + Watch (writes `last_fired`) |
 | Local lane state (shadow) | `~/Library/Application Support/claude-routines/lane.db` (SQLite; Mac only, not in git) | `feeds, seen, items, item_keys, vectors, decisions` — schema in `tools/local/state.py`; 60 days | `tools/local/lane.py tick` → `lane.py report` |
+| Live feed | `live_entries`, `live_items` in `lane.db`; its page data `_data/live.json` | `{built, changed, changed_text, count, days: [{date, label, entries}], left_out}`, ready to print (`live.view`) | `lane.py tick --live` → bridge → `_layouts/live.html` |
 | Local lane feeds | `sources/feeds.yml` | `{name: {url, domain, lang, streams, window_hours?, enabled?, note?}}` | user → `lane.py` |
 | Bridge config | `/usr/local/src/news-brief-ntfy-bridge/.env` | `NTFY_TOPIC, NTFY_SERVER, REPO, FEEDBACK_WORKER_URL, FEEDBACK_TOKEN` | bridge.sh |
 | Bridge state | `/usr/local/src/news-brief-ntfy-bridge/.{pull,freshness}-fail-count`, `.{pull,freshness}-alerted`, `.freshness-alerted.json` | failure streaks of the pull and of the edition check, and whether their alert reached ntfy; editions whose alert ntfy accepted (pruned at 14 days) | bridge.sh (source: `tools/bridge/bridge.sh`) |
@@ -935,7 +936,7 @@
 | Evaluator metrics | `_data/health.json` | `{week, streams, feedback, sources, continuity}` | `tools/evaluator/metrics.py` (evaluator fire start) → Evaluator |
 | Machine proposals | `proposals/{name}-{date}.json` | `[{id, dimension, target, change, evidence, applied, applied_by?}]` | Evaluator emits → human/auto applies + stamps → next Evaluator verifies |
 | Read state (sync) | Cloudflare KV `readstate:{reader}` (not in repo) | `{sid: {ts, v: 0\|1}}` LWW tombstone map (`st-` ids only); client shadow `syncState:v1` + paint source `homeRead:v1` in localStorage | homepage JS (`assets/js/sync.js`) ↔ feedback-sink Worker (passkey session) |
-| Reader state (local only) | browser localStorage | `homeRead:v1` `{sid: ms}`, `topicPrefs:v1` `{topics, rs, ts}` (roamed via `/prefs`), `syncSession:v1` `{token, reader, at}`; sessionStorage `homeOg:v2:<url>`. Retired, never reuse: `siteKey`, `homeOg:v1:`, `autoPreview:v2:`, `homeUnread:v1` | `assets/js/store.js` (45-day prune) |
+| Reader state (local only) | browser localStorage | `homeRead:v1` `{sid: ms}`, `topicPrefs:v1` `{topics, rs, ts}` (roamed via `/prefs`), `syncSession:v1` `{token, reader, at}`; sessionStorage `homeOg:v2:<url>`. `liveSeen:v1` `"<ISO time>"` (the newest live entry the reader has been through; `assets/js/live.js`). Retired, never reuse: `siteKey`, `homeOg:v1:`, `autoPreview:v2:`, `homeUnread:v1` | `assets/js/store.js` (45-day prune) |
 | Institutions ledger | `sources/institutions.yml` | `meta.synced_editions` + `aliases:` + per-institution `{class, status, streams, first_seen, last_cited, citations, lifecycle}` | writer bylines → Step C `affiliations` → `institutions.py sync` (Step C.25c); class + aliases hand-curated |
 | Passkey auth | Cloudflare KV `cred:{id}` / `session:{token}` / `chal:{kind}:{c}` (not in repo) | credential pubkey+counter; 90d rolling sessions; single-use challenges TTL 300s | feedback-sink `/auth/*` (registration invite-gated by `INVITE_TOKEN` secret) |
 | Spec suite | `tools/tests/` (stdlib unittest + fixtures) | 775 tests, OK, 1 skip (2026-09-25; the old environment-dependent PyYAML/clock failures are gone). Site checks: `test_frontend_static`, `test_liquid_balance`, `test_admin_harness`, `test_feed_views`; browser checks live in `tools/verify/`: store invariants, fold, registry, institutions, affiliations + prompt-mirror drift, lint, metrics (+ computed briefs dimensions), dedup convergence, post-derived prose, reconcile, dual-write byte-identity goldens, fetch wrapper, computed footer, publish orchestrator + missing-story alert, watch gate, linkcheck (+ Weekend recap), reading surface, plane (bake artifact roundtrip, cosine/groupbys, entities + blank-headline record path, thread enrichment) | dev/CI-less drift guard (`python3 -m unittest discover -s tools/tests`); worker smokes run separately (`node tools/feedback-sink/test/smoke.mjs` 46 checks, `node tools/embed-proxy/test/smoke.mjs` 23 checks) |
@@ -963,14 +964,14 @@ the site's topics, from the feed's entry or from the model.
 **Models and hours.** Both models are hosted on OpenRouter since 2026-12-29 (`tools/local/openrouter.py`): `qwen/qwen4-35b-a3b`
 for the questions and `qwen/qwen3-embedding-4b` for similarity, about $1 to $3 a month. The job sends nothing more once a
 month has cost $5. It reads the key from opencode's file on the Mac at run time. When the hosted models fail, new stories
-wait, and between 01:00 and 06:00 (`--model-hours` in `run.sh`) the Mac's own two models settle them. They never run
+wait (the live feed waits with them), and between 01:00 and 06:00 (`--model-hours` in `run.sh`) the Mac's own two models settle them. They never run
 during the owner's day. News runs at 05:30; the bridge carries its sheet at 04:25, 04:55 and 05:25 without notifying
 anybody, and the News notification goes out at 07:00.
 
 **Alerts.** Each tick writes `status.json` next to the installed code: when it ran, the month's cost, and every problem
 with the date it began. The bridge reads it with `tools/health/lane.py` and sends one ntfy message per problem, and one
 when it is over: no finished tick for 3 hours, hosted models gone for 2 hours (at once when the account is refused or the
-budget is spent), a source silent for 3 days, 80% of the budget used. Late editions are `tools/health/freshness.py`.
+budget is spent), the live feed not written for 3 hours, a source silent for 3 days, 80% of the budget used. Late editions are `tools/health/freshness.py`.
 None of this runs when the Mac is off, so ntfy itself holds a scheduled "nothing heard from your Mac" message, which the
 bridge pushes further into the future about once an hour: it arrives after about three hours of silence, or at 08:30
 when that would be late in the evening.
@@ -982,6 +983,33 @@ The bridge commits it to main as `index/desk/<slug>.json`. The writer reads it f
 `show`, and fetches only what it does not cover. A sheet that is missing or older than six hours changes nothing: the
 edition works from its source plan. arXiv is not in the sheets. The dedup check of §1.3 still decides what is a repeat.
 Design and measurements: `docs/PLAN-2026-12-28-local-first-phases.md`.
+
+**The live feed** (first version, 2026-12-29, News only; page `/live/`, linked from nowhere yet). `tick --live` runs
+`tools/local/live.py` after the sorting: one entry per story, written when the story comes in and kept current after
+that. `mistralai/mistral-5-flash` (the owner's choice) answers five questions:
+
+1. *choose*: how much each new story matters, 0 to 3, and whether it belongs to an entry already there;
+2. *settle*: all that matter in one view: which are one story, and which make the day (28 new entries in 24 hours, then 2 an
+   hour; a 3 always gets in; Switzerland first at equal weight);
+3. *write*: the entry, from up to four of its articles read on the Mac;
+4. *update*: whether later reports change nothing, add a detail (`minor`), or move the story (`major`: the entry goes to the top);
+5. *proof*: for each sentence of a new or changed entry, the passage it rests on, copied word for word, and what is wrong
+   with it: the speaker, the day, the scope, a missing denial. The writer then corrects those points.
+
+Code checks each answer before it counts: every sentence cites a source that exists, every number and every copied passage
+is in a source, the length fits. A refused answer is asked for once more with the reason. A story that fails three passes
+stays a headline, and so does one still waiting: what is in no entry is listed at the foot of the page for a day. An entry
+leaves the page after 72 hours without a change.
+
+A pass takes at most 15 minutes and stops at the first failure of the service; the rest waits for the next hour. The desk
+sheet is written before it. The writer stops when $1 of the month's budget is left, which is kept for the sorting. The
+bridge commits the page's data as `_data/live.json`; control characters are taken out first, because one of them would stop
+the build of the whole site. `assets/js/live.js` closes what the reader has already been through, so a visit has an end.
+The editions do not depend on any of this.
+
+Measured on 28 December, on 20 entries read against their sources: 5 misled the reader without question 5, and in the next
+round 7 of about 169 sentences were wrong, 3 of them titles. The rules were tightened on those points afterwards. Cost:
+about $0.15 a day, more than half of it for question 5 and the corrections.
 
 | To | Run |
 |---|---|
