@@ -923,10 +923,11 @@ def _left(conn, feeds, now, became):
 
 
 def view(conn, feeds, now, never=(), became=()):
-    """What the page shows, ready to print: entries by the day they last moved, newest first, and the
-    headlines of the last day that were not written up."""
+    """What the page shows, ready to print: entries by the day they last moved, newest first, those of one
+    hour by weight and then by the number of outlets, and the headlines of the last day that were not written up."""
     conn.executescript(SCHEMA)
-    entries = sorted(_entries(conn, now - SHOWN).values(), key=lambda e: (e["moved"], e["grade"], e["id"]), reverse=True)
+    entries = sorted(_entries(conn, now - SHOWN).values(), key=lambda e: (e["moved"], e["grade"], len(e["outlets"]), e["id"]),
+                     reverse=True)
     days = []
     for e in entries:
         date = _when(e["moved"]).date()
