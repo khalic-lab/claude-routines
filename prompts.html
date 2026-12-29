@@ -11,7 +11,6 @@ read — <code>${FETCH_PROXY_TOKEN}</code> is a placeholder the runtime fills, n
 {% capture p_aiml %}{% include_relative routines/ai-ml.md %}{% endcapture %}
 {% capture p_science %}{% include_relative routines/science.md %}{% endcapture %}
 {% capture p_weekend %}{% include_relative routines/weekend.md %}{% endcapture %}
-{% capture p_sports %}{% include_relative routines/sports.md %}{% endcapture %}
 {% capture p_eval %}{% include_relative routines/weekly-evaluator.md %}{% endcapture %}
 {%- comment -%} each doc's headings shift one level down (h1 -> h2, h2 -> h3, h3 -> h4): the page keeps its one h1, the title {%- endcomment -%}
 
@@ -30,10 +29,6 @@ read — <code>${FETCH_PROXY_TOKEN}</code> is a placeholder the runtime fills, n
 <details class="prm">
   <summary><strong>Weekend</strong><span>Sat</span></summary>
   <div class="prm-doc">{{ p_weekend | markdownify | replace: "<h3", "<h4" | replace: "</h3>", "</h4>" | replace: "<h2", "<h3" | replace: "</h2>", "</h3>" | replace: "<h1", "<h2" | replace: "</h1>", "</h2>" }}</div>
-</details>
-<details class="prm">
-  <summary><strong>Sports</strong><span>Mon</span></summary>
-  <div class="prm-doc">{{ p_sports | markdownify | replace: "<h3", "<h4" | replace: "</h3>", "</h4>" | replace: "<h2", "<h3" | replace: "</h2>", "</h3>" | replace: "<h1", "<h2" | replace: "</h1>", "</h2>" }}</div>
 </details>
 <details class="prm">
   <summary><strong>Evaluator</strong><span>Sun</span></summary>

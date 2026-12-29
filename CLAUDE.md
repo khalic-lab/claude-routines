@@ -79,16 +79,17 @@ trigger's id, cron, and full `session_context`.
   - AI/ML (Tue+Fri midday) — `trig_01QVL6eSmHTUrmnSLHrpNN9Q`
   - Science (weekly Wed; ex–Cyber+Papers, security dropped) — `trig_01YLiCr5YJ2XNh2QyPbkyzQP`
   - Weekend Deep Read (Sat) — `trig_01XKzge4DxP6wTjLwtkoYeqj`
-  - Sports (weekly Mon; Swiss + global majors; added 2026-07-17) — `trig_01PfmuHXkgjhZREW6XfztZrb`
   - Weekly Evaluator (Sun) — `trig_01F5npsKTQTLKekAZ5BczKtG`
   - Watch (topic poll) — `trig_01FgrFMfsreu597nKUXEEQMt`
   - (Markets — `trig_01GBugAS5qw88yQK3tv8kKWx` — **removed 2026-06-18**; trigger left disabled
     server-side, all market content dropped from the pipeline. Do not revive without re-adding the
     snapshot machinery in `dedup.py`.)
+  - (Sports — `trig_01PfmuHXkgjhZREW6XfztZrb` — **removed 2026-12-29**; trigger left disabled server-side, old posts kept.
+    Rafael wants no sport anywhere: the News prompt and the live feed leave it out too.)
 - ntfy delivery is configured in the local bridge `.env` (`/usr/local/src/news-brief-ntfy-bridge/.env`).
 
 ## Layout
-- Briefs: `_posts/{YYYY-MM-DD}-{slug}.md`; slugs `news`, `ai-ml`, `science`, `weekend`, `sports`,
+- Briefs: `_posts/{YYYY-MM-DD}-{slug}.md`; slugs `news`, `ai-ml`, `science`, `weekend`,
   `evaluator`. (Old `overview`/`cyber-papers` slugs retired 2026-06-29; their posts kept as archive.
   Legacy top-level `briefs/` deleted 2026-07-03 — recoverable from git history.)
   **Since 2026-07-18 the files are data-only**: `_config.yml` unpublishes all post pages (the

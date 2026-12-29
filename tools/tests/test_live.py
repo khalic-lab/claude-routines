@@ -38,7 +38,7 @@ class LiveCase(LaneCase):
         super().setUp()
         self.feeds = {"a": {"url": "https://a.org/rss", "domain": "a.org", "lang": "en", "streams": ["news"]},
                       "b": {"url": "https://b.org/rss", "domain": "b.org", "lang": "de", "streams": ["news"]},
-                      "s": {"url": "https://s.org/rss", "domain": "s.org", "lang": "en", "streams": ["sports"]}}
+                      "s": {"url": "https://s.org/rss", "domain": "s.org", "lang": "en", "streams": ["science"]}}
         self.grades, self.entry_of, self.with_, self.same, self.keep = {}, {}, {}, [], None
         self.first, self.update, self.questions, self.down = {}, {}, [], {}
         self.proof, self.texts = [], {}
@@ -216,6 +216,47 @@ class ChoosingTest(LiveCase):
 
     def test_so_is_a_sports_result_everybody_carries(self):
         self.assertEqual(self.wide(live.WIDE, "switzerland,sports"), 0)
+
+    def labelled(self, topics, outlets=1, match=None):
+        """One story, its first report labelled, its copies not: (entries, headlines, questions)."""
+        self.setUp()
+        self.big("Match", outlets)
+        self.conn.execute("UPDATE items SET topics=CASE status WHEN 'new' THEN ? END", (topics,))
+        if match:
+            self.conn.execute("UPDATE items SET match=? WHERE status='new'", (match,))
+        self.pass_()
+        return len(self.entries()), len(self.left()), len(self.put("choose"))
+
+    def test_sport_is_left_out_altogether(self):
+        for topics in ("sports", "sports,switzerland", "switzerland,sports"):
+            self.assertEqual(self.labelled(topics), (0, 0, 0), topics)
+        self.assertEqual(self.labelled(None, match="s:2026-12-28-sports-x"), (0, 0, 0))
+
+    def test_what_is_more_than_sport_stays(self):
+        for topics in ("security,sports", "sports,world", "switzerland", None):
+            self.assertEqual(self.labelled(topics), (1, 0, 1), topics)
+        self.assertEqual(self.labelled("sports", outlets=live.WIDE), (1, 0, 1), "many outlets: the model has a look")
+        self.assertEqual(self.labelled("sports", outlets=live.WIDE - 1), (0, 0, 0))
+
+    def test_sport_the_model_refuses_is_no_headline_either(self):
+        self.setUp()
+        self.big("Match", live.WIDE)
+        self.conn.execute("UPDATE items SET topics='sports'")
+        self.grades = {"Match%d" % i: 0 for i in range(live.WIDE)}
+        self.pass_()
+        self.assertEqual((self.entries(), self.left(), len(self.put("choose"))), ([], [], 1))
+
+    def test_an_entry_that_is_there_is_still_updated(self):
+        self.hour({"a": ok(entry("Base", "https://a.org/1", hours_ago(2)))})
+        self.near["Later"], self.labels[("Base", "Later")] = 0.9, "development"
+        self.update["Later"] = {"change": "none"}
+        self.tick({"b": ok(entry("Later", "https://b.org/9", NOW))}, later(1))
+        self.conn.execute("UPDATE items SET topics='sports'")
+        self.assertEqual(self.pass_(later(1))["none"], 1)
+
+    def test_no_entry_is_filed_under_sport(self):
+        rows = [{"topics": "security,sports"}, {"topics": None}, {"topics": "sports,switzerland"}]
+        self.assertEqual(live._topics(rows), ["security", "switzerland"])
 
     def test_joined_stories_that_do_not_matter_are_all_done_with(self):
         self.with_, self.grades = {"Markets": 1}, {"Strike": 1, "Markets": 0}

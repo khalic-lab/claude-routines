@@ -42,7 +42,7 @@ const feed = JSON.parse(fs.readFileSync(path.join(REPO, '_data/homefeed.json'), 
 const board = feed.board;
 const byStream = {};
 for (const f of fs.readdirSync(path.join(REPO, '_posts'))) {
-  const m = f.match(/^(\d{4}-\d\d-\d\d)-(news|ai-ml|science|weekend|sports)\.md$/);
+  const m = f.match(/^(\d{4}-\d\d-\d\d)-(news|ai-ml|science|weekend)\.md$/);
   if (m) (byStream[m[2]] ||= []).push(m[1]);
 }
 for (const s in byStream) byStream[s].sort();

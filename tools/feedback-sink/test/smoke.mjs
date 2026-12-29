@@ -685,12 +685,12 @@ await kv.put(`session:${ADMTOK}`, JSON.stringify({ reader: "rafael", created: Da
   const badField = await worker.fetch(req("/admin/actions", { method: "POST", headers: ADM, body: { type: "set", domain: "c.example", field: "banana", value: "x" } }), env);
   const badVal = await worker.fetch(req("/admin/actions", { method: "POST", headers: ADM, body: { type: "set", domain: "c.example", field: "tier", value: "T9" } }), env);
   const demoted = await worker.fetch(req("/admin/actions", { method: "POST", headers: ADM, body: { type: "set", domain: "c.example", field: "status", value: "demoted" } }), env);
-  const streamsSet = await worker.fetch(req("/admin/actions", { method: "POST", headers: ADM, body: { type: "set", domain: "c.example", field: "streams", value: ["news", "sports"] } }), env);
+  const streamsSet = await worker.fetch(req("/admin/actions", { method: "POST", headers: ADM, body: { type: "set", domain: "c.example", field: "streams", value: ["news", "science"] } }), env);
   const streamsBody = await streamsSet.json();
   check(
     "POST /admin/actions set: bad field/value 400, status:demoted ok, streams:[...] ok",
     badField.status === 400 && badVal.status === 400 && demoted.status === 200 &&
-      streamsSet.status === 200 && JSON.stringify(streamsBody.action.value) === JSON.stringify(["news", "sports"]),
+      streamsSet.status === 200 && JSON.stringify(streamsBody.action.value) === JSON.stringify(["news", "science"]),
     JSON.stringify([badField.status, badVal.status, demoted.status, streamsSet.status]),
   );
 }

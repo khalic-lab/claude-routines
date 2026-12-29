@@ -16,7 +16,7 @@ import urllib.error
 
 import judge
 
-# The site's beats. tools/build_stories_feed.py drops a topic it does not know (a test compares them).
+# The site's beats (a test compares them), and `sports`, which is no beat: by that label the live feed leaves sport out.
 TOPICS = ("switzerland", "geopolitics", "politics", "economy", "ai-ml", "science", "health", "security",
           "tech", "sports", "world")
 SUMMARY_CHARS = 500

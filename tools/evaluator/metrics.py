@@ -43,7 +43,7 @@ _MIN_SECTION_CHARS = 200
 
 # --- brief-text dimensions (B/D/F/G/H/K/L), computed so the evaluator reads
 # --- instead of recounting (same principle as A/I since 2026-07-07) ----------
-_WRITER_SLUGS = ("news", "ai-ml", "science", "weekend", "sports")
+_WRITER_SLUGS = ("news", "ai-ml", "science", "weekend")
 _AGGREGATORS = ("news.ycombinator.com", "lobste.rs", "reddit.com", "twitter.com",
                 "x.com", "mastodon.social", "threads.net", "bsky.app")
 _TRACKED_TAGS = ("single-source", "preprint", "vendor PR", "official PR",

@@ -28,7 +28,6 @@
 ║  │  • AI/ML (+ arXiv papers)     0 12 * * 2,5   _posts/{d}-ai-ml.md                 │   ║
 ║  │  • Science (non-AI, weekly)   0 17 * * 3     _posts/{d}-science.md               │   ║
 ║  │  • Weekend Deep Read          30 9 * * 6     _posts/{d}-weekend.md              │   ║
-║  │  • Sports (claude-sonnet-5-6) 0 9 * * 1      _posts/{d}-sports.md                │   ║
 ║  │  WATCH (claude-haiku-5-5)     27 2-22/4 * * * pending-notifications/             │   ║
 ║  │      reads watches.yml → on match writes stub + updates last_fired              │    ║
 ║  │  EVALUATOR (claude-opus-5-6)  30 11 * * 0     _posts/{d}-evaluator.md           │   ║
@@ -280,6 +279,13 @@
 > problem by one state file each under `index/alerts/` (per-file so concurrent desks never
 > rebase-conflict; a pending-file check cannot dedupe because the bridge deletes stubs). Non-fatal,
 > never `--strict-parity`; both files ride the edition commit.
+>
+> **Removed 2026-12-29: the Sports beat** (owner: "remove sports", "from everywhere"). The weekly edition's trigger
+> `trig_01PfmuHXkgjhZREW6XfztZrb` is disabled, not deleted. Gone: the prompt, the desk and its topic in every stream list and in
+> the topics vocabulary, its RSS feed (`feeds/sports.xml`), the 10 sports feeds the lane polled and the 74 sources only that desk
+> used. The News prompt and the live feed (§1.3b) leave sport out, except what is news beyond sport. The old
+> `_posts/*-sports.md` and the ledger stay as history, and nothing shows them. `tools/usage/transcript.py` still knows the slug, to
+> price past runs. Four writers remain, all on `claude-opus-5-6`. Older notes below describe the desk as it was.
 >
 > **Removed 2026-12-29: the AI editorials** (owner: "kill the éditoriales completely"). The desks
 > no longer write an opinion section (Science and Sports "Why it matters", Weekend "Cross-cutting
@@ -1002,6 +1008,11 @@ sets a source apart as another event's, that report is judged again in the next 
 story. A joined report the writer never got to read comes back too. And a story in five outlets (`WIDE`), sports results
 aside, always gets an entry, whatever grade the model gives it.
 
+Sport is left out (2026-12-29). `tools/local/topics.py` keeps the label `sports` for this alone: a story whose reports are
+mostly labelled so (with or without `switzerland`) is neither offered to the model nor listed among the headlines
+(`_sport`). One in five outlets is offered, because a death or a crime can carry the label, and the prompt grades plain
+sport 0. An entry that is already there still gets its updates.
+
 Code checks each answer before it counts: every sentence cites a source that exists, every number and every copied passage
 is in a source, the length fits. A refused answer is asked for once more with the reason. A story that fails three passes
 stays a headline, and so does one still waiting: what is in no entry is listed at the foot of the page for a day. An entry
@@ -1265,8 +1276,8 @@ the stories.
 **The page's views (2026-09-24, `build_views()`).** Every board item gets `edition`
 (`<date>-<stream>`, the `/submit` `brief`) and `period` `{start, end, start_text, end_text, label}`:
 the span that edition reports on, **start = the day after the same desk's previous `_posts/` edition,
-capped at the lookback its routine prompt states** (`PERIOD_CAP_DAYS`: news 1 day; science, weekend,
-sports 7; ai-ml uncapped — "since the last AI/ML edition"; a first-ever edition starts at the cap).
+capped at the lookback its routine prompt states** (`PERIOD_CAP_DAYS`: news 1 day; science and weekend
+7; ai-ml uncapped — "since the last AI/ML edition"; a first-ever edition starts at the cap).
 Not the post footer, whose date−7..date overlaps the previous weekly edition by a day. Stories get
 `tier`/`tier_label`, `hl_dot` (the terminal period, from the headline's own punctuation), `unfurl`
 (image eligible: lead/feature with a url, not arXiv/doi.org), `boot_open` (today's leads open, R33),

@@ -105,7 +105,7 @@ class PublishTest(unittest.TestCase):
         self.assertEqual(stub["tags"], "newspaper")
 
     def test_missing_post_is_fatal(self):
-        rc, out = self._capture(["--slug", "sports", "--date", "2026-07-18",
+        rc, out = self._capture(["--slug", "weekend", "--date", "2026-07-18",
                                  "--root", self.root])
         self.assertEqual(rc, 2)
         self.assertIn("FATAL", out)
@@ -154,9 +154,9 @@ class FrontMatterDerivationTest(unittest.TestCase):
         self.assertIn("# News — %s" % TODAY, text, "the body must survive intact")
 
     def test_generated_stamp_without_colon_in_offset_is_normalized(self):
-        path = self._post("sports", TODAY,
+        path = self._post("weekend", TODAY,
                           "_Generated %sT%s Europe/Zurich._\n\nBody.\n" % (TODAY, GEN_CLOCK_NOCOLON))
-        publish.ensure_front_matter(path, "sports", TODAY, dry_run=False)
+        publish.ensure_front_matter(path, "weekend", TODAY, dry_run=False)
         fm, _ = self._fm(path)
         self.assertIn("date: %s" % GEN_STAMP, fm)
 

@@ -60,7 +60,7 @@ class ManifestTest(unittest.TestCase):
     def test_real_manifest_parses_every_routine(self):
         rows = schedule.load(REPO)
         slugs = [r["slug"] for r in rows]
-        self.assertEqual(slugs, ["news", "ai-ml", "science", "weekend", "sports", "evaluator", None])
+        self.assertEqual(slugs, ["news", "ai-ml", "science", "weekend", "evaluator", None])
         self.assertTrue(all(r["trigger_id"].startswith("trig_") for r in rows))
         self.assertEqual([r["shim"] for r in rows][-1], "no")  # Watch is the inline one
 

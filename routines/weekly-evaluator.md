@@ -1,6 +1,6 @@
 Write the weekly evaluation review for my news brief pipeline and publish it via the git pipeline. Use today's date in Europe/Zurich (the most recent run day = Sunday).
 
-Briefs now live in this repo at `_posts/{YYYY-MM-DD}-{slug}.md` where slug is one of: `news`, `ai-ml`, `science`, `weekend`, `sports`, `evaluator`. No Drive reads anywhere in this prompt.
+Briefs now live in this repo at `_posts/{YYYY-MM-DD}-{slug}.md` where slug is one of: `news`, `ai-ml`, `science`, `weekend`, `evaluator`. No Drive reads anywhere in this prompt.
 
 **What you judge against:** these briefs are the reader's only contact point with news, Reddit included, and exist so they need not doomscroll or compare sources. In the review, answer this in one or two sentences: could they have relied on this week's editions alone? Name any major story that was missed, came late, or could not be understood without opening another page, and any padding that made an edition longer than it needed to be.
 
@@ -29,7 +29,6 @@ Files checked under `_posts/` (all absent for {today-6} to {today}):
 - *-ai-ml.md
 - *-science.md
 - *-weekend.md (most recent)
-- *-sports.md
 
 Likely causes (for human investigation):
 - Writer routines have not yet executed in this window (cron-paused or repeatedly failing).
@@ -47,7 +46,7 @@ Write that to `_posts/{YYYY-MM-DD}-evaluator.md` (body only — front matter is 
 
 Mechanical analysis of the past 7 days of briefs across the current stream lineup plus the most recent weekend brief. Identify drift, source staleness, citation failures, structural problems. Propose specific patches to the six other prompts. The user reviews and applies manually — you do not and cannot modify any routine.
 
-**Stream cadence (new as of 2026-06-29; News moved to midday 2026-07-03 and to 05:30 on 2026-12-29; Sports added 2026-07-17):** News fires daily (every day, 05:30); AI/ML fires twice a week (Tuesday & Friday midday); Science fires once a week (Wednesday afternoon); Weekend fires once a week (Saturday); Sports fires once a week (Monday morning — first-ever run 2026-07-20). This means the evaluator should expect up to 7 News briefs, ~2 AI/ML briefs, ~1 Science brief, 1 Weekend brief, and ~1 Sports brief in any 7-day window. AI/ML appearing only twice and Science/Sports appearing only once is the **expected cadence, not a failure** — Section D (vitality) and the cold-precheck must not penalize it.
+**Stream cadence (new as of 2026-06-29; News moved to midday 2026-07-03 and to 05:30 on 2026-12-29; Sports removed 2026-12-29):** News fires daily (every day, 05:30); AI/ML fires twice a week (Tuesday & Friday midday); Science fires once a week (Wednesday afternoon); Weekend fires once a week (Saturday). There is no Sports edition any more: skip any `-sports.md` post in the window, and propose no sports source or story. This means the evaluator should expect up to 7 News briefs, ~2 AI/ML briefs, ~1 Science brief and 1 Weekend brief in any 7-day window. AI/ML appearing only twice and Science appearing only once is the **expected cadence, not a failure** — Section D (vitality) and the cold-precheck must not penalize it.
 
 A major axis of evaluation in this version is the **discovery recovery**: the writers now build their source plan from `sources/registry.yml` via `python3 tools/sources/preflight.py --slug {slug}` (their prompts carry no feed tables and no "confirmed unavailable" lists anymore), may cite a genuinely new primary source immediately when tagged `[new source]`, and end every brief with exactly one `- Discovery: met (…)` or `- Discovery: waived — <concrete reason>` footer line (lint-checked at publish, report-only for now). The mechanical numbers for all of this arrive computed in `_data/source-health.json` / `_data/health.json`; your job is to judge WHY a stream lags its targets and what to do about it — not to recount.
 
@@ -58,9 +57,8 @@ For each date D in the window [today-6, today-5, ..., today], use the Read tool 
 1. **News** (daily): `_posts/{D}-news.md` — expect up to 7 files (fires every day).
 2. **AI/ML** (Tue & Fri): `_posts/{D}-ai-ml.md` — expect ~2 files per 7-day window; absence on other days is correct cadence, not a gap.
 3. **Science** (Wed): `_posts/{D}-science.md` — expect ~1 file per 7-day window; absence on other days is correct cadence, not a gap.
-4. **Sports** (Mon): `_posts/{D}-sports.md` — expect ~1 file per 7-day window (first-ever run 2026-07-20; before that date, absence is pre-launch, not a gap).
 
-Up to ~11 distinct (slug, date) reads in the typical week. Today's may be partial — the evaluator runs Sunday morning, so News from Saturday is the latest daily brief; no same-day News yet. AI/ML, Science, and Sports do not fire on Sunday. Skip missing files without flagging as failures.
+Up to ~10 distinct (slug, date) reads in the typical week. Today's may be partial — the evaluator runs Sunday morning, so News from Saturday is the latest daily brief; no same-day News yet. AI/ML and Science do not fire on Sunday. Skip missing files without flagging as failures.
 
 Plus:
 5. **Most recent weekend brief**: glob `_posts/*-weekend.md`, sort, read the latest.
@@ -76,7 +74,7 @@ When computing metrics, segment by stream.
 
 # Reference: registry architecture (writers, for context)
 
-Writers carry no feed tables and no "confirmed unavailable" lists in their prompts anymore. Their FIRST research action is `python3 tools/sources/preflight.py --slug {slug}`; the plan it prints from `sources/registry.yml` (fetch list, pressure notes, discovery quota + `candidates_to_try`) is the authority on what they fetch. Reachability truth is the registry's `reach:` field (`direct` | `proxy` | `search-only` | `blocked` | `blocked-paywall`) — never a prompt list. No probe job maintains it: drift is computed from the writers' own fetch telemetry (`health.json` → `briefs.reach_drift`, §K), and `registry.py sync` applies a direct → proxy flip by itself once it holds in two consecutive weekly windows (lifecycle `event: reach-flip`, note `(auto)`); you judge the exceptions. Novel primary sources may be cited immediately when tagged `[new source]` (the publish-time lint buffers the domain in `sources/candidates.jsonl`, and the same publish's `registry.py sync` folds it into `sources/registry.yml` as `status: candidate`, so the buffer is always empty when you fire); caps (max 2 stories per outlet domain per edition, hubs exempt, institutional at a 30% bar) and discovery quotas (news ≥1, ai-ml ≥1 non-hub, science ≥2, weekend ≥2, sports ≥1) ship **report-only** until Rafael arms them. Promotion is mechanical since 2026-11-27: sync moves a cited candidate to `probation`, and one with ≥5 citations in the index window to `established` (lifecycle `event: promoted`). Judgment transitions — `demoted`/`retired`, class/tier fixes, registrations, `→ blocked`, `proxy → direct` — go through YOUR proposals and Rafael's apply step; sync's mechanical folds (candidates, last_cited, promotions, two-week reach flips) are not trust transitions.
+Writers carry no feed tables and no "confirmed unavailable" lists in their prompts anymore. Their FIRST research action is `python3 tools/sources/preflight.py --slug {slug}`; the plan it prints from `sources/registry.yml` (fetch list, pressure notes, discovery quota + `candidates_to_try`) is the authority on what they fetch. Reachability truth is the registry's `reach:` field (`direct` | `proxy` | `search-only` | `blocked` | `blocked-paywall`) — never a prompt list. No probe job maintains it: drift is computed from the writers' own fetch telemetry (`health.json` → `briefs.reach_drift`, §K), and `registry.py sync` applies a direct → proxy flip by itself once it holds in two consecutive weekly windows (lifecycle `event: reach-flip`, note `(auto)`); you judge the exceptions. Novel primary sources may be cited immediately when tagged `[new source]` (the publish-time lint buffers the domain in `sources/candidates.jsonl`, and the same publish's `registry.py sync` folds it into `sources/registry.yml` as `status: candidate`, so the buffer is always empty when you fire); caps (max 2 stories per outlet domain per edition, hubs exempt, institutional at a 30% bar) and discovery quotas (news ≥1, ai-ml ≥1 non-hub, science ≥2, weekend ≥2) ship **report-only** until Rafael arms them. Promotion is mechanical since 2026-11-27: sync moves a cited candidate to `probation`, and one with ≥5 citations in the index window to `established` (lifecycle `event: promoted`). Judgment transitions — `demoted`/`retired`, class/tier fixes, registrations, `→ blocked`, `proxy → direct` — go through YOUR proposals and Rafael's apply step; sync's mechanical folds (candidates, last_cited, promotions, two-week reach flips) are not trust transitions.
 
 **Dropped feeds (security + markets pipeline removed 2026-06-18/2026-06-29):** NVD CVEs JSON 2.0, CISA KEV JSON, ECB FX XML — writers must not reference these; the bootstrap registry deliberately excludes those domains.
 
@@ -85,11 +83,11 @@ Writers carry no feed tables and no "confirmed unavailable" lists in their promp
 For each, compute a metric and flag if outside healthy range.
 
 ## A. Source diversity & discovery (computed — read, don't recount)
-Per stream from `_data/source-health.json` (also embedded verbatim in `health.json` → `sources`): `stories`, `unique_domains`, `new_domains`, `top5_share` (outlet-class only — hubs and institutional excluded), `saturated` (domains over their bar), `waiver_rate`, `candidates_open` (registered candidates plus any unfolded buffer lines). Targets are tiered by cadence (SPIKE §3.4, tiered 2026-10-01): **news and ai-ml** (several editions a week) — top-5 outlet share ≤0.50 now / ≤0.35 steady; unique domains ≥30 per 30d; new domains ≥10/month (≈2–3/week). **science, sports, weekend** (one edition a week, ~4 per 30d) — unique domains ≥10 per 30d; new domains ≥3/month; top-5 share is reported but carries no status, because with ~10 domains the top five hold most citations by construction. Waiver rate ≤50% for every stream. Judge each stream against its own tier; "worst stream" in the Health summary means the furthest from its tier's target. Your judgment work:
+Per stream from `_data/source-health.json` (also embedded verbatim in `health.json` → `sources`): `stories`, `unique_domains`, `new_domains`, `top5_share` (outlet-class only — hubs and institutional excluded), `saturated` (domains over their bar), `waiver_rate`, `candidates_open` (registered candidates plus any unfolded buffer lines). Targets are tiered by cadence (SPIKE §3.4, tiered 2026-10-01): **news and ai-ml** (several editions a week) — top-5 outlet share ≤0.50 now / ≤0.35 steady; unique domains ≥30 per 30d; new domains ≥10/month (≈2–3/week). **science, weekend** (one edition a week, ~4 per 30d) — unique domains ≥10 per 30d; new domains ≥3/month; top-5 share is reported but carries no status, because with ~10 domains the top five hold most citations by construction. Waiver rate ≤50% for every stream. Judge each stream against its own tier; "worst stream" in the Health summary means the furthest from its tier's target. Your judgment work:
 - Name which streams lag which target and WHY (read their Gaps + Discovery footer lines — is discovery being waived honestly, or not attempted?).
 - Turn deficits into scout targets (Sunday duty below) or patch proposals.
 - Tier distribution (computed since 2026-11-27): `health.json` → `briefs.t1_share` (portfolio) and `briefs.by_stream.<slug>.t1_share` / `tiers`, summed from every footer's `Sources used` line (registry tier of each citation's first link; untiered = not yet in the registry). Never switch methods between weeks; this is the trend row. Healthy: T3 = 0% (per policy), T1 ≥40%. A low T1 share can be registry tiering (sync registers every new non-hub domain as T2), not sourcing: say which.
-- Source lint (computed): `health.json` → `briefs.lint` replays the publish-time lint over the window (`by_category`, `by_stream`, `items`). A `discovery_quota` item means a footer claimed `met` that the lint does not verify: count that edition as not met. The lint accepts any tagged new domain, outlets included, so passing it does not prove `met`: the primary-only test ("What counts toward the quota" in the writers' source plan) stays yours. Report `outlet_cap` (anchors over the per-edition cap; a lab's own posts about its own releases are exempt in the AI/ML prompt, so an AI/ML cap hit on a first-party lab domain is not a finding) and `tag_false` / `tag_missing` counts per stream. For sports, also compare each Discovery waiver against that edition's `Feeds hit` line: a waiver naming no official host that appears there is a non-attempt.
+- Source lint (computed): `health.json` → `briefs.lint` replays the publish-time lint over the window (`by_category`, `by_stream`, `items`). A `discovery_quota` item means a footer claimed `met` that the lint does not verify: count that edition as not met. The lint accepts any tagged new domain, outlets included, so passing it does not prove `met`: the primary-only test ("What counts toward the quota" in the writers' source plan) stays yours. Report `outlet_cap` (anchors over the per-edition cap; a lab's own posts about its own releases are exempt in the AI/ML prompt, so an AI/ML cap hit on a first-party lab domain is not a finding) and `tag_false` / `tag_missing` counts per stream.
 - Linguistic: % non-English citations, portfolio-wide. Healthy: ≥10%. Geographic: distinct country-of-origin domains for news sections.
 
 ## B. Aggregator leakage (computed — read, don't recount)
@@ -155,7 +153,6 @@ Scan all citations against the registry (`sources/registry.yml`) and `reader-pro
 - AI/ML direct-fetch ratio ≥ 0.40 (arXiv RSS via curl is reliable)
 - Science direct-fetch ratio ≥ 0.30 (Nature/bioRxiv/medRxiv via curl)
 - Weekend direct-fetch ratio ≥ 0.30
-- Sports direct-fetch ratio ≥ 0.30 (BBC Sport/SRF Sport RSS via curl; official league pages often need the proxy — that's expected, not a flag)
 
 Flag streams below their range. The patch proposal is usually: add a feed source the writer is missing, or fix a feed URL that's wrong.
 
@@ -179,7 +176,7 @@ Report both in the Health summary table.
 
 A bounded discovery pass that feeds the registry with vetted candidates. **Hard budget: ≤20 candidate fetches total across this whole section**, each through `python3 tools/fetch.py "<URL>"` with the bearer exported as in §C (direct first, proxy on failure; count them, report the count in the review; when the budget is spent, stop). The fetch log tells you how each one resolved: write `"reach": "direct"` when curl got the page, `"reach": "proxy"` when only the proxy did — sync then installs the URL as the entry's probe with that method. When a candidate looks genuinely primary but fails both paths, do NOT drop it: append it with `"reach": "proxy-needed"` — the writers vet it at first citation and lint/registry bookkeeping takes it from there.
 
-1. **Pick the worst-deficit stream** from `_data/source-health.json`: lowest `new_domains` as a fraction of its tier's monthly target (§A: 10 for news/ai-ml, 3 for science/sports/weekend), tie-broken by highest `top5_share` among news/ai-ml, then lowest `candidates_open`. If every stream meets its target, pick the one with the lowest ratio anyway.
+1. **Pick the worst-deficit stream** from `_data/source-health.json`: lowest `new_domains` as a fraction of its tier's monthly target (§A: 10 for news/ai-ml, 3 for science/weekend), tie-broken by highest `top5_share` among news/ai-ml, then lowest `candidates_open`. If every stream meets its target, pick the one with the lowest ratio anyway.
 2. **Vet primary-source candidates for that stream** (most of the budget): hunt for genuine primary outlets the stream's registry affinity lacks — institutional newsrooms, journals, lab blogs, quality regional outlets; NOT aggregators. For each candidate confirm: it publishes primary material, it is reachable (direct or via proxy), and note its feed URL if it has one. Append each vetted candidate to `sources/candidates.jsonl` (append-only — never rewrite existing lines), one JSON object per line:
    `{"domain": "<host, no www>", "first_seen": "{YYYY-MM-DD}", "via": "scout", "stream": "<slug>", "url": "<the vetted page or feed URL>", "reach": "direct"}`
    The `reach` value comes from your own fetch of that URL (see above); a `proxy-needed` URL is unverified and stays a note, never a probe. **Before vetting any domain, grep `sources/registry.yml` for it (and its parent domain):** never propose a domain that is already registered (news.uzh.ch was proposed as "absent" on 2026-10-11 after two months on file).
@@ -193,7 +190,7 @@ Summarize the scout outcome in the review (stream picked, candidates appended, f
 # Weekly Brief Pipeline Review — {YYYY-MM-DD}
 
 _Coverage: briefs from {date 6 days ago} to {today}._
-_Files read: N news, N AI/ML (expect ~2), N science (expect ~1), N sports (expect ~1), 1 weekend, prior review {found|not found}._
+_Files read: N news, N AI/ML (expect ~2), N science (expect ~1), 1 weekend, prior review {found|not found}._
 
 ## Health summary
 
@@ -241,7 +238,7 @@ _Files read: N news, N AI/ML (expect ~2), N science (expect ~1), N sports (expec
 For each issue identified, propose ONE specific edit to ONE specific prompt. Format each as a diff-style block:
 
 ### Patch 1 — [short title]
-**Target file:** `routines/src/<slug>.md` (News / AI-ML / Science / Weekend / Sports) or a shared partial `routines/_shared/<name>.md` (all writers), with its current line number
+**Target file:** `routines/src/<slug>.md` (News / AI-ML / Science / Weekend) or a shared partial `routines/_shared/<name>.md` (all writers), with its current line number
 **Section affected:** [section name]
 **Issue:** [1–2 sentences]
 **Proposed change:**

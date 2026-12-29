@@ -105,7 +105,7 @@ bridge routes (`/admin/drain`, `/admin/ack`) keep `*`. Action shape validated by
   "domain": "<registrable domain, lowercased>",
   "note": "<= 500 chars, optional",
   "tier": "T1" | "T2",                                        // add (required)
-  "streams": ["news","ai-ml","science","weekend","sports"],   // add: non-empty subset (deduped)
+  "streams": ["news","ai-ml","science","weekend"],   // add: non-empty subset (deduped)
   "reach": "direct|proxy|search-only|blocked|blocked-paywall",// add, default direct
   "status": "candidate|probation|established",                // add, default probation
   "class": "outlet|hub|institutional",                        // add, optional

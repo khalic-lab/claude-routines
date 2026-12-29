@@ -9,7 +9,7 @@ into this repo, publish them as a Jekyll site, and push notifications through a 
 Stories are deduped against a rolling embeddings index so the same item isn't re-run for days.
 
 - **Site:** https://khalic-lab.github.io/claude-routines/ · **Story feed (RSS):** https://khalic-lab.github.io/claude-routines/stories.xml
-- **Briefs:** `_posts/{YYYY-MM-DD}-{slug}.md` (`news`, `sports`, `ai-ml`, `science`, `weekend`, `evaluator`)
+- **Briefs:** `_posts/{YYYY-MM-DD}-{slug}.md` (`news`, `ai-ml`, `science`, `weekend`, `evaluator`)
 - **How it works / current state:** [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - **Working in this repo (for agents):** [`CLAUDE.md`](CLAUDE.md)
 - **Design proposals & decisions:** `docs/SPIKE-*.md` · **Dated archive:** `docs/archive/`

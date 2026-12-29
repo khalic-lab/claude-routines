@@ -60,7 +60,7 @@ class EditionPeriodTest(unittest.TestCase):
                          ("2026-08-31", "2026-09-22"))
 
     def test_first_ever_edition_starts_at_the_cap_or_on_the_day(self):
-        self.assertEqual(self.period("2026-09-21", "sports", ["2026-09-21"]), ("2026-09-15", "2026-09-21"))
+        self.assertEqual(self.period("2026-09-21", "science", ["2026-09-21"]), ("2026-09-15", "2026-09-21"))
         self.assertEqual(self.period("2026-09-22", "ai-ml", ["2026-09-22"]), ("2026-09-22", "2026-09-22"))
         self.assertEqual(self.period("2026-09-24", "news", []), ("2026-09-24", "2026-09-24"))
 
@@ -76,13 +76,13 @@ class EditionPeriodTest(unittest.TestCase):
         """PERIOD_CAP_DAYS mirrors "Coverage window: ..." in routines/src/<stream>.md; a prompt
         edit that changes the window must change the cap too."""
         want = {"news": "the last ~24 hours", "science": "the past 7 days", "weekend": "past 7 days",
-                "sports": "the past 7 days", "ai-ml": "since the last AI/ML edition"}
+                "ai-ml": "since the last AI/ML edition"}
         src = os.path.join(os.path.dirname(TOOLS), "routines", "src")
         for stream, phrase in want.items():
             with open(os.path.join(src, stream + ".md"), encoding="utf-8") as fh:
                 self.assertIn("Coverage window: " + phrase, fh.read(), stream)
         self.assertEqual(bsf.PERIOD_CAP_DAYS,
-                         {"news": 1, "science": 7, "weekend": 7, "sports": 7, "ai-ml": None})
+                         {"news": 1, "science": 7, "weekend": 7, "ai-ml": None})
 
     def test_edition_dates_reads_writer_filenames_only(self):
         d = _posts_dir(["2026-09-23-science.md", "2026-09-16-science.md", "2026-09-20-evaluator.md",
@@ -234,7 +234,8 @@ class BuildStampTest(unittest.TestCase):
         d = self.posts({
             "2026-09-23-science.md": "---\ntitle: x\ndate: 2026-09-23T17:16:47+02:00\n---\nbody\n",
             "2026-09-24-news.md": "---\ndate: 2026-09-24 10:30:00 +0000\n---\n",        # 12:30 +02:00
-            "2026-09-24-sports.md": "---\ndate: 2026-09-24T12:21:02+02:00\n---\n",
+            "2026-09-24-weekend.md": "---\ndate: 2026-09-24T12:21:02+02:00\n---\n",
+            "2026-09-24-sports.md": "---\ndate: 2026-09-24T13:00:00+02:00\n---\n",      # a retired desk
             "2026-09-25-evaluator.md": "---\ndate: 2026-09-25T09:00:00+02:00\n---\n",   # not a writer
         })
         self.assertEqual(bsf.build_stamp(d), "2026-09-24T10:30:00+00:00")

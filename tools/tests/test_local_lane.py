@@ -744,7 +744,7 @@ class TopicQuestionTest(unittest.TestCase):
 
     def test_the_vocabulary_is_the_sites_and_the_prompts(self):
         import build_stories_feed
-        self.assertEqual(set(topics.TOPICS), set(build_stories_feed.TOPICS))
+        self.assertEqual(set(topics.TOPICS), set(build_stories_feed.TOPICS) | {"sports"}, "a label to leave sport out by, not a beat")
         for t in topics.TOPICS:
             self.assertIn("\n- " + t, topics.SYSTEM)
 
@@ -1143,11 +1143,11 @@ class FeedListTest(unittest.TestCase):
             items = [json.loads(line) for line in fh]
         checked = 0
         for i in items:
-            own = feeds[i["feed"]].get("topics")
+            own = feeds.get(i["feed"], {}).get("topics")        # the sports feeds are gone
             if own:
                 checked += 1
                 self.assertEqual([r[0] for r in i["raters"]], own * 2, i["title"])
-        self.assertGreater(checked, 100)
+        self.assertGreater(checked, 30)
 
 
 class EntriesTest(unittest.TestCase):

@@ -67,10 +67,9 @@ class DocsConsistencyTest(unittest.TestCase):
 
     def test_system_overview_diagram_matches_the_table(self):
         text = _read("diagrams/01-system-overview.md")
-        w = re.search(r'W\["Writers — ' + MODEL_RE + r" \(Sports: " + MODEL_RE + r"\)", text)
+        w = re.search(r'W\["Writers — ' + MODEL_RE, text)
         for slug in ("news", "ai-ml", "science", "weekend"):
             self.assertEqual(w.group(1), self.by_slug[slug]["model"], "diagram 01 writers: " + slug)
-        self.assertEqual(w.group(2), self.by_slug["sports"]["model"], "diagram 01 sports")
         self.assertEqual(re.search(r'WA\["Watch — ' + MODEL_RE, text).group(1),
                          self.by_slug["watch"]["model"], "diagram 01 watch")
         self.assertEqual(re.search(r'EV\["Weekly Evaluator — ' + MODEL_RE, text).group(1),

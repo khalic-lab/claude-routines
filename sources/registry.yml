@@ -1079,7 +1079,6 @@ letemps.ch:
   reach: direct
   streams:
     - news
-    - sports
   last_cited: 2026-07-05
   probe:
     url: https://www.letemps.ch/articles.rss
@@ -1091,6 +1090,9 @@ letemps.ch:
     - date: 2026-07-25
       event: stream-added
       note: "sports: https://www.letemps.ch/sport.rss verified fresh (newest 0d)"
+    - date: 2026-12-29
+      event: stream-removed
+      note: sports beat removed
 lilianweng.github.io:
   class: outlet
   tier: T2
@@ -1659,7 +1661,6 @@ srf.ch:
   streams:
     - news
     - weekend
-    - sports
   last_cited: 2026-07-06
   probe:
     url: https://www.srf.ch/news/bnf/rss/1646
@@ -1671,6 +1672,9 @@ srf.ch:
     - date: 2026-07-17
       event: seed
       note: added sports stream (SRF Sport — top Swiss secondary for the sports edition)
+    - date: 2026-12-29
+      event: stream-removed
+      note: sports beat removed
 state.gov:
   class: institutional
   tier: T2
@@ -2300,222 +2304,6 @@ thinkingmachines.ai:
       event: promoted
       status: probation
       note: earned on live citations in the index window
-atptour.com:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.atptour.com/en/scores/results-archive
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: ATP Tour — official men's tennis results/rankings (sports bootstrap)
-bbc.com:
-  class: outlet
-  tier: T2
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://feeds.bbci.co.uk/sport/rss.xml
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: BBC Sport — directly-fetchable T2 secondary for triangulation (sports bootstrap)
-    - date: 2026-11-27
-      event: reach-flip
-      note: "direct -> proxy (judgment): the feeds.bbci.co.uk probe fails curl in every sports edition; the drift mapping cannot fold that host into bbc.com -- 2026-11-01 review"
-fia.com:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.fia.com/news
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: FIA — motorsport governing body (rulings, penalties, regs) (sports bootstrap)
-fifa.com:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.fifa.com/en/tournaments
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: FIFA — world football governing body (sports bootstrap)
-fis-ski.com:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.fis-ski.com/DB/alpine-skiing/calendar-results.html
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: FIS — alpine skiing World Cup results (big in CH) (sports bootstrap)
-football.ch:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.football.ch/sfv/de/nationalteams.aspx
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: SFV/ASF — Swiss Football Association (national team) (sports bootstrap)
-formula1.com:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.formula1.com/en/results.html
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: Formula 1 — official race results and championship standings (sports bootstrap)
-olympics.com:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.olympics.com/en/news
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: IOC — Olympic movement news/results (sports bootstrap)
-premierleague.com:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.premierleague.com/results
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: Premier League — official results/table (sports bootstrap)
-sfl.ch:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.sfl.ch/super-league/spielplan-resultate/
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: Swiss Football League — Super League results/standings (sports bootstrap)
-sihf.ch:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.sihf.ch/de/news/
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: Swiss Ice Hockey — National League results (sports bootstrap)
-    - date: 2026-11-27
-      event: set probe
-      note: https://www.sihf.ch/de/game-center/national-league/ -> https://www.sihf.ch/de/news/ (old game-center/national-league/ 404; news page 200)
-tas-cas.org:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.tas-cas.org/en/media/media-releases.html
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: CAS (Lausanne) — Court of Arbitration for Sport rulings (sports bootstrap)
-uefa.com:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.uefa.com/uefachampionsleague/
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: UEFA — Champions/Europa League + Euro (sports bootstrap)
-wada-ama.org:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.wada-ama.org/en/news
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: WADA — anti-doping decisions/announcements (sports bootstrap)
-wtatennis.com:
-  class: outlet
-  tier: T1
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.wtatennis.com/scores
-    method: proxy
-  lifecycle:
-    - date: 2026-07-17
-      event: seed
-      note: WTA — official women's tennis results/rankings (sports bootstrap)
 parlance-labs.com:
   class: outlet
   tier: T2
@@ -2758,72 +2546,6 @@ iopscience.iop.org:
     - science
   probe:
     url: https://iopscience.iop.org/journal/rss/1367-2630
-    method: curl
-  lifecycle:
-    - date: 2026-07-25
-      event: seed
-      note: registry expansion -- probed 200 feed, newest undated, direct
-lequipe.fr:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  probe:
-    url: https://dwh.lequipe.fr/api/edito/rss?path=/
-    method: curl
-  lifecycle:
-    - date: 2026-07-25
-      event: seed
-      note: registry expansion -- probed 200 feed, newest undated, direct
-kicker.de:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://newsfeed.kicker.de/news/aktuell
-    method: proxy
-  lifecycle:
-    - date: 2026-07-25
-      event: seed
-      note: registry expansion -- probed 200 feed, newest undated, direct
-    - date: 2026-11-27
-      event: reach-flip
-      note: direct -> proxy; writer telemetry 2026-10-01..2026-11-27 0 ok-curl / 5 ok-proxy / 5 fail -- evaluator reach_drift backlog 2026-10-04..11-22
-autosport.com:
-  class: outlet
-  tier: T2
-  status: established
-  reach: proxy
-  streams:
-    - sports
-  probe:
-    url: https://www.autosport.com/rss/feed/all
-    method: proxy
-  lifecycle:
-    - date: 2026-07-25
-      event: seed
-      note: registry expansion -- probed 200 feed, newest undated, direct
-    - date: 2026-11-27
-      event: reach-flip
-      note: direct -> proxy; writer telemetry 2026-10-01..2026-11-27 0 ok-curl / 47 ok-proxy / 51 fail -- evaluator reach_drift backlog 2026-10-04..11-22
-    - date: 2026-11-27
-      event: promoted
-      status: established
-      note: earned on live citations in the index window
-espn.com:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  probe:
-    url: https://www.espn.com/espn/rss/news
     method: curl
   lifecycle:
     - date: 2026-07-25
@@ -3271,76 +2993,6 @@ deepseek.com:
     - date: 2026-11-27
       event: set probe
       note: https://api-docs.deepseek.com/news/ -> https://api-docs.deepseek.com/updates (old /news/ 404; /updates 200 with dated entries to 2026-11-13)
-tourdesuisse.ch:
-  class: institutional
-  tier: T1
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  probe:
-    url: https://www.tourdesuisse.ch/feed/
-    method: curl
-  lifecycle:
-    - date: 2026-07-25
-      event: seed
-      note: registry expansion -- probed 200 feed, newest 33d, direct
-diamondleague.com:
-  class: institutional
-  tier: T1
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  probe:
-    url: https://www.diamondleague.com/feed/
-    method: curl
-  lifecycle:
-    - date: 2026-07-25
-      event: seed
-      note: registry expansion -- probed 200 feed, newest 0d, direct
-ita.sport:
-  class: institutional
-  tier: T1
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  probe:
-    url: https://ita.sport/feed/
-    method: curl
-  lifecycle:
-    - date: 2026-07-25
-      event: seed
-      note: registry expansion -- probed 200 feed, newest 0d, direct
-iihf.com:
-  class: institutional
-  tier: T1
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  probe:
-    url: https://www.iihf.com/rss
-    method: curl
-  lifecycle:
-    - date: 2026-07-25
-      event: seed
-      note: registry expansion -- probed 200 feed, newest undated, direct; feed carries no pubDate -- date items from the linked article page
-letour.fr:
-  class: institutional
-  tier: T1
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  probe:
-    url: https://www.letour.fr/en/news
-    method: curl
-  lifecycle:
-    - date: 2026-07-25
-      event: seed
-      note: registry expansion -- probed 200 html, direct; server-rendered newsroom, no feed
 europarl.europa.eu:
   class: institutional
   tier: T1
@@ -3481,38 +3133,6 @@ vd.ch:
       event: promoted
       status: established
       note: earned on live citations in the index window
-esv.ch:
-  class: outlet
-  tier: T2
-  status: probation
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-07-26
-  lifecycle:
-    - date: 2026-07-26
-      event: candidate
-      status: candidate
-    - date: 2026-09-12
-      event: promoted
-      status: probation
-      note: Eidgenoessischer Schwingerverband -- official Swiss wrestling federation, primary for Schwingen/sports personalization; direct GET 200 (verified 2026-09-12). Evaluator registry patches 2026-07-26..2026-09-06
-uci.ch:
-  class: outlet
-  tier: T2
-  status: probation
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-07-26
-  lifecycle:
-    - date: 2026-07-26
-      event: candidate
-      status: candidate
-    - date: 2026-09-12
-      event: promoted
-      status: probation
-      note: Union Cycliste Internationale -- official world cycling federation, primary for cycling; direct GET 200 (verified 2026-09-12). Evaluator registry patches 2026-07-26..2026-09-06
 nzz.ch:
   class: outlet
   tier: T2
@@ -3656,18 +3276,6 @@ cerncourier.com:
   last_cited: 2026-08-02
   lifecycle:
     - date: 2026-08-02
-      event: candidate
-      status: candidate
-glasgow2026.com:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-08-03
-  lifecycle:
-    - date: 2026-08-03
       event: candidate
       status: candidate
 wfp.org:
@@ -3823,12 +3431,14 @@ rsi.ch:
   reach: direct
   streams:
     - news
-    - sports
   last_cited: null
   lifecycle:
     - date: 2026-08-07
       event: candidate
       note: scout 2026-08-07 (state review)
+    - date: 2026-12-29
+      event: stream-removed
+      note: sports beat removed
 bfs.admin.ch:
   class: institutional
   tier: T1
@@ -3933,54 +3543,6 @@ chemrxiv.org:
     - date: 2026-08-07
       event: candidate
       note: scout 2026-08-07 (state review)
-swissolympic.ch:
-  class: outlet
-  tier: T1
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  lifecycle:
-    - date: 2026-08-07
-      event: candidate
-      note: scout 2026-08-07 (state review)
-swiss-ski.ch:
-  class: outlet
-  tier: T1
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  lifecycle:
-    - date: 2026-08-07
-      event: candidate
-      note: scout 2026-08-07 (state review)
-swiss-athletics.ch:
-  class: outlet
-  tier: T1
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  lifecycle:
-    - date: 2026-08-07
-      event: candidate
-      note: scout 2026-08-07 (state review)
-swisstennis.ch:
-  class: outlet
-  tier: T1
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  lifecycle:
-    - date: 2026-08-07
-      event: candidate
-      note: scout 2026-08-07 (state review)
 republik.ch:
   class: outlet
   tier: T2
@@ -4069,30 +3631,6 @@ english.wafa.ps:
   last_cited: 2026-08-09
   lifecycle:
     - date: 2026-08-09
-      event: candidate
-      status: candidate
-arsenal.com:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-08-10
-  lifecycle:
-    - date: 2026-08-10
-      event: candidate
-      status: candidate
-letourfemmes.fr:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-08-10
-  lifecycle:
-    - date: 2026-08-10
       event: candidate
       status: candidate
 sana.sy:
@@ -4184,18 +3722,6 @@ scnat.ch:
   last_cited: 2026-08-16
   lifecycle:
     - date: 2026-08-16
-      event: candidate
-      status: candidate
-european-athletics.com:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-08-17
-  lifecycle:
-    - date: 2026-08-17
       event: candidate
       status: candidate
 bvger.ch:
@@ -4360,30 +3886,6 @@ anil.recoil.org:
   last_cited: 2026-08-29
   lifecycle:
     - date: 2026-08-29
-      event: candidate
-      status: candidate
-lavuelta.es:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-08-31
-  lifecycle:
-    - date: 2026-08-31
-      event: candidate
-      status: candidate
-weltklassezuerich.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-08-31
-  lifecycle:
-    - date: 2026-08-31
       event: candidate
       status: candidate
 bwo.admin.ch:
@@ -4612,18 +4114,6 @@ yoshuabengio.org:
       event: added
       status: established
       note: "admin: A first class ML researcher"
-worldathletics.org:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-09-14
-  lifecycle:
-    - date: 2026-09-14
-      event: candidate
-      status: candidate
 parlament.ch:
   class: institutional
   tier: T2
@@ -4785,30 +4275,6 @@ agu.org:
     - date: 2026-09-20
       event: candidate
       status: candidate
-fclugano.com:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-09-21
-  lifecycle:
-    - date: 2026-09-21
-      event: candidate
-      status: candidate
-cyclingnews.com:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-09-21
-  lifecycle:
-    - date: 2026-09-21
-      event: candidate
-      status: candidate
 vbs.admin.ch:
   class: institutional
   tier: T2
@@ -4893,18 +4359,6 @@ royalsociety.org:
   last_cited: 2026-09-27
   lifecycle:
     - date: 2026-09-27
-      event: candidate
-      status: candidate
-fiawec.com:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-09-28
-  lifecycle:
-    - date: 2026-09-28
       event: candidate
       status: candidate
 casp.ac:
@@ -5523,22 +4977,6 @@ efta.int:
       event: promoted
       status: probation
       note: earned on live citations in the index window
-haasf1team.com:
-  class: outlet
-  tier: T2
-  status: probation
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-10-19
-  lifecycle:
-    - date: 2026-10-19
-      event: candidate
-      status: candidate
-    - date: 2026-11-27
-      event: promoted
-      status: probation
-      note: earned on live citations in the index window
 stats.gov.cn:
   class: institutional
   tier: T2
@@ -5959,82 +5397,6 @@ pm.gc.ca:
       event: promoted
       status: probation
       note: earned on live citations in the index window
-nationalleague.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-11-01
-  lifecycle:
-    - date: 2026-11-01
-      event: candidate
-      status: candidate
-bscyb.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-11-01
-  lifecycle:
-    - date: 2026-11-01
-      event: candidate
-      status: candidate
-fcb.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-11-01
-  lifecycle:
-    - date: 2026-11-01
-      event: candidate
-      status: candidate
-spenglercup.ch:
-  class: outlet
-  tier: T2
-  status: probation
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-11-01
-  lifecycle:
-    - date: 2026-11-01
-      event: candidate
-      status: candidate
-    - date: 2026-12-28
-      event: promoted
-      status: probation
-      note: earned on live citations in the index window
-bundesliga.com:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-11-01
-  lifecycle:
-    - date: 2026-11-01
-      event: candidate
-      status: candidate
-laliga.com:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-11-01
-  lifecycle:
-    - date: 2026-11-01
-      event: candidate
-      status: candidate
 polizei.bs.ch:
   class: institutional
   tier: T2
@@ -6467,66 +5829,6 @@ radiotamazuj.org:
       event: promoted
       status: probation
       note: earned on live citations in the index window
-swissunihockey.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-11-15
-  lifecycle:
-    - date: 2026-11-15
-      event: candidate
-      status: candidate
-championshockeyleague.com:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-11-15
-  lifecycle:
-    - date: 2026-11-15
-      event: candidate
-      status: candidate
-uci.org:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-11-15
-  lifecycle:
-    - date: 2026-11-15
-      event: candidate
-      status: candidate
-biathlonworld.com:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-11-15
-  lifecycle:
-    - date: 2026-11-15
-      event: candidate
-      status: candidate
-nhl.com:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-11-15
-  lifecycle:
-    - date: 2026-11-15
-      event: candidate
-      status: candidate
 news.err.ee:
   class: outlet
   tier: T2
@@ -6712,30 +6014,6 @@ cims.nyu.edu:
       event: promoted
       status: probation
       note: earned on live citations in the index window
-daviscup.com:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-11-22
-  lifecycle:
-    - date: 2026-11-22
-      event: candidate
-      status: candidate
-swisscurling.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-11-22
-  lifecycle:
-    - date: 2026-11-22
-      event: candidate
-      status: candidate
 gob.mx:
   class: institutional
   tier: T2
@@ -6825,23 +6103,6 @@ governor.ny.gov:
       event: promoted
       status: probation
       note: earned on live citations in the index window
-bbc.co.uk:
-  class: outlet
-  tier: T2
-  status: established
-  reach: proxy
-  streams:
-    - sports
-  last_cited: 2026-11-23
-  lifecycle:
-    - date: 2026-11-27
-      event: added
-      status: probation
-      note: registered (evaluator 2026-11-08 proposal; 11-15/11-22 revised it to blocked, but the proxy served 6 of 8 sports editions incl. 11-23, so proxy); was cited unregistered and counted as saturated
-    - date: 2026-11-27
-      event: promoted
-      status: established
-      note: earned on live citations in the index window
 ahmath.org:
   class: outlet
   tier: T2
@@ -6894,54 +6155,6 @@ focustaiwan.tw:
       event: candidate
       status: probation
       note: via writer; https://focustaiwan.tw/politics/202611285002
-swiss-cycling.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.swiss-cycling.ch/
-    method: proxy
-  lifecycle:
-    - date: 2026-11-29
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.swiss-cycling.ch/
-handball.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.handball.ch/
-    method: proxy
-  lifecycle:
-    - date: 2026-11-29
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.handball.ch/
-lauberhorn.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.lauberhorn.ch/
-    method: proxy
-  lifecycle:
-    - date: 2026-11-29
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.lauberhorn.ch/
 ogd-static.voteinfo-app.ch:
   class: outlet
   tier: T2
@@ -7150,86 +6363,6 @@ srbija.gov.rs:
       event: candidate
       status: probation
       note: via writer; https://www.srbija.gov.rs/vest/1013589/poginuo-pripadnik-spasilacke-jedinice-i-povredjeno-700-ljudi-u-baricu.php
-hcd.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.hcd.ch/de/news
-    method: proxy
-  lifecycle:
-    - date: 2026-12-13
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.hcd.ch/de/news
-zsclions.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.zsclions.ch/news
-    method: proxy
-  lifecycle:
-    - date: 2026-12-13
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.zsclions.ch/news
-volleyball.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.volleyball.ch/de/news
-    method: proxy
-  lifecycle:
-    - date: 2026-12-13
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.volleyball.ch/de/news
-swiss.basketball:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.swiss.basketball/news
-    method: proxy
-  lifecycle:
-    - date: 2026-12-13
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.swiss.basketball/news
-swiss-aquatics.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.swiss-aquatics.ch/news
-    method: proxy
-  lifecycle:
-    - date: 2026-12-13
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.swiss-aquatics.ch/news
 nakilat.com:
   class: outlet
   tier: T2
@@ -7347,90 +6480,6 @@ seco.admin.ch:
       event: candidate
       status: probation
       note: via writer; https://www.seco.admin.ch/dam/fr/sd-web/gp5hqvwZAOSB/MRA-JC-decision-1-2026-machinery.pdf
-fcsion.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.fcsion.ch/
-    method: proxy
-  lifecycle:
-    - date: 2026-12-20
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.fcsion.ch/
-fcthun.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.fcthun.ch/news
-    method: proxy
-  lifecycle:
-    - date: 2026-12-20
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.fcthun.ch/news
-servettefc.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.servettefc.ch/
-    method: proxy
-  lifecycle:
-    - date: 2026-12-20
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.servettefc.ch/
-lausanne-sport.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.lausanne-sport.ch/
-    method: proxy
-  lifecycle:
-    - date: 2026-12-20
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.lausanne-sport.ch/
-gotteron.ch:
-  class: outlet
-  tier: T2
-  status: probation
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.gotteron.ch/
-    method: proxy
-  lifecycle:
-    - date: 2026-12-20
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.gotteron.ch/
-    - date: 2026-12-28
-      event: promoted
-      status: probation
-      note: earned on live citations in the index window
 malaysiakini.com:
   class: outlet
   tier: T2
@@ -7691,86 +6740,6 @@ bag.admin.ch:
       event: candidate
       status: probation
       note: via writer; https://www.bag.admin.ch/de/newnsb/BfuGvedj0OOX
-fcvaduz.li:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.fcvaduz.li/
-    method: proxy
-  lifecycle:
-    - date: 2026-12-27
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.fcvaduz.li/
-hclugano.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.hclugano.ch/
-    method: proxy
-  lifecycle:
-    - date: 2026-12-27
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.hclugano.ch/
-evz.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.evz.ch/
-    method: proxy
-  lifecycle:
-    - date: 2026-12-27
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.evz.ch/
-scb.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.scb.ch/
-    method: proxy
-  lifecycle:
-    - date: 2026-12-27
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.scb.ch/
-fcsg.ch:
-  class: outlet
-  tier: T2
-  status: candidate
-  reach: proxy
-  streams:
-    - sports
-  last_cited: null
-  probe:
-    url: https://www.fcsg.ch/
-    method: proxy
-  lifecycle:
-    - date: 2026-12-27
-      event: candidate
-      status: candidate
-      note: via scout; reach hint proxy; https://www.fcsg.ch/
 micm.gob.do:
   class: institutional
   tier: T2
@@ -7784,19 +6753,6 @@ micm.gob.do:
       event: candidate
       status: probation
       note: via writer; https://micm.gob.do/micm-y-ceccom-decomisan-70200-galones-de-diesel-con-destino-a-cuba/
-hockeycanada.ca:
-  class: outlet
-  tier: T2
-  status: probation
-  reach: direct
-  streams:
-    - sports
-  last_cited: 2026-12-28
-  lifecycle:
-    - date: 2026-12-28
-      event: candidate
-      status: probation
-      note: via writer; https://www.hockeycanada.ca/en-ca/news/dec-28-can-lat-preview-2027-wjc
 economiesuisse.ch:
   class: outlet
   tier: T2

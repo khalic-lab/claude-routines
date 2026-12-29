@@ -51,19 +51,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # (its own mechanical state comes from health.py/metrics.py at fire-start, and it records
 # no stories), but shares the honest git tail -- the same rebase retry and the
 # commit/push failure semantics its hand-rolled tail never had.
-WRITER_SLUGS = ("news", "ai-ml", "science", "weekend", "sports")
+WRITER_SLUGS = ("news", "ai-ml", "science", "weekend")
 SLUGS = WRITER_SLUGS + ("evaluator",)
 EDITION_NAME = {"news": "News", "ai-ml": "AI/ML", "science": "Science",
-                "weekend": "Weekend Deep Read", "sports": "Sports",
+                "weekend": "Weekend Deep Read",
                 "evaluator": "Weekly Pipeline Review"}
 GIT_NAME = {"news": "News Routine", "ai-ml": "AI/ML Routine", "science": "Science Routine",
-            "weekend": "Weekend Routine", "sports": "Sports Routine",
+            "weekend": "Weekend Routine",
             "evaluator": "News Routine"}
 SITE = "https://khalic-lab.github.io/claude-routines"
 # Per-slug ntfy tag (the phone's icon per edition) -- fixed per stream, so it is a default
 # here rather than an argument every prompt repeats.
 NOTIFY_TAGS = {"news": "newspaper", "ai-ml": "robot_face", "science": "microscope",
-               "weekend": "calendar", "sports": "soccer", "evaluator": "memo"}
+               "weekend": "calendar", "evaluator": "memo"}
 
 BARE_DATE_RE = re.compile(r"^(date:\s*)(\d{4}-\d{2}-\d{2})\s*$", re.M)
 # The brief's own machine-stamped line ("_Generated 2026-07-25T12:03:11+02:00 Europe/Zurich._",

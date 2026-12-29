@@ -55,7 +55,7 @@ class AutoReachFlipTest(unittest.TestCase):
         }
         for i in range(12):  # enough sources for every stream floor in validate()
             self.reg["filler%d.example" % i] = _entry(
-                streams=("news", "ai-ml", "science", "weekend", "sports"))
+                streams=("news", "ai-ml", "science", "weekend"))
         with open(os.path.join(self.root, "sources", "registry.yml"), "w") as f:
             f.write(registry.yaml_dump(self.reg))
 

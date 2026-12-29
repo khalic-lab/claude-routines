@@ -21,7 +21,7 @@ CLASSES = {"outlet", "hub", "institutional"}
 TIERS = {"T1", "T2"}
 STATUSES = {"candidate", "probation", "established", "demoted", "retired"}
 REACH = {"direct", "proxy", "search-only", "blocked", "blocked-paywall"}
-STREAMS = {"news", "ai-ml", "science", "weekend", "sports"}
+STREAMS = {"news", "ai-ml", "science", "weekend"}
 # reach and the probe's method say the same thing two ways; the plan hands the method to the
 # writer, so a contradiction sends every fetch of that domain down the wrong path.
 REACH_METHOD = {"direct": "curl", "proxy": "proxy"}

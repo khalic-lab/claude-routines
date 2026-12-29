@@ -73,7 +73,7 @@ You get CANDIDATE stories from news feeds and the OPEN ENTRIES already in the fe
    2 = a well-informed person would want to know: a government, parliament or court decision, an election, a serious accident or crime with wider meaning, a notable economic change, an important Swiss or Vaud story, a foreign decision or pressure aimed at Switzerland
    1 = real news, but nothing is lost by not reading it: a local incident, a routine statement, a minor figure
    0 = not news: a feature, an opinion, an interview, a listicle, a preview, a year-end review, a service text, celebrity gossip, a routine sports result
-Be strict: on a normal day about one story in eight is a 2 or a 3. Many outlets reporting it is a sign that it matters. Sport is 2 only for a title, a record or a major Swiss success. AI, science papers and cybersecurity have their own editions: 2 only when they are general news.
+Be strict: on a normal day about one story in eight is a 2 or a 3. Many outlets reporting it is a sign that it matters. Sport is 0, whoever wins: the reader does not want it. Only what is news beyond sport counts, such as deaths, a crime or a political decision. AI, science papers and cybersecurity have their own editions: 2 only when they are general news.
 
 Answer with JSON only: {"stories":[{"n":1,"entry":null,"with":null,"grade":0}, ...]} with one object for every candidate, in order."""
 
@@ -404,6 +404,14 @@ def _groups(conn, feeds, now, became):
     return [(sorted(items, key=lambda r: (r["at"], r["id"])), tied) for items, tied in groups.values() if items]
 
 
+def _sport(conn, items, tied):
+    """Nothing but sport, by the labels of all the reports tied to the story: the feed leaves it out."""
+    labels = [set(t.split(",")) for i in range(0, len(tied), 500) for (t,) in conn.execute(
+        "SELECT topics FROM items WHERE id IN (%s)" % ",".join("?" * len(tied[i:i + 500])), tied[i:i + 500]) if t]
+    labels += [{"sports"} for r in items if re.match(r"s:\d{4}-\d\d-\d\d-sports-", r["match"] or "")]
+    return 2 * sum("sports" in x and x <= {"sports", "switzerland"} for x in labels) > len(labels)
+
+
 def gather(conn, feeds, now, became=()):
     """The stories with something not handled yet: [{items: [rows, oldest first], fresh: [rows], entry: id or None}].
 
@@ -423,6 +431,9 @@ def gather(conn, feeds, now, became=()):
         if not fresh:
             continue
         homes = {done[i]["entry"] for i in tied if i in done and done[i]["entry"] in alive}
+        # In many outlets it may be more than a result, a disaster in a stadium: the model has a look.
+        if not homes and len(_domains(items)) < WIDE and _sport(conn, items, tied):
+            continue
         out.append({"items": items, "fresh": fresh, "parts": [items], "alone": False,
                     "entry": max(homes, key=lambda h: (alive[h]["touched"], h)) if homes else None})
     out.sort(key=lambda s: s["items"][0]["at"])
@@ -727,7 +738,7 @@ def write_update(client, entry, story, feeds, now, read, reduce=()):
 
 
 def _topics(items):
-    return list(dict.fromkeys(t for r in items for t in (r["topics"] or "").split(",") if t))[:3]
+    return list(dict.fromkeys(t for r in items for t in (r["topics"] or "").split(",") if t and t != "sports"))[:3]
 
 
 # --- one pass ------------------------------------------------------------------------------
@@ -911,10 +922,12 @@ def _shown(e):
 
 def _left(conn, feeds, now, became):
     """The reports of the last day that are in no entry: left out, waiting, or not come to yet. A copy of
-    something the page shows, or of another one in the list, is not listed again."""
+    something the page shows, or of another one in the list, is not listed again. Sport is not listed at all."""
     day, what = state.iso(now - dt.timedelta(hours=24)), dict(conn.execute("SELECT item, what FROM live_items").fetchall())
     out = []
     for items, tied in _groups(conn, feeds, now, became):
+        if _sport(conn, items, tied):
+            continue
         rest = [r for r in items if r["first_seen"] >= day and what.get(r["id"]) != "used"]
         own = [r for r in rest if r["status"] != state.SAME or what.get(r["id"]) == "apart"]
         out += own if own or any(what.get(i) == "used" for i in tied) else rest[:1]

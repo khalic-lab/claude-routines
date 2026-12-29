@@ -33,7 +33,7 @@ import tempfile
 
 _POST_NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})-([a-z0-9-]+)\.md$")
 _LINK_RE = re.compile(r"\]\((https?://[^)\s]+)")
-_SLUGS = ("news", "ai-ml", "science", "weekend", "sports")
+_SLUGS = ("news", "ai-ml", "science", "weekend")
 _WINDOW_DAYS = 7
 _RECAP_HEADING = "Week in headlines"
 PROXY_URL = "https://fetch-proxy.khalic-lab.workers.dev/"

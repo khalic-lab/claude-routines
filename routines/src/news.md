@@ -101,6 +101,7 @@ comes first.}
 - Write in English. French/German source titles can stay in original language inside link text.
 - Discovery aggregators (HN, Reddit, Lobsters, X) → never cited as source.
 - Do NOT cover: AI/ML news or lab releases, ML/arXiv papers, science research, cybersecurity/CVEs, or markets close. Those belong to other editions (AI/ML Tue+Fri, Science Wed, Weekend Sat).
+- No sport: no results, transfers or previews. No edition covers it, and the reader does not want it. Something that is news beyond sport (a disaster, a crime, a political decision) still counts.
 
 <!-- include: _shared/pedagogical-tone.md -->
 

@@ -131,12 +131,12 @@ date: 2026-12-23T12:00:00+01:00
             self.assertNotRegex(src, r"(?i)editorial|desk[\u2019']s view|\bed__|edchip", rel)
 
     def test_no_writer_is_asked_for_one(self):
-        for slug in ("news", "ai-ml", "science", "weekend", "sports"):
+        for slug in ("news", "ai-ml", "science", "weekend"):
             src = _read("routines/%s.md" % slug)
             for h in re.findall(r"^#+ .*$", src, re.M):
                 self.assertFalse(bsf._is_commentary_section(h.lstrip("# ")), "%s: %s" % (slug, h))
             self.assertNotRegex(src, r"(?i)cross-cutting", slug)
-        for slug in ("science", "weekend", "sports"):
+        for slug in ("science", "weekend"):
             self.assertRegex(_read("routines/src/%s.md" % slug), r"No editorial[:,]", slug)
 
 

@@ -94,7 +94,7 @@ const ADMIN_MAX_NOTE = 500; // chars of the optional per-action note
 const DOMAIN_RE = /^(?=.{4,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const ADMIN_TYPES = new Set(["retire", "restore", "add", "set"]);
 const ADMIN_TIERS = new Set(["T1", "T2"]);
-const ADMIN_STREAMS = new Set(["news", "ai-ml", "science", "weekend", "sports"]);
+const ADMIN_STREAMS = new Set(["news", "ai-ml", "science", "weekend"]);
 const ADMIN_REACH = new Set(["direct", "proxy", "search-only", "blocked", "blocked-paywall"]);
 const ADMIN_STATUS_ADD = new Set(["candidate", "probation", "established"]);
 const ADMIN_STATUS_SET = new Set(["candidate", "probation", "established", "demoted"]); // set: retire goes through `retire`

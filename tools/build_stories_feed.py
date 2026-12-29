@@ -74,8 +74,8 @@ _FILE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})-([a-z0-9-]+)\.md$")
 _MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 _DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
-STREAM_LABEL = {"news": "News", "ai-ml": "AI/ML", "science": "Science", "weekend": "Weekend", "sports": "Sports"}
-CURRENT_STREAMS = {"news", "ai-ml", "science", "weekend", "sports"}
+STREAM_LABEL = {"news": "News", "ai-ml": "AI/ML", "science": "Science", "weekend": "Weekend"}
+CURRENT_STREAMS = {"news", "ai-ml", "science", "weekend"}
 
 # controlled topic vocabulary — MUST mirror the tagging rubric in
 # routines/_shared/newsroom-ethos.md and DEDUP.md Step C (an out-of-vocab writer tag is dropped
@@ -91,7 +91,6 @@ TOPICS = {
     "health":      ("Health",      "#a44a72"),
     "security":    ("Security",    "#6a4b8a"),
     "tech":        ("Tech",        "#3b6ea5"),
-    "sports":      ("Sports",      "#c26b2e"),
     "world":       ("World",       "#6b6f76"),
 }
 
@@ -714,8 +713,6 @@ def topic_for(story, stream, index_topics):
     healthy = any(k in text.lower() for k in _HEALTH_KW)
     if stream == "ai-ml":                               # single-topic stream: don't let a stray keyword win
         return ["ai-ml"]
-    if stream == "sports":                              # single-topic stream: the stream IS the beat
-        return ["sports"]
     if stream == "science":
         return ["health"] if healthy else ["science"]
     sec = _match(story["section"], _SECTION_RULES)      # news + weekend are mixed
@@ -1097,11 +1094,10 @@ def build_board(stories, max_date):
 #   news     "the last ~24 hours"               -> 1
 #   science  "the past 7 days"                  -> 7
 #   weekend  "past 7 days"                      -> 7
-#   sports   "the past 7 days"                  -> 7
 #   ai-ml    "since the last AI/ML edition"     -> uncapped (None)
 # A stream missing here is treated as uncapped: its period runs from the day after its previous
 # edition, which is what "since the last edition" means.
-PERIOD_CAP_DAYS = {"news": 1, "science": 7, "weekend": 7, "sports": 7, "ai-ml": None}
+PERIOD_CAP_DAYS = {"news": 1, "science": 7, "weekend": 7, "ai-ml": None}
 _MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August",
                 "September", "October", "November", "December"]
 _DAYS_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -1431,7 +1427,6 @@ MIN_LATEST_EDITION = 6   # each stream's NEWEST edition keeps at least this many
 # Per-stream because the honest lifetime differs by desk: a scoreline is worthless in a week, an
 # essay or a paper is not. 0 means no ceiling.
 STORY_MAX_AGE_DAYS = {
-    "sports": 7,     # results: a finished match is not news once the next round is played
     "news": 10,
     "ai-ml": 14,
     "science": 14,   # weekly desks: one full cycle plus slack, so a desk is never blank

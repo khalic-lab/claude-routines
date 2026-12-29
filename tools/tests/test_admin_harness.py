@@ -158,7 +158,7 @@ class AdminHarness(unittest.TestCase):
         self.assertIn('"blocked-paywall":1', script)
         # pin the validator literal, not a bare mention of each stream (which appears in the filter
         # options too) — this fails if a stream is dropped from the add-form validation.
-        self.assertIn('streams: { news:1, "ai-ml":1, science:1, weekend:1, sports:1 }', script)
+        self.assertIn('streams: { news:1, "ai-ml":1, science:1, weekend:1 }', script)
 
     # ---- a 401 / dropped session on any /admin/* call re-renders the signed-out gate ----
     def test_403_keeps_session_and_names_the_admin_gate(self):

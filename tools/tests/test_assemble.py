@@ -51,12 +51,12 @@ class AssembleTest(unittest.TestCase):
     def test_each_stream_gets_its_own_slug(self):
         self._write(os.path.join(self.shared, "p.md"), "--slug {slug}")
         got = {}
-        for slug in ("news", "weekend", "sports"):
+        for slug in ("news", "weekend", "science"):
             src = self._write(os.path.join(self.src, slug + ".md"),
                               "<!-- include: _shared/p.md -->\n")
             got[slug] = assemble_mod.assemble(src).strip()
         self.assertEqual(got, {"news": "--slug news", "weekend": "--slug weekend",
-                               "sports": "--slug sports"})
+                               "science": "--slug science"})
 
     def test_missing_partial_is_fatal(self):
         src = self._write(os.path.join(self.src, "news.md"),

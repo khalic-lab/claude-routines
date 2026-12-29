@@ -34,7 +34,7 @@ _BUILDER = os.path.normpath(os.path.join(_HERE, "..", "build_stories_feed.py"))
 
 # Days a desk may go without a new edition before it is overdue, from its cron cadence
 # (ARCHITECTURE.md §1.1): News daily; AI/ML Tue+Fri, so Fri->Tue is the long gap; the rest weekly.
-CADENCE_DAYS = {"news": 1, "ai-ml": 4, "science": 7, "weekend": 7, "sports": 7}
+CADENCE_DAYS = {"news": 1, "ai-ml": 4, "science": 7, "weekend": 7}
 WARN_RE = re.compile(r"^WARN no body parsed: (\S+) story (\S+)")
 
 

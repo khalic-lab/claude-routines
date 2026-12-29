@@ -28,7 +28,7 @@ import os
 import re
 import sys
 
-LIVE_STREAMS = {"news", "ai-ml", "science", "weekend", "sports"}
+LIVE_STREAMS = {"news", "ai-ml", "science", "weekend"}
 
 # SPIKE §3.4 Bootstrap, review fix C18: the retired security/markets pipeline's domains, excluded
 # from bootstrap BY NAME -- a stray genuine citation landing in a live stream (it has happened:
@@ -373,7 +373,7 @@ _VALID_CLASSES = {"outlet", "hub", "institutional"}
 _VALID_TIERS = {"T1", "T2"}
 _VALID_STATUSES = {"candidate", "probation", "established", "demoted", "retired"}
 _VALID_REACH = {"direct", "proxy", "search-only", "blocked", "blocked-paywall"}
-_VALID_STREAMS = {"news", "ai-ml", "science", "weekend", "sports"}
+_VALID_STREAMS = {"news", "ai-ml", "science", "weekend"}
 # reach and the probe's method say the same thing two ways; a contradiction sends every fetch of
 # the domain down the wrong path (test_probe_method_agrees_with_reach). Only direct/proxy map.
 REACH_METHOD = {"direct": "curl", "proxy": "proxy"}

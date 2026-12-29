@@ -25,12 +25,14 @@ via RemoteTrigger and `routines/watch.md` mirrors it byte-for-byte in spirit (AS
 | AI/ML | `ai-ml.md` | `trig_01QVL6eSmHTUrmnSLHrpNN9Q` | `0 12 * * 2,5` (12:00 Zurich, Tue+Fri) | `claude-opus-5-6` | yes |
 | Science | `science.md` | `trig_01YLiCr5YJ2XNh2QyPbkyzQP` | `0 17 * * 3` (17:00 Zurich, Wed) | `claude-opus-5-6` | yes |
 | Weekend Deep Read | `weekend.md` | `trig_01XKzge4DxP6wTjLwtkoYeqj` | `30 9 * * 6` (09:30 Zurich, Sat) | `claude-opus-5-6` | yes |
-| Sports | `sports.md` | `trig_01PfmuHXkgjhZREW6XfztZrb` | `0 9 * * 1` (09:00 Zurich, Mon) | `claude-sonnet-5-6` | yes |
 | Weekly Evaluator | `weekly-evaluator.md` | `trig_01F5npsKTQTLKekAZ5BczKtG` | `30 11 * * 0` (11:30 Zurich, Sun) | `claude-opus-5-6` | yes |
 | Watch | `watch.md` | `trig_01FgrFMfsreu597nKUXEEQMt` | `27 2,6,10,14,18,22 * * *` (every 4h at :27 Zurich) | `claude-haiku-5-5` (since 2026-11-28) | no (full inline) |
 
 > **Watch is disabled since 2026-12-28** (`enabled: false` on the trigger; nothing else changed): `watches.yml` is empty.
 > Enable the trigger again when there is a watch. Its cron stays in the table.
+>
+> **Sports was removed on 2026-12-29** (owner: "remove sports", "from everywhere"). Its trigger `trig_01PfmuHXkgjhZREW6XfztZrb` is
+> disabled, not deleted, and its shim names a prompt that is gone: do not enable it. The prompt is in git history (`routines/src/sports.md`).
 >
 > **Retired 2026-06-29** (trigger IDs REUSED above): `morning-overview.md` → retargeted to **News** (daily,
 > CH+world — evening until 2026-07-03, midday until 2026-12-28, 05:30 since); `cyber-papers.md` → retargeted to **Science** (weekly Wed, non-AI science). Security
@@ -97,18 +99,6 @@ candidates with `tools/fetch.py`.
   "sources": [{"git_repository": {"url": "https://github.com/khalic-lab/claude-routines"}}]
 }
 ```
-
-### sports (trigger `trig_01PfmuHXkgjhZREW6XfztZrb`; added 2026-07-17)
-```json
-{
-  "allowed_tools": ["WebFetch", "WebSearch", "Read", "Write", "Bash", "Edit", "Glob", "Grep"],
-  "model": "claude-sonnet-5-6",
-  "sources": [{"git_repository": {"url": "https://github.com/khalic-lab/claude-routines"}}]
-}
-```
-> Shim shape identical to the other writers (step-3 fetch-proxy token line included — the sports
-> routine fetches official sports sites via the proxy). Name **Sports**, file **sports.md**. Weekly
-> Monday. Do NOT add an `outcomes` key (strands publishes to a `claude/*` branch).
 
 ### weekly-evaluator (trigger `trig_01F5npsKTQTLKekAZ5BczKtG`)
 ```json

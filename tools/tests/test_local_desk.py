@@ -39,7 +39,7 @@ class DeskCase(LaneCase):
         super().setUp()
         self.feeds = {"a": {"url": "https://a.org/rss", "domain": "a.org", "lang": "en", "streams": ["news"]},
                       "b": {"url": "https://b.org/rss", "domain": "b.org", "lang": "de", "streams": ["news"]},
-                      "s": {"url": "https://s.org/rss", "domain": "s.org", "lang": "en", "streams": ["sports"]}}
+                      "s": {"url": "https://s.org/rss", "domain": "s.org", "lang": "en", "streams": ["science"]}}
         self.pages = {}
 
     def build(self, slug="news", since=hours_ago(27), now=NOW):
@@ -98,7 +98,7 @@ class BuildTest(DeskCase):
                    "s": ok(entry("Goal", "https://s.org/1", hours_ago(2))),
                    "arxiv-cs.ai": ok(entry("Paper", "https://x.org/1", hours_ago(2)))})
         self.assertEqual([s["title"] for s in self.build()["stories"]], ["Mine"])
-        self.assertEqual([s["title"] for s in self.build("sports")["stories"]], ["Goal"])
+        self.assertEqual([s["title"] for s in self.build("science")["stories"]], ["Goal"])
 
     def test_two_articles_of_one_outlet_are_both_there_and_count_once(self):
         self.near, self.labels = {"Second": 0.9}, {("Base", "Second"): "same"}
@@ -167,8 +167,8 @@ class BuildTest(DeskCase):
         self.assertEqual(builder.due(self.repo, self.feeds, day.replace(hour=3, minute=17)),
                          [("news", dt.datetime(2026, 12, 29, 1, 30, tzinfo=dt.timezone.utc))])
         self.assertEqual(builder.due(self.repo, self.feeds, day.replace(hour=4, minute=37)), [])
-        self.assertEqual(builder.due(self.repo, self.feeds, dt.datetime(2026, 12, 28, 7, 17, tzinfo=dt.timezone.utc)), [],
-                         "Sports starts at 08:00 UTC that Monday; its writer does not read a sheet yet")
+        self.assertEqual(builder.due(self.repo, self.feeds, dt.datetime(2026, 12, 30, 15, 17, tzinfo=dt.timezone.utc)), [],
+                         "Science starts at 16:00 UTC that Wednesday; its writer does not read a sheet yet")
 
     def test_a_sheet_is_built_for_exactly_the_writers_told_to_read_one(self):
         told = {f[:-3] for f in os.listdir(os.path.join(os.path.dirname(TOOLS), "routines"))
@@ -187,11 +187,11 @@ class BuildTest(DeskCase):
     def test_one_desk_that_fails_does_not_cost_the_other(self):
         self.addCleanup(setattr, builder, "due", builder.due)
         self.addCleanup(setattr, builder, "build", builder.build)
-        real, builder.due = builder.build, lambda *a: [("news", hours_ago(27)), ("sports", hours_ago(27))]
+        real, builder.due = builder.build, lambda *a: [("news", hours_ago(27)), ("science", hours_ago(27))]
         builder.build = lambda c, r, f, slug, *a: 1 / 0 if slug == "news" else real(c, r, f, slug, *a)
         out = os.path.join(self.repo, "out")
         builder.write_due(self.conn, self.repo, self.feeds, NOW, out, read=lambda u: "")
-        self.assertEqual(os.listdir(out), ["sports.json"])
+        self.assertEqual(os.listdir(out), ["science.json"])
 
     def test_the_installed_command_reaches_the_builder(self):
         """As the job starts it: a script with its own folder on the path, no help from this file."""

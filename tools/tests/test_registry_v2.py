@@ -215,7 +215,7 @@ class SyncCandidateFieldsTest(unittest.TestCase):
         self.assertEqual([v for v in violations if v.startswith("cerncourier.com")], [])
 
     def test_probe_on_another_host_is_dropped(self):
-        rec = dict(self.SCOUT, domain="uci.ch", stream="sports", url="https://www.uci.org/news",
+        rec = dict(self.SCOUT, domain="uci.ch", stream="science", url="https://www.uci.org/news",
                    reach="direct")
         reg, _ = self.sync([rec])
         self.assertNotIn("probe", reg["uci.ch"])
@@ -234,7 +234,7 @@ class SyncCandidateFieldsTest(unittest.TestCase):
         reg, proc = self.sync(
             [dict(self.SCOUT, domain="WWW.Example.ORG."),
              dict(self.SCOUT, domain="host.example:8443"),
-             dict(self.SCOUT, domain="typo.example", stream="sport")],
+             dict(self.SCOUT, domain="typo.example", stream="sports")],
             raw_lines=['{"domain": "half-written', "[1, 2]"])
         self.assertIn("example.org", reg)
         self.assertNotIn("host.example:8443", reg)

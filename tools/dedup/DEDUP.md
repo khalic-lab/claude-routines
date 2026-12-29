@@ -5,7 +5,7 @@ Each writer routine follows this on every run so a story isn't re-run for days (
 brief normally and note "dedup unavailable" in the Gaps footer — never abort the brief.
 
 The routine that invokes this passes its **slug** (one of `news`, `ai-ml`,
-`science`, `weekend`, `sports`) and today's date `{YYYY-MM-DD}` (Europe/Zurich).
+`science`, `weekend`) and today's date `{YYYY-MM-DD}` (Europe/Zurich).
 
 ## Step A — check candidates (AFTER research, BEFORE composing)
 
@@ -120,7 +120,7 @@ safety net, not a requirement — supply them if you already have them, otherwis
   should anchor to.
 - **`topics` / `importance`** feed the homepage grid: `topics` is a 1–2 item list from the controlled
   beat set (`switzerland`, `geopolitics`, `politics`, `economy`, `ai-ml`, `science`, `health`,
-  `security`, `tech`, `sports`, `world`), `importance` is 1–3 (**3** lead, **2** standard, **1** brief). Score
+  `security`, `tech`, `world`), `importance` is 1–3 (**3** lead, **2** standard, **1** brief). Score
   on real significance to the reader (see the tagging rubric in your prompt). If you omit them,
   `record` stores them empty and `build_stories_feed.py` derives a fallback from position + keywords.
 - **`deck`** (added 2026-07-25) is the front-page standfirst the card prints under the headline,
@@ -171,7 +171,7 @@ stats, the notification stub, and the git tail. Preprocessing steps degrade with
 edition; only the git tail is fatal, and your prompt's Output section says how to react to it.
 Never replay one of its steps by hand, and never write the stub or the telemetry yourself.
 
-Every writer slug (`news`, `ai-ml`, `science`, `weekend`, `sports`) publishes this way on every
+Every writer slug (`news`, `ai-ml`, `science`, `weekend`) publishes this way on every
 fire; the evaluator publishes with `--slug evaluator`, which is the stub + git tail only.
 
 **Fallback — only if `publish.py` itself crashes before doing anything:** note "publish

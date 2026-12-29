@@ -45,36 +45,26 @@ class StoryAgeCeilingTest(unittest.TestCase):
         """A stream missing from the table silently falls back to the default; that is fine, but
         the default must exist and be a real number, or the ceiling is a no-op for that desk."""
         self.assertTrue(bsf.STORY_MAX_AGE_DEFAULT > 0)
-        for stream in ("news", "ai-ml", "science", "weekend", "sports"):
+        for stream in ("news", "ai-ml", "science", "weekend"):
             limit = bsf.STORY_MAX_AGE_DAYS.get(stream, bsf.STORY_MAX_AGE_DEFAULT)
             self.assertGreater(limit, 0, "%s has no usable age ceiling" % stream)
 
-    def test_sports_results_do_not_outlive_the_next_fixture(self):
-        """THE REPORTED BUG. Sports fires weekly, so a story older than one cadence has been
-        superseded by the next round -- a finished match is not news once the next one is played.
-        Pinned at <= 7 rather than just 'some number': at 8+ two sports editions coexist and the
-        older one's lead results ride along, which is exactly what shipped."""
-        self.assertLessEqual(
-            bsf.STORY_MAX_AGE_DAYS.get("sports", bsf.STORY_MAX_AGE_DEFAULT), 7,
-            "a sports ceiling above the 7-day cadence puts last week's results next to this "
-            "week's -- the 2026-09-12 'Djokovic exits US Open' regression")
-
-    def test_stale_sports_stories_are_dropped_and_fresh_ones_kept(self):
-        stories = [_story("sports", 0), _story("sports", 5),
-                   _story("sports", 12, importance=3), _story("sports", 12, importance=2)]
+    def test_stale_stories_are_dropped_and_fresh_ones_kept(self):
+        stories = [_story("news", 0), _story("news", 5),
+                   _story("news", 12, importance=3), _story("news", 12, importance=2)]
         kept = bsf.drop_aged_out(stories, NEWEST)
         ages = sorted((dt.date.fromisoformat(NEWEST) - dt.date.fromisoformat(s["date"])).days
                       for s in kept)
-        self.assertEqual(ages, [0, 5], "12-day-old sports stories must not reach the board, "
+        self.assertEqual(ages, [0, 5], "12-day-old news must not reach the board, "
                                        "regardless of their importance")
 
     def test_importance_does_not_buy_survival(self):
         """apply_cap drops lowest-importance first, so the survivors of a stale edition are its
         LEADS. The age ceiling has to run before that and ignore importance entirely, or the
         highest-profile stale story is the one that stays."""
-        stories = [_story("sports", 30, importance=3)]
+        stories = [_story("news", 30, importance=3)]
         # the newest-edition floor would keep it, so give the stream a fresher edition too
-        stories.append(_story("sports", 0, importance=1))
+        stories.append(_story("news", 0, importance=1))
         kept = bsf.drop_aged_out(stories, NEWEST)
         self.assertEqual([s["importance"] for s in kept], [1])
 
