@@ -64,7 +64,7 @@ CHOOSE = READER + """
 
 You get CANDIDATE stories from news feeds and the OPEN ENTRIES already in the feed. For each candidate decide two things.
 
-1. "entry": the number of the open entry it belongs to, when it is about the same event or the same running story (a reaction, a consequence, a new figure). Or "with": the number of an earlier candidate it belongs to. Otherwise null for both. Two separate events of the same kind are two stories.
+1. "entry": the number of the open entry it belongs to, when it is about the same event or the same running story (a reaction, a consequence, a new figure). Or "with": the number of an earlier candidate it belongs to. Otherwise null for both. Two separate events are two stories, also when they share a region, a war, a person or a cause: a toll in Gaza and a protest in Beirut are two. In doubt, null.
 2. "grade":
    3 = everybody should know this today: war and peace, a head of government changing, a disaster with many deaths, a decision that changes life in Switzerland
    2 = a well-informed person would want to know: a government, parliament or court decision, an election, a serious accident or crime with wider meaning, a notable economic change, an important Swiss or Vaud story, a foreign decision or pressure aimed at Switzerland
@@ -78,7 +78,7 @@ SETTLE = READER + """
 
 You get PICKED stories, which already passed a first look, and the OPEN ENTRIES already in the feed. Decide two things.
 
-1. Which are one story. The same event told from another angle is one story: a strike, the reactions to it, the markets after it, its legal side. So is a later step of the same event. Two separate events of one long conflict or one long debate are two stories.
+1. Which are one story. The same event told from another angle is one story: a strike, the reactions to it, the markets after it, its legal side. So is a later step of the same event. Two separate events of one long conflict, one region or one long debate are two stories: a toll in Gaza and a protest in Beirut, a court case about a fire and new rules for bars. If one headline cannot tell both, they are two.
 2. Which to keep. The reader wants the day's news complete and short: what a well-informed person must know, and what matters for living in Switzerland. Leave out what is only local, only a statement, only a forecast, or only of interest where it happened.
 Switzerland comes first at equal weight. On a normal day about a third of the entries are Swiss: a federal or cantonal decision, a change in cost, health, work or transport, a foreign decision or pressure aimed at Switzerland, its economy or its products. A new figure or one more clash in a distant conflict gives way to those.
 
@@ -108,7 +108,8 @@ Return JSON only:
 {"title": "what happened, in at most 12 words, sentence case, no full stop",
  "body": "60 to 130 words, fewer when the sources say little, a citation after every sentence; more than 80 words are two paragraphs, separated by \\n",
  "why": "one sentence on what this changes and for whom, with its citation, only if the sources say it and the body does not; else null",
- "unknown": "one sentence on something important that the sources themselves call unknown, unconfirmed or disputed; else null"}
+ "unknown": "one sentence on something important that the sources themselves call unknown, unconfirmed or disputed; else null",
+ "other": [numbers of the sources that are about another event; they get an entry of their own, so say nothing of them here; usually empty]}
 If the sources do not hold enough to tell what happened, return {"title": null}."""
 
 UPDATE = RULES + """
@@ -123,8 +124,9 @@ Return JSON only:
  "title": "the title, changed only if it is no longer right",
  "body": "the whole entry, brought up to date, 60 to 160 words, a citation after every sentence; more than 80 words are two paragraphs, separated by \\n; keep the citations of what you keep",
  "why": "as in the entry, or changed, or null",
- "unknown": "something important that the sources themselves call unknown, unconfirmed or disputed; else null"}
-With "none", every other field is null."""
+ "unknown": "something important that the sources themselves call unknown, unconfirmed or disputed; else null",
+ "other": [numbers of the new sources that are about another event; they get an entry of their own, so say nothing of them here; usually empty]}
+With "none", every other field but "other" is null."""
 
 
 PROOF = """You are the fact-checker of a news feed. You get an ENTRY, cut into numbered sentences, and the SOURCES it was written from. Its reader sees nothing else, so what misleads them must be found.
@@ -275,6 +277,17 @@ def check(doc, texts, words):
         raise Unusable("not in any source: %s" % ", ".join(sorted(set(loose))[:5]))
 
 
+def _apart(answer, numbers):
+    """The numbers of the sources the writer calls another event's."""
+    other = answer.get("other") or []
+    if not all(isinstance(n, int) for n in other) or not set(other) <= set(numbers):
+        raise Unusable('"other" must be a list of numbers of the sources given')
+    used = cited(" ".join(answer.get(k) or "" for k in ("body", "why", "unknown", "update"))) & set(other)
+    if used:
+        raise Unusable('source %d is in "other", so the entry must not cite it' % min(used))
+    return set(other)
+
+
 # --- the model -----------------------------------------------------------------------------
 
 def ask(client, system, user, good, since=(), tokens=12000):
@@ -400,7 +413,7 @@ def gather(conn, feeds, now, became=()):
         if not fresh:
             continue
         homes = {done[i]["entry"] for i in tied if i in done and done[i]["entry"] in alive}
-        out.append({"items": items, "fresh": fresh,
+        out.append({"items": items, "fresh": fresh, "parts": [items],
                     "entry": max(homes, key=lambda h: (alive[h]["touched"], h)) if homes else None})
     out.sort(key=lambda s: s["items"][0]["at"])
     return out
@@ -525,6 +538,7 @@ def merge(stories):
             continue
         home["items"] = sorted(home["items"] + s["items"], key=lambda r: (r["at"], r["id"]))
         home["fresh"] += s["fresh"]
+        home["parts"] += s["parts"]
         home["grade"] = max(home["grade"], s["grade"])
     return kept
 
@@ -574,7 +588,7 @@ def _sources(picked, feeds, first, read):
     out = []
     for n, (r, text) in enumerate((full + bare)[:ARTICLES], first):
         out.append((
-            {"n": n, "domain": r["domain"] or r["feed"], "url": r["url"], "title": r["title"], "at": r["at"],
+            {"n": n, "item": r["id"], "domain": r["domain"] or r["feed"], "url": r["url"], "title": r["title"], "at": r["at"],
              "lang": feeds.get(r["feed"], {}).get("lang", "en")},
             "%s\n%s\n%s\n%s" % (r["title"], r["summary"] or "", text, r["domain"]),
             "SOURCE [%d] %s, published %s UTC\nTitle: %s\nSummary: %s\nText: %s" % (
@@ -592,6 +606,19 @@ def _page(r):
     return (r["domain"], (r["url"] or r["title"]).split("?")[0])
 
 
+def _without(made, other):
+    return "SOURCES\n\n" + "\n\n".join(x for s, _, x in made if s["n"] not in other)
+
+
+def _parts(story, made, other):
+    """The items of the stories that were joined to this one by mistake: those with a source in `other` and none
+    that was used."""
+    out = {s["item"] for s, _, _ in made if s["n"] in other}
+    kept = {s["item"] for s, _, _ in made} - out
+    return {r["id"] for part in story["parts"] for r in part
+            if any(x["id"] in out for x in part) and not any(x["id"] in kept for x in part)}
+
+
 def write_first(client, story, feeds, now, read, reduce=()):
     made = _sources(_pick(story["items"], feeds, reduce), feeds, 1, read)
     texts = {s["n"]: said for s, said, _ in made}
@@ -602,15 +629,19 @@ def write_first(client, story, feeds, now, read, reduce=()):
             return None
         doc = {k: answer.get(k) for k in ("title", "body", "why", "unknown")}
         check(doc, texts, WORDS_FIRST)
-        return doc
+        other = _apart(answer, texts)
+        return dict(doc, other=sorted(other))
     doc = ask(client, FIRST, _today(now) + shown, good)
     if doc is not None:
-        doc = _corrected(client, FIRST, _today(now) + shown, doc, doc, shown, good)
+        doc = _corrected(client, FIRST, _today(now) + shown, doc, doc, _without(made, doc["other"]), good)
     if doc is None:                          # a page that needs a browser, a bare headline
         return None
-    return dict(doc, grade=story["grade"], topics=_topics(story["items"]), sources=[s for s, _, _ in made],
-                facts=" ".join(sorted(set().union(*(numbers(t) for t in texts.values())))),
-                outlets=_domains(story["items"]), updates=[])
+    away = _parts(story, made, doc["other"])
+    items = [r for r in story["items"] if r["id"] not in away]
+    kept = [s for s, _, _ in made if s["n"] not in doc["other"]]
+    return dict(doc, grade=story["grade"], topics=_topics(items), sources=kept,
+                facts=" ".join(sorted(set().union(*(numbers(texts[s["n"]]) for s in kept)))),
+                outlets=_domains(items), updates=[], other=away)
 
 
 def write_update(client, entry, story, feeds, now, read, reduce=()):
@@ -618,7 +649,7 @@ def write_update(client, entry, story, feeds, now, read, reduce=()):
     known = {_page(s) for s in entry["sources"]}
     base = max(s["n"] for s in entry["sources"])
     fresh = [r for r in _pick(story["fresh"], feeds, reduce) if _page(r) not in known]
-    new = dict(entry, outlets=list(dict.fromkeys(entry["outlets"] + _domains(story["fresh"]))))
+    new = dict(entry, other=set(), outlets=list(dict.fromkeys(entry["outlets"] + _domains(story["fresh"]))))
     if not fresh:
         return new, "none"
     made = _sources(fresh, feeds, base + 1, read)
@@ -631,13 +662,14 @@ def write_update(client, entry, story, feeds, now, read, reduce=()):
         change = answer.get("change")
         if change not in ("none", "minor", "major"):
             raise Unusable("change must be none, minor or major")
+        other = _apart(answer, [s["n"] for s, _, _ in made])
         if change == "none":
-            return None, change
+            return {"other": sorted(other)}, change
         doc = {k: answer.get(k) for k in ("title", "body", "why", "unknown", "update")}
         if not isinstance(doc["update"], str) or not cited(doc["update"]) & {s["n"] for s, _, _ in made}:
             raise Unusable("the update must cite a new source")
         check(doc, texts, WORDS_UPDATED)
-        return doc, change
+        return dict(doc, other=sorted(other)), change
     old = json.dumps({k: entry.get(k) for k in ("title", "body", "why", "unknown")}, ensure_ascii=False)
     shown = "NEW SOURCES\n\n" + "\n\n".join(x for _, _, x in made)
     question = _today(now) + "ENTRY (first written %s UTC, last changed %s UTC)\n%s\n\n%s" % (
@@ -646,7 +678,10 @@ def write_update(client, entry, story, feeds, now, read, reduce=()):
     if change != "none":
         doc, change = _corrected(client, UPDATE, question, dict(doc, change=change), (doc, change),
                                  "SOURCE [0] the entry before this update, checked then: what it says is sourced\n%s\n\n%s" % (
-                                     old, shown), good)
+                                     old, _without(made, doc["other"])), good)
+    new["other"] = _parts(story, made, doc["other"])
+    new["outlets"] = list(dict.fromkeys(entry["outlets"] + _domains([r for r in story["fresh"] if r["id"] not in new["other"]])))
+    made = [x for x in made if x[0]["n"] not in doc["other"]]
     if change == "none":
         return new, change
     new.update({k: doc[k] for k in ("title", "body", "why", "unknown")})
@@ -734,7 +769,8 @@ def step(conn, feeds, now, client, read=desk_sheet.read_article, never=(), reduc
     # Several stories for one entry are one update of it.
     homes = {}
     for s in [s for s in stories if s["entry"] is not None and s not in loose] + [s for s in ready if s["entry"] is not None]:
-        home = homes.setdefault(s["entry"], dict(s, fresh=[], items=[]))
+        home = homes.setdefault(s["entry"], dict(s, fresh=[], items=[], parts=[]))
+        home["parts"] = home["parts"] + s["parts"]
         home["fresh"] = home["fresh"] + s["fresh"]
         home["items"] = home["items"] + s["items"]
         home["grade"] = max(home.get("grade") or 0, s.get("grade") or 0)
@@ -770,8 +806,11 @@ def step(conn, feeds, now, client, read=desk_sheet.read_article, never=(), reduc
                     _mark(conn, s["fresh"], "left", None, now)
                     stats["left"] += len(s["fresh"])
                     continue
+                other = doc.pop("other")
+                _failed(conn, [r for r in s["fresh"] if r["id"] in other], now)      # its turn comes in the next pass
                 used = {r["item"] for r in conn.execute("SELECT item FROM live_items WHERE what='used'")}
                 rows = s["items"] if change == "new" else [r for r in s["fresh"] + s["items"] if r["id"] not in used]
+                rows = [r for r in rows if r["id"] not in other]
                 _mark(conn, rows, "used", _save(conn, doc, change, now), now)
                 stats[change] += 1
             conn.commit()
