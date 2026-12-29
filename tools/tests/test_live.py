@@ -348,6 +348,64 @@ class ChoosingTest(LiveCase):
         self.hour({}, later(2))
         self.assertEqual((len(self.entries(later(2))), self.left(later(2))), (2, []))
 
+    def test_one_report_inside_a_story_can_be_set_apart(self):
+        """The lane took a ticker's new headline for a copy; the writer saw that it is something else."""
+        self.near["Ticker"], self.labels[("Base", "Ticker")] = 0.9, "same"
+        good = {"title": "One", "body": BODY, "why": None, "unknown": None}
+        self.first["Base"], self.first["Ticker"] = dict(good, other=[2]), dict(good, title="Two")
+        self.tick({"a": ok(entry("Base", "https://a.org/1", hours_ago(2)))}, hours_ago(1))
+        self.hour({"b": ok(entry("Ticker", "https://b.org/2", hours_ago(1)))})
+        self.assertEqual(([e["title"] for e in self.entries()], len(self.left())), (["One"], 1))
+        self.hour({}, later(1))
+        self.assertEqual(([e["title"] for e in self.entries(later(1))], self.left(later(1))), (["Two", "One"], []))
+        shown = self.put("first")[-1][1]["content"]
+        self.assertEqual(len(re.findall(r"SOURCE \[", shown)), 1, "only the report set apart")
+
+    def whats(self):
+        return {r["title"]: r["what"] for r in self.conn.execute(
+            "SELECT i.title, l.what FROM live_items l JOIN items i ON i.id=l.item")}
+
+    def pair(self, name, hours, now=NOW):
+        """One story of the lane's: two reports, `hours` old."""
+        self.tick({"a": ok(*(entry(name + str(i), "https://a.org/%s%d" % (name, i), now - dt.timedelta(hours=h))
+                             for i, h in enumerate(hours)))}, now)
+        one, two = [r["id"] for r in self.conn.execute("SELECT id FROM items WHERE title LIKE ? ORDER BY title", (name + "%",))]
+        self.conn.execute("UPDATE items SET status='same', match=? WHERE id=?", ("i:%d" % one, two))
+
+    def test_a_joined_story_never_read_is_found_wherever_it_was_joined(self):
+        """All reports are one outlet's, so only the newest, of the first story, is read."""
+        self.pair("Strike", (5, 1))
+        self.pair("Markets", (4, 3))
+        self.with_ = {"Markets0": 1, "Markets1": 1}
+        self.pass_()
+        self.assertEqual(self.whats(), {"Strike0": "used", "Strike1": "used"})
+        self.setUp()
+        self.hour({"b": ok(entry("Base", "https://b.org/1", hours_ago(1)))})
+        self.pair("Strike", (5, 1), later(1))
+        self.pair("Markets", (4, 3), later(1))
+        self.entry_of = {t: 1 for t in ("Strike0", "Strike1", "Markets0", "Markets1")}
+        self.update["Strike1"] = {"change": "none"}
+        self.pass_(later(1))
+        self.assertEqual(self.whats(), {"Base": "used", "Strike0": "used", "Strike1": "used"})
+
+    def test_a_story_set_apart_takes_all_its_reports_along(self):
+        self.hour({"b": ok(entry("Base", "https://b.org/1", hours_ago(1)))})
+        self.pair("Unlike", (4, 3), later(1))
+        self.entry_of = {"Unlike0": 1, "Unlike1": 1}
+        self.update["Unlike1"] = {"change": "none", "other": [2]}
+        self.pass_(later(1))
+        self.assertEqual(self.whats(), {"Base": "used", "Unlike0": "apart", "Unlike1": "apart"})
+
+    def test_later_reports_of_the_story_do_not_tick_off_what_was_set_apart(self):
+        self.hour({"a": ok(entry("Base", "https://a.org/1", hours_ago(1)))})
+        self.near.update(Ticker=0.9, Kopie=0.9)
+        self.labels.update({("Base", "Ticker"): "same", ("Base", "Kopie"): "same"})
+        self.update.update(Ticker={"change": "none", "other": [2]}, Kopie={"change": "none"})
+        self.first["Ticker"] = "nonsense"
+        self.hour({"b": ok(entry("Ticker", "https://b.org/2", NOW))}, later(1))
+        self.hour({"a": ok(entry("Kopie", "https://a.org/3", later(1)))}, later(2))
+        self.assertEqual(self.whats(), {"Base": "used", "Ticker": "apart", "Kopie": "used"})
+
     def test_nor_with_another_new_story(self):
         for look in ("first", "second"):
             self.setUp()

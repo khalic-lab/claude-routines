@@ -414,11 +414,15 @@ def gather(conn, feeds, now, became=()):
     for items, tied in _groups(conn, feeds, now, became):
         fresh = [r for r in items if r["first_seen"] >= since
                  and (r["id"] not in done or done[r["id"]]["what"] in ("waiting", "apart"))]
+        apart = [r for r in fresh if r["id"] in done and done[r["id"]]["what"] == "apart"]
+        if apart:
+            out.append({"items": apart, "fresh": apart, "parts": [apart], "alone": True, "entry": None})
+            gone = {r["id"] for r in apart}
+            items, fresh = [r for r in items if r["id"] not in gone], [r for r in fresh if r["id"] not in gone]
         if not fresh:
             continue
-        alone = any(r["id"] in done and done[r["id"]]["what"] == "apart" for r in fresh)
-        homes = {done[i]["entry"] for i in tied if i in done and done[i]["entry"] in alive and not alone}
-        out.append({"items": items, "fresh": fresh, "parts": [items], "alone": alone,
+        homes = {done[i]["entry"] for i in tied if i in done and done[i]["entry"] in alive}
+        out.append({"items": items, "fresh": fresh, "parts": [items], "alone": False,
                     "entry": max(homes, key=lambda h: (alive[h]["touched"], h)) if homes else None})
     out.sort(key=lambda s: s["items"][0]["at"])
     return out
@@ -585,7 +589,7 @@ def clean(text):
 def _pick(items, feeds, reduce=()):
     """The reports to read for one entry, best first: the newest of each outlet, outlets in different languages first."""
     newest = {}
-    for r in items:
+    for r in sorted(items, key=lambda r: r["at"]):
         newest[r["domain"] or r["feed"]] = r
     ranked = sorted(newest.values(), key=lambda r: ((r["domain"] or "") in reduce, r["at"]))
     out, langs = [], set()
@@ -636,10 +640,10 @@ def _without(made, other):
 
 
 def _parts(story, made, other):
-    """The items of the stories joined to this one that the entry does not tell: (set apart by the writer,
-    never read). Both are judged again."""
+    """The items this entry does not tell: (set apart by the writer, with the whole story they came with when
+    nothing of it was used; of a joined story, never read). Both are judged again."""
     seen = {s["item"]: s["n"] in other for s, _, _ in made}
-    apart, unread = set(), set()
+    apart, unread = {i for i, away in seen.items() if away}, set()
     for part in story["parts"]:
         got = [seen[r["id"]] for r in part if r["id"] in seen]
         if all(got):
@@ -911,7 +915,7 @@ def _left(conn, feeds, now, became):
     out = []
     for items, tied in _groups(conn, feeds, now, became):
         rest = [r for r in items if r["first_seen"] >= day and what.get(r["id"]) != "used"]
-        own = [r for r in rest if r["status"] != state.SAME]
+        own = [r for r in rest if r["status"] != state.SAME or what.get(r["id"]) == "apart"]
         out += own if own or any(what.get(i) == "used" for i in tied) else rest[:1]
     out.sort(key=lambda r: (r["at"], r["id"]), reverse=True)
     return out[:LEFT_OUT]
