@@ -1,5 +1,8 @@
 # Cold review — 2026-10-22
 
+> A dated record. The AI editorials it describes (the Desk's view, `ed-` ids, rules C11 and R4–R8 on
+> editorials) were removed from the desks, the builder and the page on 2026-12-29.
+
 Branch `review/cold-fable-2026-10-22`, worked in a separate worktree, nothing pushed. Commits are
 GPG-signed (signing inside the sandbox fails because gpg cannot reach its agent socket, so each
 commit ran with the sandbox off; signing itself was never disabled). Baseline before any change:

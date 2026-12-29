@@ -1,4 +1,4 @@
-// Discuss: a prefilled Claude conversation from a story, an editorial or a day edition (C16).
+// Discuss: a prefilled Claude conversation from a story or a day edition (C16).
 //
 // The link works without script: the template writes a short prompt into each href (the
 // headline and its primary source; a day's headlines). With script every Discuss href is
@@ -7,7 +7,7 @@
 // day. Built once rather than on an event, so a keyboard activation, a middle-click and "copy
 // link" see the same href. Nothing is fetched. The URL's origin and path come from the
 // template's own href, so no host is named here.
-const CAP = { summary: 600, why: 300, editorial: 2500 };
+const CAP = { summary: 600, why: 300 };
 
 // visible text, without the screen-reader suffixes and the "Why it matters" label
 function plain(el, drop = '.vh') {
@@ -51,16 +51,6 @@ function storyPrompt(item) {
   lines.push('', 'Start by separating what the sources establish from what is still open, then ask me which angle I want to pursue.');
   return lines.join('\n');
 }
-function editorialPrompt(item) {
-  const { desk, when } = where(item);
-  const paras = [...item.querySelectorAll('.ed__body p')].map((p) => plain(p)).filter(Boolean);
-  return [
-    "Let's discuss this editorial. An AI wrote it as the " + desk + " desk's view of its week, an opinion synthesised from that week's sourced stories, not reporting.",
-    '', 'Title: ' + plain(item.querySelector('.ed__hl')), 'Desk: ' + desk + ', ' + when,
-    'Text:', cap(paras.join('\n\n'), CAP.editorial),
-    '', 'Start by listing the claims it makes and which of them would need a source, then ask me which I want to test.',
-  ].join('\n');
-}
 // the day's stories in rank order from `data-sids`: each one's element is its row or its card
 // (a story on the front has no row in its day)
 function dayPrompt(section) {
@@ -85,7 +75,7 @@ function build(a) {
   else {
     const item = a.closest('[data-story]');
     if (!item) return;
-    prompt = kind === 'editorial' ? editorialPrompt(item) : storyPrompt(item);
+    prompt = storyPrompt(item);
   }
   let u;
   try { u = new URL(a.getAttribute('href'), location.href); } catch (e) { return; }

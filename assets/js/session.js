@@ -53,7 +53,7 @@ export function nudgeSignIn(msg) {
 // ---- read-state shadow, push and pull
 let pushTimer = 0, pushPending = false;
 export function noteLocalRead(sid, v) {
-  if (!ST_RE.test(sid)) return;                 // editorials (ed-) and slug ids never roam
+  if (!ST_RE.test(sid)) return;                 // slug ids never roam
   syncMap[sid] = { ts: Date.now(), v: v ? 1 : 0 };
   save(SYNC_KEY, syncMap);
   schedulePush();

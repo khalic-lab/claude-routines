@@ -2,12 +2,12 @@
 // decides whether a late roam may recompose the front (C8). Filtering only sets `hidden`; it
 // never measures. What moves is the front, which front.js composes.
 import { readMap } from './state.js';
-import { isRead, setRead, paintEl, isEditorial } from './read.js';
+import { isRead, setRead, paintEl } from './read.js';
 import { anchored, ownScroll, topItem } from './anchor.js';
 import { createFront } from './front.js';
 
 const main = document.getElementById('main');
-// the live items at load: cards, rows, editorials; each story once (copies are not items)
+// the live items at load: cards and rows; each story once (copies are not items)
 export const items = main ? [...main.querySelectorAll('[data-story]')] : [];
 const chips = [...document.querySelectorAll('.chip[data-topic]')];
 const segs = [...document.querySelectorAll('.seg button[data-rs]')];
@@ -38,7 +38,7 @@ const matches = (el) => rsOk(el, rs) && beatOk(el, active);
 // One rule for every number (C12): a control's count is what the page shows with that control
 // pressed, given the other axis. A beat chip counts the active beats plus itself (so under a
 // held beat a chip shows the union it would make), All counts every beat, a read-state button
-// counts its state under the beats. Editorials count like stories.
+// counts its state under the beats.
 function counts() {
   for (const b of segs) {
     const r = b.dataset.rs;
@@ -74,7 +74,7 @@ export function apply() {
   const onFront = new Set(cards.filter((c) => !c.hidden).map((c) => c.dataset.story));
   frontLine(cards.filter((c) => !c.hidden));
   if (main) {
-    for (const z of main.querySelectorAll('.fcards, .desk, .front')) z.hidden = !shownIn(z);
+    for (const z of main.querySelectorAll('.fcards, .front')) z.hidden = !shownIn(z);
     const filtering = !!rs || active.size > 0;
     for (const sec of main.querySelectorAll('section.day')) {
       // a day shows while any of its stories shows, in it or on the front
@@ -122,8 +122,6 @@ const frontN = main && main.querySelector('.front__n');
 function frontLine(cards) {
   if (!frontN || !frontN.dataset.date) return;
   if (!frontN.dataset.orig) frontN.dataset.orig = frontN.textContent;
-  // no story card under a filter (the Desk's view alone, or nothing): no count to state
-  frontN.hidden = !cards.length && (!!rs || active.size > 0);
   if (!cards.length) { frontN.textContent = frontN.dataset.orig; return; }
   const unread = rs === 'unread' ? 'unread ' : '';
   const n = cards.length === 1 ? 'The ' + unread + 'story that matters' : 'The ' + cards.length + ' ' + unread + 'stories that matter';

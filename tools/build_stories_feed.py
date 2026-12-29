@@ -19,11 +19,10 @@ The `--max` cap is per-edition-quota'd: over the cap, the largest editions lose 
 least-important tail stories first, and no edition drops below MIN_PER_EDITION — so a dense
 Weekend brief can't evict the weekly Science edition from the page.
 
-`feed["board"]` is the ONE ranked sequence the page renders — stories and editorials in a single
-order, `(date, tier, position)` with editorials ranked below briefs so each closes its own
-edition's date block (see build_board). build_views adds the page's render fields to the board
+`feed["board"]` is the ONE ranked sequence the page renders, ordered `(date, tier, position)`
+(see build_board). build_views adds the page's render fields to the board
 items and the `days` / `front` / `beats` views over it, plus `build_stamp`. `feed["stories"]`,
-`feed["editorials"]`, `feed["count"]` and `feed["topics"]` keep their exact meanings (the golden
+`feed["count"]` and `feed["topics"]` keep their exact meanings (the golden
 feed pins them; re-captured 2026-10-22 when `sources` was added and `permalink` dropped);
 nothing else reads position semantics.
 
@@ -202,9 +201,8 @@ def clean_body(text):
 
 # Markdown emphasis in a story field the page prints as ESCAPED TEXT (deck, summary, why): the
 # markers go, the words stay -- "_Released 22 September 2026._" printed its underscores on the
-# card (review F6, 2026-09-25). Editorials are emitted as html and already get <em>
-# (_ed_inline_html). The same word-boundary rule as _ED_EM_RE, so snake_case, `__init__`, file
-# names and a stray "a * b" keep theirs; URLs and code spans are never touched.
+# card (review F6, 2026-09-25). A word-boundary rule, so snake_case,
+# `__init__`, file names and a stray "a * b" keep theirs; URLs and code spans are never touched.
 _TEXT_EM_RE = re.compile(r"(?<![\w*])(\*{1,2})(?=[^\s*])([^*\n]+?)(?<=[^\s*])\1(?![\w*])"
                          r"|(?<![\w_])_(?=[^\s_])([^_\n]+?)(?<=[^\s_])_(?![\w_])")
 _TEXT_KEEP_RE = re.compile(r"`[^`\n]*`|https?://\S+")
@@ -493,17 +491,17 @@ def _is_meta_para(p):
     return _is_meta(core) if core else True
 
 
-def _is_editorial_section(section):
-    """True for an H2 whose text is one of the EDITORIAL sections (`Why it matters`,
-    `Cross-cutting threads`) -- prose commentary, not stories, so its bullets must not be
-    harvested as pseudo-stories. Those same sections are what load_editorials harvests, so the
-    two readers agree on the boundary BY SHARING THE VOCABULARY rather than by two regexes that
-    can drift: this resolves through `_EDITORIAL_HEADINGS`, exactly as `_editorial_heading` does.
-    It replaced a bare /why it matters/ search, which covered only one of the two headings --
-    survivable while every editorial bullet happened to open on a bold lede (those matched
-    _BULLET_RE), and not survivable once plain bullets became stories too.
-    Deliberately scoped to the bullet branch only (### paper headings never appear there)."""
-    return _editorial_heading("## " + (section or "")) is not None
+# Sections that are commentary, not stories. The briefs carried them until 2026-12-29, when the
+# owner had the editorials removed ("kill the éditoriales completely"); older posts still have them,
+# and a writer that slips must not turn an opinion into a story. A story's own "Why it matters"
+# line is not a section and stays.
+_COMMENTARY_SECTIONS = {"cross cutting threads", "why it matters"}
+
+
+def _is_commentary_section(section):
+    """True for an H2 whose text names a commentary section: its bullets are never harvested.
+    Every non-letter run is one space, so emoji and hyphens do not matter."""
+    return re.sub(r"[^a-z]+", " ", _strip_md(section or "").lower()).strip() in _COMMENTARY_SECTIONS
 
 
 def _derived_headline(text):
@@ -686,7 +684,7 @@ def parse_post(md):
             # the source gate is checked over the WHOLE story (a wrapped bullet can carry its
             # citation on a continuation line), and only the plain form has to pass it.
             sourced = bool(m) or bool(_URL_RE.search(" ".join(block)))
-            if sourced and not _is_editorial_section(section):   # skip an editorial roundup's bullets
+            if sourced and not _is_commentary_section(section):
                 emit(head, block, anchor_sid=sid, lede=bool(m) and not _is_title(first))
             i = j
             continue
@@ -888,229 +886,6 @@ def load_index_meta(window_dates):
     return by_edition_url, by_id
 
 
-# --- editorials (2026-07-18) -----------------------------------------------------------------
-# The briefs' SECTION-level synthesis prose (Weekend "Cross-cutting threads", Science/Sports
-# "Why it matters") is not per-story, so it never became feed cards — and with the individual
-# brief pages retired the same day, it had nowhere on the site at all. Extract those sections
-# into feed["editorials"]; the homepage renders them as distinct 2-col editorial cards.
-_EDITORIAL_HEADINGS = {
-    "cross cutting threads": "Cross-cutting threads",
-    "why it matters": "Why it matters",
-}
-_ED_HEAD_RE = re.compile(r"^##\s+(.*)$")
-_ED_HR_RE = re.compile(r"^[-*_]{3,}$")   # markdown rule (---/***/___): separator, never prose
-_ED_LINK_RE = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
-_ED_BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
-# BOTH italic spellings. `*em*` only was the rule until 2026-09-12, and the Weekend editorial
-# of 09-05 opened `_This is the part aggregation can't do._` -- so the card shipped a literal
-# leading underscore to the front page and sat there for a week. `_` is bounded by word
-# characters rather than `*` so intra_word_underscores in identifiers and URLs survive.
-_ED_EM_RE = re.compile(r"(?<!\*)\*([^*\n]+)\*(?!\*)|(?<![\w_])_([^_\n]+)_(?![\w_])")
-_ED_TAG_RE = re.compile(r"<[^>]+>")
-
-
-def _editorial_heading(line):
-    m = _ED_HEAD_RE.match(line)
-    if not m:
-        return None
-    title = _strip_md(m.group(1)).strip()
-    # collapse every non-letter run to one space so emoji AND hyphens normalize away
-    # ("🧠 Cross-cutting threads" -> "cross cutting threads")
-    key = re.sub(r"[^a-z]+", " ", title.lower()).strip()
-    return _EDITORIAL_HEADINGS.get(key)
-
-
-def _ed_inline_html(text):
-    """Markdown -> SAFE html for one paragraph: everything escaped, then only links/bold/em
-    rebuilt from the escaped text. Source HTML (e.g. anchor.py's <a id> stubs) is stripped."""
-    import html as _h
-    s = _ED_TAG_RE.sub("", text).replace("`", "")
-    s = _h.escape(s, quote=False)
-    # m.group(2) comes out of the ALREADY-escaped text (& is &amp;) -- escaping it
-    # again would double-escape to &amp;amp;. Only quotes still need attribute-escaping.
-    s = _ED_LINK_RE.sub(
-        lambda m: '<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>'
-        % (m.group(2).replace('"', "&quot;"), m.group(1)), s)
-    s = _ED_BOLD_RE.sub(r"<strong>\1</strong>", s)
-    s = _ED_EM_RE.sub(lambda m: "<em>%s</em>" % (m.group(1) or m.group(2)), s)
-    return s.strip()
-
-
-def _ed_paragraphs(lines, cap=6):
-    """Section lines -> [html paragraph]: blank-line-delimited chunks, '- ' bullets split out,
-    wrapped lines joined. Markdown rules (---) and fenced code blocks are structure, not prose --
-    both live cards shipped a literal '---' paragraph before this filter existed."""
-    paras, chunk = [], []
-    fenced, fence_buf = False, []
-
-    def flush():
-        if chunk:
-            paras.append(_ed_inline_html(" ".join(chunk)))
-            del chunk[:]
-
-    def consume(stripped):
-        if not stripped or _ED_HR_RE.match(stripped):
-            flush()
-        elif stripped.startswith("- "):
-            flush()
-            chunk.append(stripped[2:])
-            flush()
-        else:
-            chunk.append(stripped)
-
-    for ln in lines:
-        stripped = ln.strip()
-        if stripped.startswith("```"):
-            flush()
-            if fenced:
-                del fence_buf[:]        # closed: a genuine code block, dropped whole
-            fenced = not fenced
-        elif fenced:
-            fence_buf.append(stripped)  # held, not dropped -- the fence may never close
-        else:
-            consume(stripped)
-    if fenced:
-        # Unmatched fence (a stray ``` mid-prose): the held lines are prose, not code --
-        # silently swallowing the rest of the section was an adversarial-review catch.
-        for stripped in fence_buf:
-            consume(stripped)
-    flush()
-    return [p for p in paras if p][:cap]
-
-
-_ED_LEDE_RE = re.compile(r"^(-\s+)?\*\*(.+?)\*\*\.?\s*")
-ED_TITLE_CAP = 90
-
-
-def _ed_title(lines):
-    """(title, lines) -- the editorial's own opening bold lede, taken as the card title and
-    CONSUMED out of the prose it opened. `("", lines)` when there is none.
-
-    THE SCRAPED SECTION HEADING IS NOT A TITLE, and printing it as one is what put "Why it
-    matters" on the front page as a headline (owner report, 2026-07-26). The heading names the
-    SECTION; the desk's actual claim is the bold lede it opens with ("One nation, both trophies --
-    and an era confirmed"). The heading keeps a home in the kicker, where a section name belongs.
-
-    CONSUMED, because a title that is also the first line of the body prints the same sentence
-    twice. And FIT-OR-NOTHING rather than truncated: a lede longer than ED_TITLE_CAP is left in
-    the prose and the card renders titleless (no <h2> at all -- kicker + disclosure + prose).
-    Capping a CONSUMED lede would delete the tail of a sentence from the only surface that prints
-    it, which the never-crop ruling forbids; capping without consuming would print the opening
-    twice. Neither is worth a headline, and inventing one is not on the table.
-    """
-    for i, ln in enumerate(lines):
-        s = ln.strip()
-        if not s or _ED_HR_RE.match(s) or s.startswith("```"):
-            continue                          # blank / rule / fence: not yet the first chunk
-        m = _ED_LEDE_RE.match(s)
-        if not m:
-            return "", lines                  # the first chunk does not open on a bold lede
-        title = _strip_md(m.group(2)).strip()
-        if not title or len(title) > ED_TITLE_CAP:
-            return "", lines
-        rest = s[m.end():].strip()
-        out = list(lines)
-        # keep the bullet marker so _ed_paragraphs still chunks the remainder as its own
-        # paragraph; drop the line entirely when the lede WAS the whole line, or the bare
-        # marker would survive as a one-character paragraph.
-        out[i] = ((m.group(1) or "") + rest) if rest else ""
-        return title, out
-    return "", lines
-
-
-ED_MAX_AGE_DAYS = 5      # SHORTER than the weekly cadence, deliberately -- see below
-# WHY 5 AND NOT 7 (2026-09-12). 7 was "one full weekly cycle", which reads right and is the
-# bug: Science, Sports and Weekend all fire on a 7-day period, so the successor editorial
-# landed the day before the incumbent expired and the slot was NEVER empty. Across 40 builds
-# of _data/homefeed.json there were exactly 3 editorials on every single build for 24 straight
-# days -- never 2, never 4 -- and each one rode 7-8 consecutive daily rebuilds. The rule could
-# only ever perform a handover, never an expiry, which is precisely "they keep reappearing"
-# (owner report, 2026-09-12). A lifetime STRICTLY SHORTER than the cadence is what buys a gap:
-# at 5 a weekly desk's editorial runs Sat-Wed and the slot is genuinely empty Thu-Fri. The
-# daily desks are unaffected -- they have no editorial sections. Keep this < 7 if the weekly
-# cadence stands; a value >= the shortest editorial-bearing desk's period is the same bug back.
-
-
-def load_editorials(days, max_date, live_editions):
-    """One editorial per stream -- the latest edition's, newest first -- for every stream whose
-    editorial is still LIVE. No count cap.
-
-    THE `[:3]` CAP AND THE 14-DAY WINDOW WERE BOTH STANDING IN FOR AN EXPIRY RULE, badly. They
-    existed when editorials were injected as a block at board index 3, where a fourth card would
-    have stacked on the first screen; under the single ranked board (build_board) five editorials
-    scatter across five date blocks instead of piling up, so a count cap only ever deletes a
-    desk's work at random. `days` survives as the SCAN bound (how far back to read posts), never
-    as the rule. Two guards replace them, and they are invariants rather than heuristics:
-
-      ED_MAX_AGE_DAYS -- older than one weekly cycle and it is gone, whatever else is true. This
-        is the belt for a desk that stops firing: apply_cap's MIN_LATEST_EDITION protects a
-        stream's newest edition from draining forever, so "its edition is still on the board" on
-        its own is not an expiry.
-      live_editions -- the editorial's own `(date, stream)` edition must still have at least one
-        story on the capped board. An editorial is commentary ON that edition; outliving the
-        reporting it comments on is what made it read as a zombie.
-
-    THAT SECOND GUARD IS NARROWER THAN IT LOOKS, and the narrowing is worth writing down because
-    it was nearly deleted as dead code on 2026-09-12. It cannot fire for the reason it is written
-    for -- an editorial outliving a DRAINED edition -- because `by_stream` below keeps only a
-    stream's NEWEST edition's editorial and apply_cap floors that same edition at
-    MIN_LATEST_EDITION, so the commented-on edition is always on the board. Re-running this
-    function with the real set and with every window edition returns identical output on current
-    data, which is what makes it look dead.
-    The case it DOES still cover: an edition that contributed NO stories to the board at all --
-    a post carrying an editorial section whose story records all failed to parse, or a brief thin
-    enough to yield none. Such an edition never enters `live_editions` (built from parsed
-    stories), the floor has nothing to floor, and this gate is the only thing standing between a
-    commentary card and an edition the reader cannot reach. Keep it; do not tune it.
-    """
-    posts = []
-    for path in glob.glob(os.path.join(POSTS_DIR, "*.md")):
-        m = _FILE_RE.search(os.path.basename(path))
-        if m and m.group(2) in CURRENT_STREAMS:
-            posts.append((m.group(1), m.group(2), path))
-    if not posts:
-        return []
-    newest = _dt.date.fromisoformat(max_date or max(p[0] for p in posts))
-    cutoff = (newest - _dt.timedelta(days=days)).isoformat()
-
-    by_stream = {}
-    for date, stream, path in sorted(posts):
-        if date < cutoff:
-            continue
-        if (newest - _dt.date.fromisoformat(date)).days > ED_MAX_AGE_DAYS:
-            continue
-        if (date, stream) not in live_editions:
-            continue
-        with open(path) as fh:
-            lines = fh.read().splitlines()
-        i = 0
-        while i < len(lines):
-            heading = _editorial_heading(lines[i])
-            if heading is None:
-                i += 1
-                continue
-            j = i + 1
-            body = []
-            while j < len(lines) and not lines[j].startswith("## "):
-                body.append(lines[j])
-                j += 1
-            title, body = _ed_title(body)
-            paras = _ed_paragraphs(body)
-            if paras:
-                d = _dt.date.fromisoformat(date)
-                label = "%s %d" % (_MONTHS[d.month - 1], d.day)
-                by_stream[stream] = {         # later (newer) editions overwrite: latest wins
-                    "stream": stream, "date": date,
-                    "date_label": label,
-                    # the section name lives HERE, not in the headline slot
-                    "kicker": "%s · %s · %s" % (STREAM_LABEL.get(stream, stream), heading, label),
-                    "heading": heading,
-                    "title": title, "paras": paras,
-                }
-            i = j
-    return sorted(by_stream.values(), key=lambda e: e["date"], reverse=True)
-
-
 def load_recent(days):
     posts = []
     for path in glob.glob(os.path.join(POSTS_DIR, "*.md")):
@@ -1266,29 +1041,17 @@ AGE_MAX = 3              # age_days is a clamped bucket, not a duration -- see b
 # the card, emit a SECOND field next to this one -- do not widen this one.
 
 
-def build_board(stories, editorials, max_date):
-    """One ranked sequence over stories AND editorials -- `feed["board"]`, the thing the page
-    iterates. `feed["stories"]` / `feed["editorials"]` / `feed["count"]` are untouched.
+def build_board(stories, max_date):
+    """One ranked sequence of stories -- `feed["board"]`, the thing the page iterates.
+    `feed["stories"]` / `feed["count"]` are untouched.
 
-    ONE RANKING, NOT TWO ARRAYS AND A SPLICE. Editorials used to be a separate array injected
-    after the third story, so nothing ever compared one against the other and a six-day-old
-    Sports editorial sat at position 4 of a page whose first three cards were today's
-    (owner report, 2026-07-26). The sort key has three terms and the middle one is the fix:
-
-        (date, 0 if editorial else importance, -position)   descending
-
-    Editorial rank 0 puts it BELOW briefs, so an editorial always CLOSES its own edition's date
-    block -- which is exactly where its day is, ~40 cards down when its day is six days old, and
-    on the first screen only when its desk published today. That is the promise the rail prints
-    ("position is the ranking"), paid rather than special-cased.
+        (date, importance, -position)   descending
 
     `-position` (with `reverse=True`, i.e. ascending) is what keeps the sort STABLE inside a
     (date, rank) group: within one tier of one day, the desk's own filed order survives.
 
     Because the key leads with the date, every date is ONE contiguous run of the board, which is
-    what lets build_views slice it into day editions by index. (ED_MIN_BOARD_INDEX, which used to
-    push an editorial out of the old page's nth-child top band and could split a run, is gone
-    with that band, 2026-09-24.)
+    what lets build_views slice it into day editions by index.
     """
     # SHALLOW COPIES, so the board's own fields (`kind`, `age_days`, `daybreak`) land on the
     # board and nowhere else. `feed["stories"]` is a pinned shape — test_feed_sid.py asserts
@@ -1300,13 +1063,9 @@ def build_board(stories, editorials, max_date):
         it = dict(s)
         it["kind"] = "story"
         board.append(it)
-    for e in editorials:
-        it = dict(e)
-        it["kind"] = "editorial"
-        board.append(it)
     pos = {id(it): i for i, it in enumerate(board)}
     board.sort(key=lambda it: (it["date"],
-                               0 if it["kind"] == "editorial" else it["importance"],
+                               it["importance"],
                                -pos[id(it)]), reverse=True)
 
     newest = _dt.date.fromisoformat(max_date) if max_date else None
@@ -1330,8 +1089,7 @@ def build_board(stories, editorials, max_date):
 # ------------------------------------------------------------------ page views (2026-09-24)
 # The day-edition homepage (_layouts/home.html) renders from `feed.board` plus the views below.
 # Everything the page needs to DECIDE is decided here and emitted as data, so the template only
-# prints: the edition periods, the front selection, headline punctuation, image eligibility,
-# editorial headings. All of it is additive -- `feed.stories` / `feed.topics` stay exactly as the
+# prints: the edition periods, the front selection, image eligibility. All of it is additive -- `feed.stories` / `feed.topics` stay exactly as the
 # golden feed pins them.
 
 # The lookback each routine prompt states for its edition, in inclusive days, read from
@@ -1409,37 +1167,6 @@ def _is_paper(url):
 
 def _norm_label(s):
     return re.sub(r"[^a-z]", "", (s or "").lower())
-
-
-# the bold run, plus the "." or ":" a writer may put just outside it (`**lede**. The rest`)
-_LEDE_HTML_RE = re.compile(r"^\s*<strong>(.*?)</strong>[.:]?\s*", re.S)
-_TAG_HTML_RE = re.compile(r"<[^>]+>")
-
-
-def editorial_heading(ed):
-    """(title_html, title_is_lede, body_paras) for an editorial board item.
-
-    A titled editorial prints its title (escaped). A titleless one promotes its WHOLE opening bold
-    lede to the heading -- a leading "1. " stripped, never capped, and removed from the first
-    paragraph so it is not printed twice (ED_TITLE_CAP left it in the prose because a capped
-    title would be a crop; a heading that is the whole lede crops nothing). With no bold lede
-    either, the heading names the desk and day. `paras` is builder-escaped HTML already.
-    """
-    import html as _h
-    paras = [p for p in (ed.get("paras") or []) if (p or "").strip()]
-    if (ed.get("title") or "").strip():
-        return _h.escape(ed["title"].strip(), quote=False), False, paras
-    if paras:
-        m = _LEDE_HTML_RE.match(paras[0])
-        if m and m.group(1).strip():
-            # a list number is "1. " -- dot THEN space; "3.5 million" keeps its figure
-            lede = re.sub(r"^\d+\.\s+", "", m.group(1)).strip()
-            rest = paras[0][m.end():].strip()
-            return lede, True, ([rest] if rest else []) + paras[1:]
-    d = _dt.date.fromisoformat(ed["date"])
-    fallback = "%s desk, %s %d %s" % (STREAM_LABEL.get(ed.get("stream"), ed.get("stream") or ""),
-                                      _DAYS[d.weekday()], d.day, _MONTHS[d.month - 1])
-    return _h.escape(fallback, quote=False), True, paras
 
 
 FRONT_RESERVE_ROUNDS = 4                       # the Unread front can refill from up to 16 stories
@@ -1546,56 +1273,33 @@ def build_views(board, max_date, topics, posts_dir=None):
     """Annotate the board in place with the page's render fields and return the views.
 
     Board item fields added: every item `edition` ("<date>-<stream>"), `period` (period_view),
-    `on_front`; stories `tier`, `tier_label`, `unfurl`, `show_desk`,
-    `n_sources` (and `flags`, which load_recent sets and main() keeps off feed.stories);
-    editorials `sid` ("ed-<stream>-<date>", the read id), `topics` (the sorted union of its
-    edition's story topics, so a beat filter shows the desk's view of that beat), `stream_label`,
-    `title_html`, `title_text` (the same heading without tags, for places that are themselves a
-    link: a promoted lede may carry its own <a>), `title_is_lede`, `body`.
+    `on_front`, `tier`, `tier_label`, `unfurl`, `show_desk`, `n_sources` (and `flags`, which
+    load_recent sets and main() keeps off feed.stories).
 
     Returns {"days": [...], "front": {...}, "beats": [...]}: one day per date, newest first, each
     a contiguous board slice [first, first+count); the front (board indices); the beat chips with
-    counts over the whole board, editorials included (what pressing the chip shows)."""
+    counts over the whole board (what pressing the chip shows)."""
     by_stream = edition_dates(posts_dir)
-    ed_topics = {}
-    for it in board:
-        if it.get("kind") == "story":
-            ed_topics.setdefault("%s-%s" % (it["date"], it["stream"]), set()).update(it.get("topics") or [])
-
     for it in board:
         stream, date = it.get("stream") or "", it["date"]
         it["edition"] = "%s-%s" % (date, stream)
         it["period"] = period_view(*edition_period(date, stream, by_stream))
         it["on_front"] = False
-        if it.get("kind") == "editorial":
-            it["sid"] = "ed-%s-%s" % (stream, date)
-            it["topics"] = sorted(ed_topics.get(it["edition"], set()))
-            it["stream_label"] = STREAM_LABEL.get(stream, stream.title())
-            it["title_html"], it["title_is_lede"], it["body"] = editorial_heading(it)
-            it["title_text"] = _TAG_HTML_RE.sub("", it["title_html"])
-        else:
-            imp = it.get("importance") if it.get("importance") in TIER else 1
-            it["tier"], it["tier_label"] = TIER[imp]
-            it["unfurl"] = bool(it.get("url")) and imp > 1 and not _is_paper(it.get("url"))
-            it["event_label"] = event_label(it.get("event_date"), it["period"]["start"], date)
-            # how many distinct outlets the story cites (story_sources): the page prints the
-            # count when it is more than one, the flags say when it is one and should be more
-            it["n_sources"] = len(it.get("sources") or [])
+        imp = it.get("importance") if it.get("importance") in TIER else 1
+        it["tier"], it["tier_label"] = TIER[imp]
+        it["unfurl"] = bool(it.get("url")) and imp > 1 and not _is_paper(it.get("url"))
+        it["event_label"] = event_label(it.get("event_date"), it["period"]["start"], date)
+        # how many distinct outlets the story cites (story_sources): the page prints the
+        # count when it is more than one, the flags say when it is one and should be more
+        it["n_sources"] = len(it.get("sources") or [])
 
     front = select_front(board)
     for i in front:
         board[i]["on_front"] = True
-    eds = [i for i, it in enumerate(board) if it.get("kind") == "editorial"]
-    desk = max(eds, key=lambda i: (board[i]["date"], -i)) if eds else None
-    if desk is not None:
-        board[desk]["on_front"] = True
-    # The Unread front refills from these (the page renders the later entries as <template>s):
-    # stories in select_front rounds, editorials newest first. Their first entries ARE the front.
+    # The Unread front refills from the reserve (the page renders the later entries as <template>s),
+    # stories in select_front rounds. Its first entries ARE the front.
     reserve = front_reserve(board)
-    desk_reserve = sorted(eds, key=lambda i: (board[i]["date"], -i), reverse=True)
     for i in reserve[len(front):]:
-        board[i]["in_reserve"] = True
-    for i in desk_reserve[1:]:
         board[i]["in_reserve"] = True
 
     days = []
@@ -1605,31 +1309,26 @@ def build_views(board, max_date, topics, posts_dir=None):
             days.append({"date": it["date"], "first": i, "count": 0,
                          "label_long": "%s %d %s" % (_DAYS_LONG[d.weekday()], d.day, _MONTHS_LONG[d.month - 1]),
                          "label_short": "%s %d %s" % (_DAYS[d.weekday()], d.day, _MONTHS[d.month - 1]),
-                         "streams": [], "n_stories": 0, "n_front": 0, "editorials": 0})
+                         "streams": [], "n_stories": 0, "n_front": 0})
         day = days[-1]
         day["count"] += 1
         if not any(s["key"] == it.get("stream") for s in day["streams"]):
             day["streams"].append({"key": it.get("stream"), "edition": it["edition"],
                                    "label": STREAM_LABEL.get(it.get("stream"), it.get("stream")),
                                    "period": it["period"]})
-        if it.get("kind") == "editorial":
-            day["editorials"] += 1
-        else:
-            day["n_stories"] += 1
-            day["n_front"] += 1 if it["on_front"] else 0
+        day["n_stories"] += 1
+        day["n_front"] += 1 if it["on_front"] else 0
     for day in days:
         sl = board[day["first"]:day["first"] + day["count"]]
-        multi = len({it.get("stream") for it in sl if it.get("kind") == "story"}) > 1
+        multi = len({it.get("stream") for it in sl}) > 1
         day["multi_desk"] = multi
         for it in sl:
-            if it.get("kind") == "story":
-                it["show_desk"] = multi and _norm_label(STREAM_LABEL.get(it.get("stream"))) != _norm_label(it.get("topic_label"))
+            it["show_desk"] = multi and _norm_label(STREAM_LABEL.get(it.get("stream"))) != _norm_label(it.get("topic_label"))
 
     newest = days[0]["date"] if days else max_date
     front_dates = sorted({board[i]["date"] for i in front}, reverse=True)
     front_view = {
-        "date": newest, "items": front, "desk": desk, "n": len(front),
-        "reserve": reserve, "desk_reserve": desk_reserve,
+        "date": newest, "items": front, "n": len(front), "reserve": reserve,
         "date_label": days[0]["label_short"] if days else "",
         "older": [next(d["label_short"] for d in days if d["date"] == fd) for fd in front_dates if fd != newest],
     }
@@ -1644,7 +1343,7 @@ def build_views(board, max_date, topics, posts_dir=None):
     return {"days": days, "front": front_view, "beats": beats}
 
 
-def masthead(max_date, n_stories, n_editorials, n_days):
+def masthead(max_date, n_stories, n_days):
     """The masthead's edition line and count line, as strings."""
     if not max_date:
         return "", ""
@@ -1652,7 +1351,6 @@ def masthead(max_date, n_stories, n_editorials, n_days):
     edition = "%s %d %s %d" % (_DAYS_LONG[d.weekday()], d.day, _MONTHS_LONG[d.month - 1], d.year)
     plural = lambda n, one, many: "%d %s" % (n, one if n == 1 else many)
     counts = " · ".join([plural(n_stories, "story", "stories"),
-                              plural(n_editorials, "AI editorial", "AI editorials"),
                               plural(n_days, "day", "days")])
     return edition, counts
 
@@ -1717,9 +1415,9 @@ def edition_parity(date):
 MIN_LATEST_EDITION = 6   # each stream's NEWEST edition keeps at least this many stories
 
 # NOTHING IN THIS FILE USED TO EXPIRE A STORY, AND FOUR THINGS LOOKED LIKE IT (2026-09-12).
-# `--days` is a SCAN bound, apply_cap is a fairness quota, AGE_MAX is a display bucket, and
-# ED_MAX_AGE_DAYS covers editorials only. So results from a fortnight ago sat beside today's
-# news: on 2026-09-12 the board carried "Djokovic exits US Open in first round" and a 3-3
+# `--days` is a SCAN bound, apply_cap is a fairness quota, AGE_MAX is a display bucket, and the
+# age limit there was covered the editorials only. So results from a fortnight ago sat beside
+# today's news: on 2026-09-12 the board carried "Djokovic exits US Open in first round" and a 3-3
 # scoreline, both from 08-31 (owner report: "some weird stuff with some sports articles").
 # Three mechanisms put them there and none is a bug on its own:
 #   - a 14-day window spans TWO editions of any weekly desk, so 08-31 and 09-07 are both resident;
@@ -1831,16 +1529,14 @@ def main():
     topics = [{"key": k, "label": TOPICS[k][0], "color": TOPICS[k][1], "count": counts[k]}
               for k in sorted(counts, key=lambda k: (-counts[k], k)) if k in TOPICS]
 
-    live_editions = {(s["date"], s["stream"]) for s in stories}
-    editorials = load_editorials(args.days, max_date, live_editions)
-    board = build_board(stories, editorials, max_date)
+    board = build_board(stories, max_date)
     views = build_views(board, max_date, topics)
     for s in stories:                  # the board copies keep them; feed.stories' keys are pinned
         s.pop("event_date", None)
         s.pop("flags", None)
-    edition_label, count_line = masthead(max_date, len(stories), len(editorials), len(views["days"]))
+    edition_label, count_line = masthead(max_date, len(stories), len(views["days"]))
     feed = {"generated": max_date, "count": len(stories), "topics": topics,
-            "editorials": editorials, "stories": stories, "board": board,
+            "stories": stories, "board": board,
             "days": views["days"], "front": views["front"], "beats": views["beats"],
             "edition_label": edition_label, "count_line": count_line,
             "build_stamp": build_stamp()}
@@ -1853,14 +1549,9 @@ def main():
     print("wrote %d/%d stories (%d beats, streams: %s) -> %s  [lead=%d standard=%d brief=%d, through %s]"
           % (len(stories), n_parsed, len(topics), ",".join(streams),
              os.path.relpath(args.out, ROOT), by[3], by[2], by[1], max_date))
-    print("editorials: %d (%s)" % (len(editorials),
-          ", ".join("%s %s" % (e["stream"], e["date"]) for e in editorials) or "none in window"))
-    eb = [i for i, it in enumerate(board) if it["kind"] == "editorial"]
-    print("board: %d items, %d days, editorials at %s; front %s + desk %s; stamp %s"
-          % (len(board), len(views["days"]), ",".join(str(i) for i in eb) or "-",
-             ",".join(str(i) for i in views["front"]["items"]) or "-",
-             views["front"]["desk"] if views["front"]["desk"] is not None else "-",
-             feed["build_stamp"] or "-"))
+    print("board: %d items, %d days; front %s; stamp %s"
+          % (len(board), len(views["days"]),
+             ",".join(str(i) for i in views["front"]["items"]) or "-", feed["build_stamp"] or "-"))
     print("index overlay: %d/%d stories carry writer-supplied topics/importance"
           % (joined, n_parsed))                      # 0 is EXPECTED until routines start tagging
 

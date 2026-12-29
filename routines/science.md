@@ -261,10 +261,6 @@ registered). Where to look: Nature Astronomy RSS (`natastron.rss`), `astro-ph.*`
 (CO/GA/EP/HE/SR/IM) via the arXiv Atom API, Quanta RSS.
 Coverage: JWST and other space telescopes, ESO/ALMA, exoplanets, cosmology, gravitational waves, solar-system science.
 
-## 🧠 Why it matters (optional — only if warranted)
-
-1–2 synthesis threads across the week's science: a connection between findings, a shifting consensus, a method that's spreading across fields. This is the one place to be opinionated. Omit entirely if no genuine cross-cutting thread emerged — do not manufacture one.
-
 # Swiss/European relevance pass (after drafting, before publishing)
 
 Reread the finished items and ask of each: does this have a real Swiss or European angle — a Swiss/EU
@@ -293,9 +289,6 @@ _Generated {ISO timestamp} Europe/Zurich. Coverage: {date 7 days ago} to {today}
 ## 🌌 Astronomy & cosmology
 [same item format]
 
-## 🧠 Why it matters
-- ...
-
 ---
 
 ## Coverage footer
@@ -312,6 +305,7 @@ _Generated {ISO timestamp} Europe/Zurich. Coverage: {date 7 days ago} to {today}
 - **EXCLUDE AI/ML and CS.** No `cs.*` / `stat.ML` preprints, no ML-methods papers, no AI-lab releases — those are the AI/ML edition's. A natural-science result that merely uses ML is in scope; an ML result dressed in a science application is not.
 - Numbers and identifiers matter: include arXiv IDs and DOIs, and the submission/publication date next to each item.
 - Length: 1500–3000 words (weekly window, three focused desks). Don't pad — if a desk has 3 strong items, ship the 3.
+- No editorial: no opinion of your own and no section that comments on the week. The reader had those removed. The one-line *Why it matters* under an item stays, and says a consequence, not a view.
 - Write in English. French/German source titles can stay in original language inside link text.
 - Discovery aggregators (HN, Reddit, Lobsters, X) → never cited as source.
 

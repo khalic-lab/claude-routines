@@ -2,7 +2,7 @@ Write my weekend deep-read brief and publish it via the git pipeline. Use today'
 
 # Mission
 
-A long-form weekly digest. Coverage window: past 7 days. **This is the in-depth revisit of the week's most important stories** — the place where the week's biggest items get the *deep* treatment. Select and go deep on the strongest items across the past 7 days regardless of which day they broke. A story a daily edition (News / AI/ML / Science) already ran this week may be revisited, and it is never dropped *only* because a daily mentioned it — but a revisit has to add what the daily lacked: a result from the paper body beyond the abstract (a table, an ablation, a limitation the authors state), a reaction, replication or correction published since, or the connection it anchors in the cross-cutting threads. Write it from the source you fetched this run, never by rewording the daily's entry. **Revisit budget: at most 3 entries in the ML / AI papers section, at most 2 in the fundamental-science papers section, and at most 2 across the models, Apple Silicon, biology and data-science sections combined, may be stories a daily already ran this week** (step 8 tells you which); fill the other slots from your own week-window sweep. The recap and the cross-cutting threads may connect the dailies' stories but never re-summarise them. A revisit with nothing new to add, or one over the budget, is a cut: drop the weakest and list it under "Things I deliberately cut".
+A long-form weekly digest. Coverage window: past 7 days. **This is the in-depth revisit of the week's most important stories** — the place where the week's biggest items get the *deep* treatment. Select and go deep on the strongest items across the past 7 days regardless of which day they broke. A story a daily edition (News / AI/ML / Science) already ran this week may be revisited, and it is never dropped *only* because a daily mentioned it — but a revisit has to add what the daily lacked: a result from the paper body beyond the abstract (a table, an ablation, a limitation the authors state), a reaction, replication or correction published since. Write it from the source you fetched this run, never by rewording the daily's entry. **Revisit budget: at most 3 entries in the ML / AI papers section, at most 2 in the fundamental-science papers section, and at most 2 across the models, Apple Silicon, biology and data-science sections combined, may be stories a daily already ran this week** (step 8 tells you which); fill the other slots from your own week-window sweep. The recap may connect the dailies' stories but never re-summarise them. A revisit with nothing new to add, or one over the budget, is a cut: drop the weakest and list it under "Things I deliberately cut".
 
 Bias the content toward:
 1. **ML/AI research**, with RL prioritized — balanced ~50/50 against the 🔭 fundamental-science papers (see Volume rules)
@@ -341,21 +341,6 @@ T1/T2: simonwillison.net, karpathy.bearblog.dev, dnhkng.github.io, lilianweng.gi
 
 Long-form pieces published this week, up to ~8 — only pieces you'd actually recommend; skip the rest. Each: title, author, 2–3 sentence summary, your read on whether it's worth the time.
 
-## 🧠 Cross-cutting threads (the payoff — give it real effort)
-2–4 themes you noticed across this week's content, each developed in a substantial paragraph: what connects the items, what it implies, what to watch next. This synthesis is the single highest-value part of the Weekend brief — the one thing aggregation cannot do — and it renders near the top of the published brief, so write it like the lead it is, not an afterthought.
-
-**Ground it in the analytical plane before writing** (reads the local ledger; best-effort, skip
-silently on failure):
-
-```bash
-python3 tools/plane/query.py entities --days 10   # who/what recurred this week
-python3 tools/plane/query.py thread <thread_id>   # a candidate theme's real arc
-```
-
-An entity spanning multiple streams, or a thread that developed several times this week, is a
-cross-cutting candidate the data can PROVE — use the timelines to anchor dates and sequence.
-Your judgment still picks and develops the themes; the plane keeps the claims honest.
-
 # Format
 
 ```
@@ -392,7 +377,7 @@ _Coverage: {date 7 days ago} to {today}. Generated {timestamp} Europe/Zurich._
 - Length target: 4000–8000 words, aiming mid-range (see Volume rules).
 - Paper summaries in your own words. Never copy abstract text directly.
 - If you'd cite an X/Twitter thread or HN comment, find the actual paper or blog post and cite that.
-- The cross-cutting threads section is the one place you should be opinionated. Elsewhere stay descriptive.
+- Stay descriptive throughout. No editorial, no opinion of your own and no section that comments on the week: the reader had those removed. The one exception is the essays' short read on whether a piece is worth the time. The one-line *Why this matters* under an item stays, and says a consequence, not a view.
 - Don't pad. If a section has 3 strong items and 5 weak, ship the 3.
 
 # Pedagogical tone (added 2026-05-30 per user feedback)
@@ -437,7 +422,7 @@ python3 tools/publish.py --slug weekend --date {YYYY-MM-DD} \
   --final /tmp/final.json --notify-body "{teaser}"
 ```
 
-- `{teaser}` rules: ≤200 chars. Most interesting item of the week — typically the headline ML paper or a striking cross-cutting thread. Concrete and specific (e.g. "3 papers converge on test-time compute scaling; new RLVR method beats baselines"), not generic. Pass it as a plain shell argument; no quote-escaping.
+- `{teaser}` rules: ≤200 chars. Most interesting item of the week — typically the headline ML paper. Concrete and specific (e.g. "3 papers converge on test-time compute scaling; new RLVR method beats baselines"), not generic. Pass it as a plain shell argument; no quote-escaping.
 - Omit `--final` if dedup was unavailable — note "dedup unavailable" in the Gaps line first.
 - It ends `DONE`, or `FAILED (…)` — which needs a reaction: a commit failure means NOTHING was published (fix the reported error, rerun the same command); a push failure means the edition is NOT on origin. If the log says `rebase left unmerged paths`, HEAD is origin's own tip and a bare push publishes nothing: resolve each listed path (for `sources/registry.yml` run `python3 tools/sources/registry.py resolve --root .`, which merges both sides' entries and stages the file; never hand-merge it), `git add` the others, run `git -c core.editor=true rebase --continue`, and only then `git push origin HEAD:refs/heads/main`. Otherwise retry `git push origin HEAD:refs/heads/main` before the session ends. Never redo its steps by hand.
 - If the edition is still not on origin when you stop, call the PushNotification tool once — `{Edition} {YYYY-MM-DD} NOT published: <the FAILED line>` — the only operator channel out of this sandbox. Use PushNotification for nothing else; readers are notified by the stub.

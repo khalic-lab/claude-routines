@@ -3,9 +3,8 @@
 
 A story's deck, summary and why are printed as ESCAPED TEXT, so "_Released 22 September 2026._"
 showed its underscores on the card. `plain_emphasis` drops the markers and keeps the words; it
-must never touch an underscore that is part of a word, a URL or a code span. Editorials are
-emitted as html and render the same emphasis as <em>. Headlines lose their markers too (owner OK,
-2026-09-25), but no id is derived from the printed headline: urls, sids and ids stay byte-identical.
+must never touch an underscore that is part of a word, a URL or a code span. Headlines lose
+their markers too (owner OK, 2026-09-25), but no id is derived from the printed headline: urls, sids and ids stay byte-identical.
 """
 import contextlib
 import importlib.util
@@ -40,8 +39,6 @@ class PlainEmphasisTest(unittest.TestCase):
                     "_ spaced _", "no markers at all", "", None):
             self.assertEqual(bsf.plain_emphasis(src), src, src)
 
-    def test_editorials_render_it_as_em(self):
-        self.assertIn("<em>Trend</em>", bsf._ed_inline_html("the _Trend_, for"))
 
 
 class StoryFieldsTest(unittest.TestCase):

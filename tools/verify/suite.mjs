@@ -78,11 +78,10 @@ for (const d of dates) {
   EXPECT_TAGS[d] = {};
   for (const x of board.filter((x) => x.date === d)) { const [s0, e0] = period(d, x.stream); EXPECT_TAGS[d][x.stream] = [s0, e0, periodTexts(s0, e0)]; }
 }
-const sidOf = (x) => (x.kind === 'editorial' ? `ed-${x.stream}-${x.date}` : x.sid || x.id);
+const sidOf = (x) => x.sid || x.id;
 // the front: walk the newest dates until four leads/features; lead = first lead; then leads and
 // features in board order, briefs only to fill
-const stories = board.filter((x) => x.kind !== 'editorial');
-const eds = board.filter((x) => x.kind === 'editorial');
+const stories = board;
 function frontOf(skip = new Set()) {
   const pool = stories.filter((x) => !skip.has(sidOf(x)));
   let win = [];
@@ -95,27 +94,18 @@ function frontOf(skip = new Set()) {
   return lead ? [lead, ...[...rest.filter((x) => x.importance >= 2), ...rest.filter((x) => x.importance < 2)].slice(0, 3)].map(sidOf) : [];
 }
 const EXPECT_FRONT = frontOf();
-const deskEd = eds.length ? eds.reduce((a, b) => (b.date > a.date ? b : a)) : null;
-const EXPECT_DESK = deskEd ? sidOf(deskEd) : null;
-// the Unread refill: four rounds of the same selection over what the earlier rounds left, and
-// every editorial newest first; the page shows the first four unread entries that match the
-// beats, lead slot to the first importance-3 one
+// the Unread refill: four rounds of the same selection over what the earlier rounds left;
+// the page shows the first four unread entries that match the beats, lead slot to the first importance-3 one
 const RESERVE = [];
 for (let r = 0; r < 4; r++) { const f = frontOf(new Set(RESERVE)); if (!f.length) break; RESERVE.push(...f); }
-const DESK_RESERVE = eds.map((e, i) => [e, i]).sort((a, b) => b[0].date.localeCompare(a[0].date) || a[1] - b[1]).map(([e]) => sidOf(e));
 const bySid = new Map(board.map((x) => [sidOf(x), x]));
 // importance as the page reads it (a card's data-imp); the lead-rule scenario may set one below
 const IMP = new Map(stories.map((x) => [sidOf(x), x.importance]));
-// an editorial is read when marked, or when every story of its edition is (no local un-tick here);
-// its beats are its edition's
-const edition = (e) => stories.filter((x) => x.date === e.date && x.stream === e.stream);
 function refillOf(read, beats = []) {
   const onBeat = (topics) => !beats.length || topics.some((t) => beats.includes(t));
   const pick = RESERVE.filter((sid) => !read.has(sid) && onBeat(bySid.get(sid).topics)).slice(0, 4);
   const lead = pick.find((sid) => IMP.get(sid) === 3) || pick[0];
-  const edRead = (e) => read.has(sidOf(e)) || (edition(e).length > 0 && edition(e).every((x) => read.has(sidOf(x))));
-  const desk = DESK_RESERVE.find((sid) => { const e = bySid.get(sid); return !edRead(e) && onBeat(edition(e).flatMap((x) => x.topics)); }) || null;
-  return { cards: lead ? [lead, ...pick.filter((s) => s !== lead)] : [], desk };
+  return { cards: lead ? [lead, ...pick.filter((s) => s !== lead)] : [] };
 }
 // No front-read gate may pass or fail for want of data. Where the day's data lacks a scenario
 // the suite makes one, the way frontWithSlots() makes image slots; SYNTH=1 forces the made-up
@@ -133,12 +123,11 @@ if (!LEAD_X && RESERVE.length >= 2) {
   if (IMP.get(LEAD_Y) !== 3) SYNTH_IMP[LEAD_Y] = 3;
   for (const [sid, v] of Object.entries(SYNTH_IMP)) IMP.set(sid, v);
 }
-// front-read, in order: the default front and its Desk's view read (S0); a beat that changes the
+// front-read, in order: the default front read (S0); a beat that changes the
 // refill; a tick on the refilled lead (S1); a tick on a rest card while the last card holds focus
 // (S1b); another tab reading one more while the reader types in that last card (S1c); the lead
-// rule (S2), then its lead read so the other card changes slot (S2e); only the Desk's view left;
-// the whole reserve read (S3)
-const S0 = [...EXPECT_FRONT, EXPECT_DESK].filter(Boolean);
+// rule (S2), then its lead read so the other card changes slot (S2e); the whole reserve read (S3)
+const S0 = [...EXPECT_FRONT];
 const REFILL0 = refillOf(new Set(S0));
 const topicsAll = [...new Set(board.flatMap((x) => x.topics || []))].sort();
 const beatRefill = (t) => refillOf(new Set(S0), [t]);
@@ -154,20 +143,19 @@ const S1b = TICK_T ? [...S1, TICK_T] : S1;
 const REFILL1b = refillOf(new Set(S1b));
 const TYPE_T = FOCUS_L && REFILL1b.cards.length >= 3 ? REFILL1b.cards.find((s, i) => i > 0 && s !== FOCUS_L) : null;
 const S1c = TYPE_T ? [...S1b, TYPE_T] : S1b;
-const S2 = LEAD_X ? [...RESERVE.filter((s) => s !== LEAD_X && s !== LEAD_Y), EXPECT_DESK].filter(Boolean) : [];
+const S2 = LEAD_X ? RESERVE.filter((s) => s !== LEAD_X && s !== LEAD_Y) : [];
 const S2e = LEAD_X ? [...S2, LEAD_Y] : [];
-const S3 = [...RESERVE, ...DESK_RESERVE];
+const S3 = [...RESERVE];
 // All's front (C7): the same pick, taken once at load from the read set the page opened with,
-// beats aside; with nothing unread the builder's front; a Desk's view with no unread editorial
-// keeps the builder's; a partly-read front is filled up to four with read stories in reserve
+// beats aside; with nothing unread the builder's front; a partly-read front is filled up to four with read stories in reserve
 // order after the unread ones. The sync states (C8): the first roamed read set marks the All
 // front's second card read (All is taken once more, if the reader did nothing yet); a second
 // roam marks its lead too, and nothing moves
 function allOf(read) {
   const r = refillOf(read);
-  if (!r.cards.length) return { cards: EXPECT_FRONT, desk: r.desk || EXPECT_DESK };
+  if (!r.cards.length) return { cards: EXPECT_FRONT };
   const pad = RESERVE.filter((s) => read.has(s) && !r.cards.includes(s)).slice(0, 4 - r.cards.length);
-  return { cards: [...r.cards, ...pad], desk: r.desk || EXPECT_DESK };
+  return { cards: [...r.cards, ...pad] };
 }
 const ALL0 = allOf(new Set(S0));
 const REMOTE1 = ALL0.cards.length >= 2 ? ALL0.cards[1] : null;
@@ -179,7 +167,7 @@ const S_P = RESERVE.length >= 4 ? RESERVE.slice(0, -2) : null;
 const ALL_P = S_P ? allOf(new Set(S_P)) : null;
 const PAD0 = ALL_P ? ALL_P.cards.find((c) => S_P.includes(c)) : null;
 const ALL_PR = PAD0 ? allOf(new Set(S_P.filter((c) => c !== PAD0))) : null;
-const FR = { FRONT: EXPECT_FRONT, DESK: EXPECT_DESK, RESERVE, DESK_RESERVE, SYNTH_IMP, S0, R0: REFILL0,
+const FR = { FRONT: EXPECT_FRONT, RESERVE, SYNTH_IMP, S0, R0: REFILL0,
   RB: REFILL_BEAT, RBW: REFILL_BEAT ? beatRefill(REFILL_BEAT) : null, S1, R1: REFILL1,
   FOCUS_L, TICK_T, R1b: REFILL1b, TYPE_T, S1c, R1c: refillOf(new Set(S1c)),
   LEAD_X, LEAD_Y, S2, R2: LEAD_X ? refillOf(new Set(S2)) : null, S2e, R2e: LEAD_X ? refillOf(new Set(S2e)) : null,
@@ -201,29 +189,27 @@ for (const x of stories) {
 // the fault's label: a story whose event date falls inside its period (or, failing that, its own day)
 const IN_PERIOD = stories.find((x) => /^\d{4}-\d\d-\d\d$/.test(String(x.event_date || '')) && x.event_date >= PSTART[sidOf(x)]) || stories[0];
 // multi-source stories, the desk's flags and Discuss (C16): what the page must print for each
-// story, editorial and day, from the board. The primary (`url`, `source_domain`) is the
+// story and day, from the board. The primary (`url`, `source_domain`) is the
 // headline's link and the kicker; `sources` is every outlet, primary first, with the label the
 // writer gave it; `flags` is the builder's fixed vocabulary, in its order.
 const norm = (v) => String(v || '').replace(/\s+/g, ' ').trim();
-// builder text that may carry markup (an editorial's paragraphs, its title_html), as the page's textContent reads
-const plainOf = (v) => norm(String(v || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
 const STORY_X = Object.fromEntries(stories.map((x) => [sidOf(x), {
   headline: norm(x.headline), url: x.url || '', domain: x.source_domain || '', desk: norm(x.stream_label), date: x.date,
   sources: (x.sources || []).map((s) => ({ url: s.url, label: norm(s.label), domain: s.domain })),
   flags: (x.flags || []).map((f) => norm(f.label)), summary: norm(x.summary) }]));
-const ED_X = Object.fromEntries(eds.map((e) => [sidOf(e), { title: e.title_text ? norm(e.title_text) : plainOf(e.title_html),
-  desk: norm(e.stream_label), date: e.date, first: plainOf((e.body || [])[0]) }]));   // body: the paragraphs the page prints (a bold lede is lifted into title_html)
 const DAY_X = Object.fromEntries(dates.map((d) => [d, stories.filter((x) => x.date === d)
   .map((x) => ({ sid: sidOf(x), headline: norm(x.headline), url: (x.sources && x.sources[0] ? x.sources[0].url : x.url) || '' }))]));
 // dynamic targets (these follow the data)
-const deskEdition = deskEd ? `${deskEd.date}-${deskEd.stream}` : null;
+// the edition the unread-edition state reads: the newest one that is its day's only edition, so its
+// day closes under Unread and its link in the day jump goes with it
+const soloDay = dates.find((d) => new Set(stories.filter((x) => x.date === d).map((x) => x.stream)).size === 1 && !stories.some((x) => x.date === d && EXPECT_FRONT.includes(sidOf(x))));
+const READ_DAY = soloDay || dates[0];
+const READ_EDITION = `${READ_DAY}-${stories.find((x) => x.date === READ_DAY).stream}`;
 const beatCounts = {};
 for (const x of board) for (const t of x.topics || []) beatCounts[t] = (beatCounts[t] || 0) + 1;
-const edBeats = eds.flatMap((e) => stories.filter((x) => x.date === e.date && x.stream === e.stream).flatMap((x) => x.topics));
-const BEAT = [...new Set(edBeats)].sort((a, b) => beatCounts[a] - beatCounts[b] || a.localeCompare(b))[0];
-const BEAT_ED = eds.find((e) => stories.some((x) => x.date === e.date && x.stream === e.stream && x.topics.includes(BEAT)));
-const BEAT_DAYS = dates.filter((d) => board.some((x) => x.date === d && ((x.kind === 'editorial' ? stories.filter((s) => s.date === x.date && s.stream === x.stream).flatMap((s) => s.topics) : x.topics).includes(BEAT))));
-const frontIds = new Set([...EXPECT_FRONT, EXPECT_DESK]);
+const BEAT = Object.keys(beatCounts).sort((a, b) => beatCounts[a] - beatCounts[b] || a.localeCompare(b))[0];
+const BEAT_DAYS = dates.filter((d) => board.some((x) => x.date === d && x.topics.includes(BEAT)));
+const frontIds = new Set(EXPECT_FRONT);
 const MEASURE_ROW = stories.filter((x) => !frontIds.has(sidOf(x)) && x.importance > 1 && x.why)
   .sort((a, b) => (b.why.length + b.summary.length) - (a.why.length + a.summary.length))[0];
 // the day each builder-front story belongs to, and the stories of each day in rank order (C9)
@@ -376,16 +362,16 @@ const LIB = () => {
     }
     return out;
   };
-  // the front's voids: inside each cell (card, Desk's view), and a band line left part blank
+  // the front's voids: inside each cell (a card), and a band line left part blank
   const frontVoids = () => {
-    const cells = [...document.querySelectorAll('.front .fcards--top, .front .fc, .front .desk')].filter(vis);   // the lead's track too: stretched, its void sits under the card
+    const cells = [...document.querySelectorAll('.front .fcards--top, .front .fc')].filter(vis);   // the lead's track too: stretched, its void sits under the card
     let max = 0; const per = [];
     for (const c of cells) {
       const iv = content(c).sort((a, b) => a[0] - b[0]);
       const cr = R(c); let cur = cr.top, gap = 0;
       for (const [t, bt] of iv) { if (t > cur) gap = Math.max(gap, t - cur); cur = Math.max(cur, bt); }
       gap = Math.max(gap, cr.bottom - cur);
-      per.push([c.id || (c.matches('.desk') ? 'desk' : 'lead-track'), Math.round(gap)]); max = Math.max(max, gap);
+      per.push([c.id || 'lead-track', Math.round(gap)]); max = Math.max(max, gap);
     }
     const grid = document.querySelector('.front__grid');
     const bands = [grid ? [...grid.children].filter((k) => vis(k) && !k.matches('.fcards--rest')) : [],
@@ -521,17 +507,16 @@ const LIB = () => {
     }
     return { where: 'chrome', label, bad };
   };
-  // the front as shown: the lead band, every card in order, the Desk's view
+  // the front as shown: the lead band, every card in order
   const front = () => ({ top: [...document.querySelectorAll('.front .fcards--top > .fc')].filter(vis).map((c) => c.dataset.story),
-    cards: [...document.querySelectorAll('.front .fc')].filter(vis).map((c) => c.dataset.story),
-    desk: ([...document.querySelectorAll('.front .desk .ed')].find(vis) || { dataset: {} }).dataset.story || null });
-  const same = (g, w) => g.cards.join() === w.cards.join() && (g.top[0] || null) === (w.cards[0] || null) && g.top.length <= 1 && g.desk === w.desk;
-  const show = (g, w) => `front [${g.cards.join(' ')}] lead ${g.top[0] || '-'} desk ${g.desk}; want [${w.cards.join(' ')}] desk ${w.desk}`;
-  // every story and editorial on the page exactly once (C9): a promoted reserve story's live day
+    cards: [...document.querySelectorAll('.front .fc')].filter(vis).map((c) => c.dataset.story) });
+  const same = (g, w) => g.cards.join() === w.cards.join() && (g.top[0] || null) === (w.cards[0] || null) && g.top.length <= 1;
+  const show = (g, w) => `front [${g.cards.join(' ')}] lead ${g.top[0] || '-'}; want [${w.cards.join(' ')}]`;
+  // every story on the page exactly once (C9): a promoted reserve story's live day
   // row hidden; a builder-front story off the front as its real row right after its template, at
-  // its rank; the builder's Desk's view off the front as its day article after its template; the
-  // day headers counting what is on the front
-  const once = (boardIds, builderFront, builderDesk) => {
+  // its rank; the day
+  // headers counting what is on the front
+  const once = (boardIds, builderFront) => {
     const bad = [], g = front(), cards = g.cards;
     for (const sid of boardIds) {
       const shown = [...document.querySelectorAll(`main [data-story="${sid}"]`)].filter(vis).length;
@@ -544,10 +529,6 @@ const LIB = () => {
     }
     const promoted = cards.filter((s) => !builderFront.includes(s));
     for (const sid of promoted) { const r = document.getElementById('r-' + sid); if (r && vis(r)) bad.push(`promoted ${sid} still shows its day row`); }
-    if (builderDesk && g.desk && g.desk !== builderDesk) {
-      const t = document.querySelector(`template[data-front-ed="${builderDesk}"]`), e = t && t.nextElementSibling;
-      if (!t || !e || e.dataset.story !== builderDesk || !vis(e)) bad.push(`${builderDesk} is off the front without its day article after its template`);
-    }
     const dm = dayMeta(); bad.push(...dm.bad);
     return [bad.length === 0, bad.slice(0, 3).join('; ') || `${boardIds.length} board items each shown once, ${promoted.length} promoted rows hidden, ${off.length} builder-front stories back in their days, day headers count the front`];
   };
@@ -576,8 +557,8 @@ async function runCase(browser, ctxOpts, state, fault = null) {
   const page = await ctx.newPage();
   watchRequests(page, rec);
   if (fault?.init) await page.addInitScript(fault.init);
-  // front-read and the sync states: the default front's stories and the Desk's view editorial are
-  // already read; all-read: the whole reserve and every editorial
+  // front-read and the sync states: the default front's stories are already
+  // read; all-read: the whole reserve
   const seedRead = state === 'all-read' ? S3 : state === 'front-read' ? S0 : state === 'all-partial' ? S_P : null;
   if (seedRead) await page.addInitScript((ids) => localStorage.setItem('homeRead:v1', JSON.stringify(Object.fromEntries(ids.map((id) => [id, Date.now()])))), seedRead);
   // a made-up importance (SYNTH_IMP) goes on the cards when parsing ends, before the deferred
@@ -615,9 +596,9 @@ async function runCase(browser, ctxOpts, state, fault = null) {
   }
   if (fault?.css) await page.addStyleTag({ content: fault.css });
   await page.evaluate(`window.__L = (${LIB.toString()})()`);
-  const X = { state, ogRequests: rec.og, injected: frontWithSlots().injected, EXPECT_TAGS, EXPECT_FRONT, EXPECT_DESK, deskEdition, BEAT, BEAT_ED: BEAT_ED ? sidOf(BEAT_ED) : null, BEAT_DAYS,
+  const X = { state, ogRequests: rec.og, injected: frontWithSlots().injected, EXPECT_TAGS, EXPECT_FRONT, READ_EDITION, READ_DAY, SOLO: !!soloDay, BEAT, BEAT_DAYS,
     MEASURE_ROW: MEASURE_ROW ? sidOf(MEASURE_ROW) : null, boardIds: board.map(sidOf), boardDates: board.map((x) => x.date),
-    boardKinds: board.map((x) => x.kind), nBoard: board.length, nDays: dates.length, FR, EVT, PSTART, DAYLBL, STORY_X, ED_X, DAY_X, DAY_SIDS,
+    nBoard: board.length, nDays: dates.length, FR, EVT, PSTART, DAYLBL, STORY_X, DAY_X, DAY_SIDS,
     webkit: browser.browserType().name() === 'webkit' };
   if (state === 'stale') {
     // a bfcache restore, then a tab shown again after ten minutes away: both must offer the reload
@@ -649,31 +630,21 @@ async function runCase(browser, ctxOpts, state, fault = null) {
           if (shown.join('|') !== (texts || []).join('|')) bad.push(`${d} ${t.dataset.stream} reads "${shown.join('–')}", want "${(texts || []).join('–')}"`);
         }
       }
-      for (const ed of document.querySelectorAll('.ed')) {
-        const [date, stream] = [ed.dataset.edition.slice(0, 10), ed.dataset.edition.slice(11)];
-        const [s, e, texts] = X.EXPECT_TAGS[date][stream];
-        const k = [...ed.querySelectorAll('.ed__kick time')].map((x) => x.getAttribute('datetime'));
-        const got = k.length === 1 ? [k[0], k[0]] : k;
-        if (got[0] !== s || got[1] !== e) bad.push(`${ed.id} kicker ${got}`);
-        const shown = [...ed.querySelectorAll('.ed__kick time')].map((x) => x.textContent.trim());
-        if (shown.join('|') !== texts.join('|')) bad.push(`${ed.id} kicker reads "${shown.join('–')}", want "${texts.join('–')}"`);
-      }
-      A.periods = [bad.length === 0 && nTags > 0, bad.join('; ') || `${nTags} day tags + ${document.querySelectorAll('.ed').length} editorial kickers match the derived periods, dates and visible text`];
+      A.periods = [bad.length === 0 && nTags > 0, bad.join('; ') || `${nTags} day tags match the derived periods, dates and visible text`];
       const frontIds = [...document.querySelectorAll('.front .fc')].map((x) => x.dataset.story);
-      const desk = (document.querySelector('.front .desk .ed') || {}).id || null;
-      A.front = [frontIds.join() === X.EXPECT_FRONT.join() && desk === X.EXPECT_DESK, `front ${frontIds.length} ${frontIds.join() === X.EXPECT_FRONT.join() ? '=' : '!='} derived; desk ${desk} (want ${X.EXPECT_DESK})`];
-      // the Desk's view prints its edition's day in its kicker (an older editorial never reads as today's)
-      const dk = document.querySelector('.front .desk .ed'), dkt = dk && dk.querySelector('.kick .fday');
-      A.deskDate = !dk ? [null, 'no Desk\'s view'] : [!!dkt && L.vis(dkt) && dkt.getAttribute('datetime') === dk.dataset.edition.slice(0, 10) && dkt.textContent.trim() === X.DAYLBL[dk.dataset.edition.slice(0, 10)],
-        `${dk.dataset.story}: ${dkt ? `"${dkt.textContent.trim()}" shown ${L.vis(dkt)}` : 'no day'}`];
+      A.front = [frontIds.join() === X.EXPECT_FRONT.join(), `front ${frontIds.length} ${frontIds.join() === X.EXPECT_FRONT.join() ? '=' : '!='} derived`];
+      // the desks' own opinion pieces are gone (2026-12-29): nothing on the page is or names one
+      const op = [...document.querySelectorAll('.ed, .desk, .edchip, [data-zone="editorial"], [data-story^="ed-"], a[href*="#ed-"]')].length;
+      const chrome = document.body.cloneNode(true);              // the page's own words: a story may well be about an editorial
+      for (const e of chrome.querySelectorAll('[data-story], template, script, .hiw-map')) e.remove();
+      const named = (chrome.textContent.match(/editorial|desk[’']s view/gi) || []).length;
+      A.noEditorial = [op === 0 && named === 0, `${op} editorial elements, named ${named} times outside the stories`];
       // C9 at load, no pointer rows (PLAN decision 1 reopened): a builder-front story has no live
-      // row in its day, only its <template data-front-row> at its rank; the builder's Desk's view
-      // has its <template data-front-ed>; every story shows once
+      // row in its day, only its <template data-front-row> at its rank; every story shows once
       const lifted = [...document.querySelectorAll('.front [data-story]')].map((x) => x.dataset.story);
       const rowsBad = [];
       for (const s of lifted) {
-        const ed = X.ED_X[s] ? 'data-front-ed' : 'data-front-row';
-        const t = document.querySelector(`section.day template[${ed}="${s}"]`);
+        const t = document.querySelector(`section.day template[data-front-row="${s}"]`);
         if (!t) rowsBad.push(`${s} has no template in its day`);
         else if (t.content.firstElementChild.dataset.story !== s) rowsBad.push(`${s}'s template holds ${t.content.firstElementChild.dataset.story}`);
         const live = [...document.querySelectorAll(`section.day [data-story="${s}"]`)].filter(L.vis);
@@ -689,13 +660,13 @@ async function runCase(browser, ctxOpts, state, fault = null) {
       if (secs.length !== X.nDays) orderBad.push(`${secs.length} day sections, want ${X.nDays}`);
       for (const sec of secs) {
         const want = X.boardIds.filter((_, i) => X.boardDates[i] === sec.dataset.date);
-        const got = [...sec.querySelectorAll('[data-story], template[data-front-row], template[data-front-ed]')].map((x) => x.dataset.story || x.dataset.frontRow || x.dataset.frontEd);
+        const got = [...sec.querySelectorAll('[data-story], template[data-front-row]')].map((x) => x.dataset.story || x.dataset.frontRow);
         if (want.join() !== got.join()) orderBad.push(`${sec.dataset.date}: ${got.length} vs ${want.length} items or order differs`);
       }
-      const copies = [...document.querySelectorAll('.front [data-story]')].filter(L.vis).filter((e) => !X.EXPECT_FRONT.includes(e.dataset.story) && e.dataset.story !== X.EXPECT_DESK).map((e) => e.dataset.story);
+      const copies = [...document.querySelectorAll('.front [data-story]')].filter(L.vis).filter((e) => !X.EXPECT_FRONT.includes(e.dataset.story)).map((e) => e.dataset.story);
       if (copies.length) orderBad.push(`reserve copies shown under All: ${copies.join(' ')}`);
       A.boardOrder = [orderBad.length === 0, orderBad.join('; ') || `${secs.length} day sections carry the board in order (templates at the front items' ranks), no reserve copy shown`];
-      // every item boots folded (R33 ended in round 3): no card, row or editorial is open at load,
+      // every item boots folded (R33 ended in round 3): no card or row is open at load,
       // and each More says so
       const items = [...document.querySelectorAll('main [data-story]')];
       const open = items.filter((it) => !it.classList.contains('is-folded') || it.classList.contains('is-open'));
@@ -703,25 +674,16 @@ async function runCase(browser, ctxOpts, state, fault = null) {
       A.bootFolded = [items.length > 0 && !open.length && !moreWrong.length, `${items.length} items at load: ${open.length} open (${open.slice(0, 3).map((e) => e.id).join(' ')}), ${moreWrong.length} More buttons not saying More`];
       // the folded anatomy (R2, R4, R6, R7): a card shows kicker, headline, [deck], its why
       // (leads and features), and the controls line; its body, outlet list and Discuss are in the
-      // fold. A row shows glyph, headline, kicker, its why, the controls. An editorial shows the
-      // outlined AI chip, no tier glyph, its heading and the disclosure, with its body folded.
+      // fold. A row shows glyph, headline, kicker, its why, the controls.
       const aBad = []; let aN = 0;
       const shows = (it, sel) => { const e = it.querySelector(sel); return !!e && L.vis(e); };
       for (const it of items.filter(L.vis)) {
         aN++;
-        const story = X.STORY_X[it.dataset.story], ed = X.ED_X[it.dataset.story];
-        if (!story && !ed) { aBad.push(`${it.id} is not a board item`); continue; }
+        if (!X.STORY_X[it.dataset.story]) { aBad.push(`${it.id} is not a board item`); continue; }
         if (!shows(it, '.kick')) aBad.push(`${it.id}: no kicker shown`);
         if (shows(it, '.sum')) aBad.push(`${it.id}: body shown while folded`);
         if (shows(it, '.srcs')) aBad.push(`${it.id}: outlet list shown while folded`);
         if (shows(it, '.talk')) aBad.push(`${it.id}: Discuss shown while folded`);
-        if (ed) {
-          if (!shows(it, '.edchip')) aBad.push(`${it.id}: no AI chip`);
-          if (it.querySelector('.tier, .tg')) aBad.push(`${it.id}: an editorial with a tier glyph`);
-          if (!shows(it, '.ed__hl') || !shows(it, '.ed__disc')) aBad.push(`${it.id}: heading or disclosure hidden`);
-          if (shows(it, '.ed__body')) aBad.push(`${it.id}: editorial body shown while folded`);
-          continue;
-        }
         if (!shows(it, '.hl')) aBad.push(`${it.id}: no headline`);
         if (!it.querySelector('.tier .tg')) aBad.push(`${it.id}: no tier glyph`);
         const imp = +it.dataset.imp, why = it.querySelector('.why');
@@ -729,12 +691,12 @@ async function runCase(browser, ctxOpts, state, fault = null) {
         if (imp === 1 && why && L.vis(why)) aBad.push(`${it.id}: a brief with its why shown`);
         if (!shows(it, '.line, .row__foot')) aBad.push(`${it.id}: no controls line`);
       }
-      A.anatomy = [aBad.length === 0 && aN > 0, aBad.slice(0, 3).join('; ') || `${aN} folded items: kicker, headline, why on leads and features, controls; body, outlets and Discuss in the fold; editorials with the AI chip and no glyph`];
+      A.anatomy = [aBad.length === 0 && aN > 0, aBad.slice(0, 3).join('; ') || `${aN} folded items: kicker, headline, why on leads and features, controls; body, outlets and Discuss in the fold`];
       // the tier vocabulary (R10): one glyph per story, lead/feature/brief by importance, drawn
       // (not a bare word), and the same three in the key
       const gBad = []; let gN = 0;
       const tierOf = { 3: 'lead', 2: 'feature', 1: 'brief' };
-      for (const it of items.filter((e) => !X.ED_X[e.dataset.story] && L.vis(e))) {
+      for (const it of items.filter(L.vis)) {
         const g = it.querySelectorAll('.tier .tg'); gN++;
         if (g.length !== 1) { gBad.push(`${it.id}: ${g.length} glyphs`); continue; }
         const want = tierOf[it.dataset.imp];
@@ -761,11 +723,11 @@ async function runCase(browser, ctxOpts, state, fault = null) {
       const stray = redEls.filter((e) => !e.matches('.src__dom, .fresh, .tg--lead') && !e.closest('.src__dom, .fresh'));
       A.redUses = [redEls.length > 0 && !stray.length, `${redEls.length} red elements (${red}); ${stray.length} outside .src__dom/.fresh/.tg--lead ${stray.slice(0, 3).map((e) => e.className.toString().split(' ')[0] || e.tagName).join(' ')}`];
       // never crop text (R1, C4): no line clamp, no ellipsis, no hidden overflow on text blocks
-      const cropped = [...document.querySelectorAll('.hl, .deck, .sum, .why, .ed__hl, .ed__body, .ed__disc, .kick, .day__n, .front__n')].filter(L.vis).filter((e) => {
+      const cropped = [...document.querySelectorAll('.hl, .deck, .sum, .why, .kick, .day__n, .front__n')].filter(L.vis).filter((e) => {
         const s = getComputedStyle(e);
         return s.textOverflow === 'ellipsis' || (s.webkitLineClamp && s.webkitLineClamp !== 'none') || (s.overflow === 'hidden' && s.display !== 'inline' && e.scrollHeight > e.clientHeight + 1);
       });
-      const clipped = [...document.querySelectorAll('.hl, .sum, .why, .ed__hl')].filter(L.vis).filter((e) => { const r = L.R(e); for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflow !== 'visible' && s.overflowY !== 'visible' && (L.R(a).bottom + 0.5 < r.bottom)) return true; } return false; });
+      const clipped = [...document.querySelectorAll('.hl, .sum, .why')].filter(L.vis).filter((e) => { const r = L.R(e); for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflow !== 'visible' && s.overflowY !== 'visible' && (L.R(a).bottom + 0.5 < r.bottom)) return true; } return false; });
       A.noCrop = [!cropped.length && !clipped.length, `${cropped.length} text blocks with a clamp, ellipsis or a cut overflow; ${clipped.length} cut by an ancestor ${[...cropped, ...clipped].slice(0, 3).map((e) => e.className.toString().split(' ')[0]).join(' ')}`];
       // one quiet kicker per item (report: metadata soup): one .kick, the day printed only when it
       // is not the front's, and a story shows at most two dates (its day and a Happened label)
@@ -775,7 +737,7 @@ async function runCase(browser, ctxOpts, state, fault = null) {
         const ks = it.querySelectorAll('.kick'); kN++;
         if (ks.length !== 1) { kBad.push(`${it.id}: ${ks.length} kickers`); continue; }
         const times = [...it.querySelectorAll('.kick time')].filter(L.vis);
-        if (!X.ED_X[it.dataset.story] && times.length > 2) kBad.push(`${it.id}: ${times.length} dates in the kicker`);
+        if (times.length > 2) kBad.push(`${it.id}: ${times.length} dates in the kicker`);
         const fd = it.querySelector('.kick .fday');
         if (it.closest('.front') && it.matches('.fc') && fd && L.vis(fd) === (it.dataset.edition.slice(0, 10) === frontDate)) kBad.push(`${it.id}: its day ${L.vis(fd) ? 'repeated' : 'missing'} (front's day ${frontDate})`);
       }
@@ -794,7 +756,7 @@ async function runCase(browser, ctxOpts, state, fault = null) {
         const r = L.R(t.closest('.evt')), c = L.R(el);
         if (L.vis(el) && (r.right > c.right + 0.5 || r.left < c.left - 0.5)) evBad.push(`${sid} label sticks out of its ${where} by ${Math.round(r.right - c.right)}px`);
       };
-      for (const el of document.querySelectorAll('main [data-story]:not([data-zone="editorial"])')) evCheck(el, el.dataset.zone);
+      for (const el of document.querySelectorAll('main [data-story]')) evCheck(el, el.dataset.zone);
       for (const t of document.querySelectorAll('template[data-reserve-card], template[data-front-row]')) evCheck(t.content.firstElementChild, 'template');
       const evMiss = evBad.filter((b) => b.includes(' lacks '));
       A.eventLabel = [evBad.length === evMiss.length, evBad.filter((b) => !evMiss.includes(b)).slice(0, 3).join('; ') || `${evShown} labels on cards and rows + ${evTpl} in templates, each on a qualifying story, before its period start, inside its card`];
@@ -810,8 +772,8 @@ async function runCase(browser, ctxOpts, state, fault = null) {
       // counts them when there is more than one. The list is part of the fold: hidden on a folded
       // item, shown inside the item's own box once it is opened
       const sBad = []; let sN = 0, sMulti = 0, sListed = 0;
-      const storyEls = [...document.querySelectorAll('main [data-story]:not([data-zone="editorial"])'),
-        ...[...document.querySelectorAll('main template')].flatMap((t) => [...t.content.querySelectorAll('[data-story]:not([data-zone="editorial"])')])];
+      const storyEls = [...document.querySelectorAll('main [data-story]'),
+        ...[...document.querySelectorAll('main template')].flatMap((t) => [...t.content.querySelectorAll('[data-story]')])];
       for (const el of storyEls) {
         const w = X.STORY_X[el.dataset.story]; if (!w) { sBad.push(`${el.id}: not a board story`); continue; }
         sN++;
@@ -848,11 +810,11 @@ async function runCase(browser, ctxOpts, state, fault = null) {
         if (el.isConnected && L.vis(el)) for (const f of el.querySelectorAll('.flag')) { if (L.vis(f) && inside(f, el) && f.closest('.kick')) fShown++; else fBad.push(`${el.id} flag "${L.txt(f)}" not shown in the kicker`); }
       }
       A.flags = [fBad.length === 0, fBad.slice(0, 3).join('; ') || (fN ? `${fN} flags on ${storyEls.length} story copies match the builder's, ${fShown} shown in kickers` : 'no story is flagged today, and none shows a flag')];
-      // Discuss (round 2): one plain link per story, editorial and day to a new Claude conversation.
+      // Discuss (round 2): one plain link per story and day to a new Claude conversation.
       // Its prompt is built at load from the page (discuss.js): the headline, the body, the desk's
-      // flags, every source with its label, desk and day; an editorial's title, desk and text; a
+      // flags, every source with its label, desk and day; a
       // day's every headline with its primary source. Spaces travel as %20, never as "+".
-      const dBad = []; let dS = 0, dE = 0, dD = 0;
+      const dBad = []; let dS = 0, dD = 0;
       const prompt = (a, who) => {
         let u; try { u = new URL(a.getAttribute('href')); } catch (e) { return null; }
         if (u.origin !== 'https://claude.ai' || u.pathname !== '/new' || !u.searchParams.has('q')) return null;
@@ -872,15 +834,6 @@ async function runCase(browser, ctxOpts, state, fault = null) {
         const dayH = document.querySelector(`#d-${w.date} .day__h`);
         if (!(p.includes(X.DAYLBL[w.date]) || (dayH && p.includes(L.txt(dayH))))) dBad.push(`${el.id}: prompt lacks its day`);
       }
-      for (const el of document.querySelectorAll('main [data-zone="editorial"]')) {
-        const w = X.ED_X[el.dataset.story], as = el.querySelectorAll('a.discuss[data-discuss="editorial"]');
-        if (!w) { dBad.push(`${el.id}: not a board editorial`); continue; }
-        if (as.length !== 1) { dBad.push(`${el.id}: ${as.length} Discuss links`); continue; }
-        const p = prompt(as[0], el.id); dE++;
-        if (p === null) { dBad.push(`${el.id}: Discuss href is not claude.ai/new?q=`); continue; }
-        const m = lacks(p, [w.title, w.desk, w.first.slice(0, 40)]);
-        if (m) dBad.push(`${el.id}: prompt lacks ${m}`);
-      }
       for (const sec of document.querySelectorAll('section.day')) {
         const as = sec.querySelectorAll('.day__links a.discuss[data-discuss="day"]');
         if (as.length !== 1 || !L.vis(as[0])) { dBad.push(`${sec.dataset.date}: ${as.length} Discuss links${as[0] && !L.vis(as[0]) ? ', hidden' : ''}`); continue; }
@@ -890,9 +843,9 @@ async function runCase(browser, ctxOpts, state, fault = null) {
         if (m) dBad.push(`${sec.dataset.date}: prompt lacks ${m}`);
       }
       const liveStories = storyEls.filter((e) => e.isConnected).length;
-      A.discuss = [dBad.length === 0 && dS === liveStories && dS > 0 && dE === document.querySelectorAll('main [data-zone="editorial"]').length && dD === X.nDays,
-        dBad.slice(0, 3).join('; ') || `Discuss on ${dS} stories, ${dE} editorials and ${dD} days: claude.ai/new?q= carrying the headline, every source with its label, the flags, desk and day (an editorial: title, desk, text; a day: every headline and primary source); spaces as %20`];
-      // Discuss sits at the end of the fold (F7, C16): on every story and editorial it is inside
+      A.discuss = [dBad.length === 0 && dS === liveStories && dS > 0 && dD === X.nDays,
+        dBad.slice(0, 3).join('; ') || `Discuss on ${dS} stories and ${dD} days: claude.ai/new?q= carrying the headline, every source with its label, the flags, desk and day (a day: every headline and primary source); spaces as %20`];
+      // Discuss sits at the end of the fold (F7, C16): on every story it is inside
       // the fold, after the outlet list, hidden while folded; a day's is in its header line
       const pBad = []; let pN = 0;
       for (const it of items.filter(L.vis)) {
@@ -938,15 +891,14 @@ async function runCase(browser, ctxOpts, state, fault = null) {
         const wide = innerWidth >= 1024;
         A.rowBeside = [wide ? beside && trackOk : under, `${X.MEASURE_ROW} open at ${innerWidth}px: head x ${Math.round(h.left)}–${Math.round(h.right)} y ${Math.round(h.top)}–${Math.round(h.bottom)}; body x ${Math.round(b.left)} y ${Math.round(b.top)}–${Math.round(b.bottom)}; ${y ? `why y ${Math.round(y.top)}; ` : ''}controls x ${Math.round(f.left)} y ${Math.round(f.top)} (${wide ? `beside ${beside}, track ${trackOk}` : `under ${under}`})`];
       } else { A.measure = SKIP('no off-front feature with a why'); A.rowBeside = SKIP('no off-front feature with a why'); }
-      // the front's measure and order (2026-10-02): every opened card's why and body, and the opened
-      // Desk's view, read at no more than 80 characters a line; a why follows its story's body
+      // the front's measure and order (2026-10-02): every opened card's why and body read at no more than 80 characters a line; a why follows its story's body
       const long = [], above = []; let seen = 0;
       const after = (it) => { const s = it.querySelector('.sum'), y = it.querySelector('.why');
         if (s && y && L.vis(s) && L.vis(y) && L.R(y).top < L.R(s).bottom - 1) above.push(it.dataset.story); };
-      for (const it of document.querySelectorAll('section.front :is(.fc, .ed)')) {
+      for (const it of document.querySelectorAll('section.front .fc')) {
         if (!L.vis(it)) continue;
         const shut = it.classList.contains('is-folded'); if (shut) click(it.querySelector('.more'));
-        for (const el of it.querySelectorAll('.why, .sum, .ed__body')) if (L.vis(el)) { seen++; const n = L.cpl(el); if (n > 80) long.push(`${it.dataset.story} .${el.classList[0]} ${n}`); }
+        for (const el of it.querySelectorAll('.why, .sum')) if (L.vis(el)) { seen++; const n = L.cpl(el); if (n > 80) long.push(`${it.dataset.story} .${el.classList[0]} ${n}`); }
         after(it);
         if (shut) click(it.querySelector('.more'));
       }
@@ -1084,7 +1036,7 @@ async function runCase(browser, ctxOpts, state, fault = null) {
         A.fullRow = [Math.abs(L.R(card).width - L.R(card.parentElement).width) < 2, `open card ${Math.round(L.R(card).width)} of ${Math.round(L.R(card.parentElement).width)}px`];
         setOpen(card, was);
       }
-      for (const [k, sel] of [['gapDesk', '.desk .ed'], ['gapLead', '.fcards--top .fc']]) {
+      for (const [k, sel] of [['gapLead', '.fcards--top .fc']]) {
         const el = document.querySelector(sel); if (!el || !el.querySelector('.more')) continue;
         const was = isOpen(el);
         setOpen(el, false); const g0 = L.frontVoids(), s0 = L.hlSizes();
@@ -1139,41 +1091,45 @@ async function runCase(browser, ctxOpts, state, fault = null) {
         A.openCard = [under && (wide ? beside : below), `card ${Math.round(L.R(withPhoto).width)}px open: headline y ${Math.round(h.top)}–${Math.round(h.bottom)} x ${Math.round(h.left)}–${Math.round(h.right)}, photo y ${Math.round(ph.top)}–${Math.round(ph.bottom)} (under ${under}), text x ${Math.round(tx.left)} y ${Math.round(tx.top)} (${wide ? `beside ${beside}` : `below ${below}`})`];
         setOpen(withPhoto, was);
       }
+      // the closed lead, at least 760px wide, with a photo and a why: the why stands beside the photo.
+      // Without a why (hidden here) nothing could stand there, so the photo keeps its own width
+      const top = document.querySelector('.fcards--top .fc'), photo = top?.querySelector('.photo.is-loaded'), why = top?.querySelector('.fc__text > .why');
+      if (!top || !photo || !why || L.R(top).width < 760) A.closedLead = [null, 'no closed lead at least 760px wide with a loaded photo and a why'];
+      else {
+        const was = isOpen(top);
+        setOpen(top, false);
+        const p = L.R(photo), w = L.R(why), beside = w.left >= p.right && w.top < p.bottom && w.bottom > p.top;
+        const at = why.nextSibling, home = why.parentNode;
+        why.remove();
+        const alone = L.R(photo), wide = alone.width >= Math.min(L.R(top).width, 40 * parseFloat(getComputedStyle(photo).fontSize)) - 2;
+        home.insertBefore(why, at);
+        A.closedLead = [beside && wide, `lead ${Math.round(L.R(top).width)}px closed: photo x ${Math.round(p.left)}–${Math.round(p.right)}, why x ${Math.round(w.left)}–${Math.round(w.right)} (beside ${beside}); without a why the photo is ${Math.round(alone.width)}px (full ${wide})`];
+        setOpen(top, was);
+      }
     }
     if (X.state === 'unread-edition') {
+      // every story of one edition ticked, then Unread: the count drops by one a tick, read text
+      // stays legible, and the edition's stories (and its day, when it was the day's only one) go
       const u0 = L.ct(L.seg('unread'));
-      const sci = [...document.querySelectorAll(`[data-story][data-edition="${X.deskEdition}"]`)].filter((x) => x.dataset.zone !== 'editorial');
-      const ed = document.getElementById(X.EXPECT_DESK);
-      // one story of the edition read: the editorial stays unread, and Unread drops by exactly one
-      click(sci[0].querySelector('.readbtn'));
-      const partial = sci.length < 2 || (!ed.classList.contains('is-read') && ed.querySelector('.readbtn').getAttribute('aria-pressed') === 'false' && L.ct(L.seg('unread')) === u0 - 1);
-      sci.slice(1).forEach((s) => click(s.querySelector('.readbtn')));
-      const u1 = L.ct(L.seg('unread'));
-      const derived = ed.classList.contains('is-read') && ed.querySelector('.readbtn').getAttribute('aria-pressed') === 'true';
-      const disc = ed.querySelector('.ed__disc');
-      const dOp = L.opacityOf(disc);
-      A.disc = [derived && dOp === 1 && L.contrast(disc) >= 4.5, `read editorial's AI disclosure: opacity ${dOp}, ${L.contrast(disc).toFixed(2)}:1`];
-      const readText = [...document.querySelectorAll('.is-read .why, .is-read .sum, .is-read .ed__hl, .is-read .ed__body p, .is-read .hl a, .is-read .deck')].filter(L.vis);
+      const mine = [...document.querySelectorAll(`[data-story][data-edition="${X.READ_EDITION}"]`)];
+      const steps = mine.map((s) => { click(s.querySelector('.readbtn')); return L.ct(L.seg('unread')); });
+      const honest = steps.every((n, k) => n === u0 - k - 1);
+      const readText = [...document.querySelectorAll('.is-read .why, .is-read .sum, .is-read .hl a, .is-read .deck')].filter(L.vis);
       const worst = readText.map((e) => [L.contrast(e), e.className]).sort((a, b) => a[0] - b[0])[0];
       A.readContrast = [readText.length > 0 && worst[0] >= 4.5, `${readText.length} read text blocks, lowest ${worst ? worst[0].toFixed(2) + ':1' : 'n/a'}`];
-      click(ed.querySelector('.readbtn'));                                     // explicit un-tick wins
-      const untick = !ed.classList.contains('is-read') && L.ct(L.seg('unread')) === u1 + 1;
-      const stored = JSON.parse(localStorage.getItem('homeUnread:v1') || '{}')[X.EXPECT_DESK] > 0;
-      click(ed.querySelector('.readbtn'));
       click(L.seg('unread'));
       const n = L.visibleItems().length, u2 = L.ct(L.seg('unread'));
-      A.edRead = [partial && u0 - u1 === sci.length + 1 && derived, `1 of ${sci.length} ticked leaves the editorial unread: ${partial}; all ${sci.length} ticked: Unread ${u0} -> ${u1} (editorial counted once: ${u0 - u1 === sci.length + 1}), derived read ${derived}`];
-      A.override = [untick && stored, `explicit un-tick wins over the edition rule: ${untick}, kept locally ${stored}`];
-      A.counts = [n === u2 && !L.vis(ed), `Unread chip ${u2} vs visible ${n}; the edition's editorial hidden ${!L.vis(ed)}`];
+      A.counts = [mine.length > 0 && honest && n === u2 && !mine.some(L.vis), `${mine.length} ticks take Unread ${u0} -> ${steps.at(-1)}, one each ${honest}; Unread chip ${u2} vs visible ${n}; the edition's stories shown ${mine.filter(L.vis).length}`];
       const emptyDays = [...document.querySelectorAll('section.day')].filter((s) => !s.hidden && !s.querySelector('[data-story]:not([hidden])') && !L.vis(s.querySelector('.day__up')));
-      A.dayHide = [emptyDays.length === 0, `${emptyDays.length} shown day editions with zero visible rows and nothing on the front`];
+      const closed = !X.SOLO || document.getElementById('d-' + X.READ_DAY).hidden;
+      A.dayHide = [emptyDays.length === 0 && closed, `${emptyDays.length} shown day editions with zero visible rows and nothing on the front; ${X.READ_DAY} closed ${closed}`];
       const sync = JSON.parse(localStorage.getItem('syncState:v1') || '{}');
-      A.localEd = [!Object.keys(sync).some((k) => !/^st-[0-9a-f]{12}$/.test(k)), `syncState:v1 holds ${Object.keys(sync).length} st- ids and no ed- id`];
+      A.syncIds = [Object.keys(sync).length === mine.length && Object.keys(sync).every((k) => /^st-[0-9a-f]{12}$/.test(k)), `syncState:v1 holds ${Object.keys(sync).length} st- ids for ${mine.length} ticks`];
     }
     if (['front-read', 'all-read', 'all-partial'].includes(X.state)) {
-      // the page opened under All with a seeded read set: the default front and its Desk's view
-      // (front-read), the whole reserve and every editorial (all-read), or the reserve but its last
-      // two entries (all-partial)
+      // the page opened under All with a seeded read set: the default front
+      // (front-read), the whole reserve (all-read), or the reserve but its last two entries
+      // (all-partial)
       const F = X.FR;
       const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const doc = (e) => { const r = L.R(e); return [r.left + scrollX, r.top + scrollY, r.width, r.height].map(Math.round).join(); };
@@ -1186,14 +1142,14 @@ async function runCase(browser, ctxOpts, state, fault = null) {
       // template; nothing from the reserve shows twice; the day headers count the front
       const rowsOk = (w) => {
         const bad = [];
-        const promoted = [...w.cards.filter((s) => !F.FRONT.includes(s)), ...(w.desk && w.desk !== F.DESK ? [w.desk] : [])];
+        const promoted = w.cards.filter((s) => !F.FRONT.includes(s));
         for (const sid of promoted) {
           const own = [...document.querySelectorAll(`section.day [data-story="${sid}"]`)].filter(L.vis);
           if (own.length) bad.push(`${sid} still shown in its day`);
           const c = [...document.querySelectorAll(`.front [data-story="${sid}"]`)].filter(L.vis);
           if (c.length !== 1) bad.push(`${sid} on the front ${c.length}x`);
         }
-        const copies = [...document.querySelectorAll('.front [data-story]')].filter(L.vis).map((e) => e.dataset.story).filter((s) => !w.cards.includes(s) && s !== w.desk);
+        const copies = [...document.querySelectorAll('.front [data-story]')].filter(L.vis).map((e) => e.dataset.story).filter((s) => !w.cards.includes(s));
         if (copies.length) bad.push('front shows stories not in the pick: ' + copies.join(' '));
         const dm = L.dayMeta(); bad.push(...dm.bad);
         return [bad.length === 0, bad.slice(0, 3).join('; ') || `${promoted.length} promoted, each once on the front with its day row hidden; ${dm.days} day headers count the front`];
@@ -1212,19 +1168,11 @@ async function runCase(browser, ctxOpts, state, fault = null) {
         }
         scrollTo(0, 0); await frames();
       };
-      const once = () => L.once(X.boardIds, F.FRONT, F.DESK);
-      // the Desk's view prints its edition's day in its kicker
-      const deskDate = () => {
-        const ed = [...document.querySelectorAll('.front .desk .ed')].find(L.vis);
-        if (!ed) return [false, 'no Desk\'s view shown'];
-        const t = ed.querySelector('.kick .fday'), d = ed.dataset.edition.slice(0, 10);
-        return [!!t && L.vis(t) && t.getAttribute('datetime') === d && t.textContent.trim() === X.DAYLBL[d],
-          `${ed.dataset.story}: ${t ? `"${t.textContent.trim()}" @${t.getAttribute('datetime')} shown ${L.vis(t)}` : 'no day'}, edition ${d}`];
-      };
+      const once = () => L.once(X.boardIds, F.FRONT);
       // a story is dimmed exactly when it is read (All shows read and unread alike)
       const dimHonest = () => {
         const read = JSON.parse(localStorage.getItem('homeRead:v1') || '{}');
-        const bad = [...document.querySelectorAll('main [data-story]:not([data-zone="editorial"])')].filter(L.vis)
+        const bad = [...document.querySelectorAll('main [data-story]')].filter(L.vis)
           .filter((e) => e.classList.contains('is-read') !== !!read[e.dataset.story]).map((e) => e.dataset.story);
         return [bad.length === 0, bad.length ? 'dimmed wrong: ' + bad.slice(0, 3).join(' ') : 'every shown story dimmed exactly when read'];
       };
@@ -1250,12 +1198,11 @@ async function runCase(browser, ctxOpts, state, fault = null) {
       if (X.state === 'all-read') {
         // everything read: All is the builder's front, dimmed, never empty
         const g = now(), fr = document.querySelector('section.front');
-        const dim = [...F.FRONT, F.DESK].filter(Boolean).every((s) => { const e = document.querySelector(`.front [data-story="${s}"]`); return e && e.classList.contains('is-read'); });
+        const dim = F.FRONT.every((s) => { const e = document.querySelector(`.front [data-story="${s}"]`); return e && e.classList.contains('is-read'); });
         const rows = F.FRONT.filter((s) => { const r = document.getElementById('r-' + s); return r && L.vis(r); });
         A.allAllRead = [same(g, F.ALL_READ) && L.vis(fr) && dim && !rows.length && L.vis(frontN) && frontN.textContent === line(F.ALL_READ, ''),
           `${show(g, F.ALL_READ)}; front shown ${L.vis(fr)}; dimmed ${dim}; builder-front rows in their days ${rows.length}; line "${frontN.textContent}"`];
         A.allOnce = once();
-        A.deskDate = deskDate();
       }
       if (X.state === 'front-read') {
         const lay0 = layout();
@@ -1263,7 +1210,6 @@ async function runCase(browser, ctxOpts, state, fault = null) {
         const gl = now(), rl = rowsOk(F.ALL0);
         A.allLoad = [same(gl, F.ALL0) && rl[0] && frontN.textContent === line(F.ALL0, ''), `${show(gl, F.ALL0)}; ${rl[1]}; line "${frontN.textContent}"`];
         A.allOnce = once();
-        A.deskDate = deskDate();
         // a tick under All only dims: nothing moves or hides; its un-tick puts the read set back
         const tl = document.querySelector('.front .fcards--top > .fc');
         if (tl) {
@@ -1278,8 +1224,8 @@ async function runCase(browser, ctxOpts, state, fault = null) {
         const gr = now(), rowsR = F.FRONT.filter((s) => { const r = document.getElementById('r-' + s); return r && L.vis(r); });
         click(L.seg('')); await frames();
         const movedR = Object.entries(layout()).filter(([k, v]) => lay0[k] !== v).map(([k]) => k);
-        A.allReadView = [same(gr, { cards: F.FRONT, desk: F.DESK }) && !rowsR.length && !movedR.length,
-          `Read: ${show(gr, { cards: F.FRONT, desk: F.DESK })}; builder-front rows shown ${rowsR.length}; back to All ${movedR.length} moved ${movedR.slice(0, 3).join(' ')}`];
+        A.allReadView = [same(gr, { cards: F.FRONT }) && !rowsR.length && !movedR.length,
+          `Read: ${show(gr, { cards: F.FRONT })}; builder-front rows shown ${rowsR.length}; back to All ${movedR.length} moved ${movedR.slice(0, 3).join(' ')}`];
         const write = async (list, key = 'homeRead:v1') => {
           localStorage.setItem(key, JSON.stringify(Object.fromEntries(list.map((id) => [id, Date.now()]))));
           dispatchEvent(new StorageEvent('storage', { key, storageArea: localStorage }));
@@ -1303,7 +1249,7 @@ async function runCase(browser, ctxOpts, state, fault = null) {
           return [a === ctl && !removed.length && card.isConnected && selOk,
             `focus on ${where(ctl)}: after ${where(a)}; card taken out ${removed.length}x${sel ? `; caret ${sel[0]}-${sel[1]} -> ${ctl.selectionStart}-${ctl.selectionEnd}` : ''}`];
         };
-        // 1. Unread: the first four unread reserve entries, lead first; the next unread editorial
+        // 1. Unread: the first four unread reserve entries, lead first
         click(L.seg('unread')); await settle();
         const g0 = now();
         A.refill = [same(g0, F.R0), show(g0, F.R0)];
@@ -1340,24 +1286,16 @@ async function runCase(browser, ctxOpts, state, fault = null) {
           if (!L.vis(c.querySelector('.line .readbtn'))) cBad.push(`${sid}: no ✓`);
         }
         A.copiesShown = F.R0.cards.some((s) => !F.FRONT.includes(s)) ? [cBad.length === 0, cBad.slice(0, 3).join('; ') || 'every promoted copy has a kicker with glyph and day, its why when a lead or feature, and the controls'] : SKIP('no promoted copy');
-        // a promoted editorial: its day's "→ desk's view" link stays and reaches the front copy (review F3)
-        if (F.R0.desk && F.R0.desk !== F.DESK) {
-          const links = [...document.querySelectorAll('section.day .day__links a.jump')].filter((a) => a.getAttribute('href') === '#desk-' + F.R0.desk);
-          const a = links[0], t = a && document.getElementById(a.getAttribute('href').slice(1));
-          A.refillDayLink = [links.length === 1 && L.vis(a) && !!t && L.vis(t) && !!t.closest('.front') && t.dataset.story === F.R0.desk,
-            `${F.R0.desk}: day link ${a ? `${a.getAttribute('href')} shown ${L.vis(a)}` : 'missing'} -> ${t ? `${t.id} shown ${L.vis(t)} on the front ${!!t.closest('.front')}` : 'nothing'}`];
-        } else A.refillDayLink = SKIP('no older editorial to promote to the Desk\'s view');
         // a promoted copy, adopted from its <template>, carries the full Discuss prompt too (the
         // board's adopt hook runs discuss.js on it): headline, every source url and the desk, not
         // the template's short no-script fallback
-        const promoted = [...F.R0.cards.filter((s) => !F.FRONT.includes(s)).map((s) => [s, document.getElementById('c-' + s), X.STORY_X[s]]),
-          ...(F.R0.desk && F.R0.desk !== F.DESK ? [[F.R0.desk, document.getElementById('desk-' + F.R0.desk), X.ED_X[F.R0.desk]]] : [])];
+        const promoted = [...F.R0.cards.filter((s) => !F.FRONT.includes(s)).map((s) => [s, document.getElementById('c-' + s), X.STORY_X[s]])];
         const pBad = [];
         for (const [sid, el, w] of promoted) {
           const a = el && el.querySelector('a.discuss'); let u = null;
           try { u = a && new URL(a.getAttribute('href')); } catch (e) { u = null; }
           const p = u && u.origin === 'https://claude.ai' && u.pathname === '/new' ? (u.searchParams.get('q') || '').replace(/\s+/g, ' ') : '';
-          const want = w.sources ? [w.headline, ...w.sources.map((x) => x.url), w.desk] : [w.title, w.desk];
+          const want = [w.headline, ...w.sources.map((x) => x.url), w.desk];
           const m = want.filter((x) => x && !p.includes(x));
           if (!a) pBad.push(`${sid}: no Discuss link`); else if (m.length) pBad.push(`${sid}: prompt lacks ${m.slice(0, 2).map((x) => `"${x.slice(0, 40)}"`).join(', ')}`);
         }
@@ -1429,13 +1367,6 @@ async function runCase(browser, ctxOpts, state, fault = null) {
           const moveOk = document.activeElement === ctlOf(F.LEAD_X) && same(now(), F.R2e);
           A.refillFocusMove = [moveOk, `${F.LEAD_Y} read: ${show(now(), F.R2e)}; ${k[1]}`];
         } else { A.refillLead = SKIP('a reserve of fewer than two entries'); A.refillFocusMove = SKIP('a reserve of fewer than two entries'); }
-        // only the Desk's view left: no story count to state (review F2)
-        if (F.DESK_RESERVE.length) {
-          await write([F.DESK_RESERVE[0]], 'homeUnread:v1'); await write(F.RESERVE);
-          const gd = now(), fr = document.querySelector('section.front');
-          A.frontLineDesk = [!gd.cards.length && gd.desk === F.DESK_RESERVE[0] && L.vis(fr) && !L.vis(frontN),
-            `${show(gd, { cards: [], desk: F.DESK_RESERVE[0] })}; front shown ${L.vis(fr)}; line ${L.vis(frontN) ? `"${frontN.textContent}"` : 'hidden'}`];
-        } else A.frontLineDesk = SKIP('no editorial');
         // 6. the whole reserve read: the front hides, every day row of a formerly promoted story
         // is back, and nothing links into the hidden front
         await write(F.S3);
@@ -1448,8 +1379,6 @@ async function runCase(browser, ctxOpts, state, fault = null) {
       click(L.chip(X.BEAT));
       const n = L.visibleItems().length, c = L.ct(L.chip(X.BEAT)), all = L.ct(L.seg(''));
       A.counts = [n === c && n === all, `${X.BEAT} chip ${c} / All seg ${all} vs visible ${n}`];
-      const ed = X.BEAT_ED && document.getElementById(X.BEAT_ED);
-      A.beatEd = [!!ed && L.vis(ed), `${X.BEAT_ED} visible under ${X.BEAT}: ${!!ed && L.vis(ed)}`];
       const shownDays = [...document.querySelectorAll('section.day')].filter(L.vis).map((s) => s.dataset.date);
       A.dayHide = [shownDays.join() === X.BEAT_DAYS.join(), `day editions shown: ${shownDays.join()} (want ${X.BEAT_DAYS.join()})`];
       const saved = JSON.parse(localStorage.getItem('topicPrefs:v1') || 'null');
@@ -1564,8 +1493,8 @@ async function runCase(browser, ctxOpts, state, fault = null) {
 // ------------------------------------------------------------------ signed in: the first roamed read set (C8)
 // All's pick is taken at load from the local read set; the FIRST roamed set takes it once more,
 // only if the reader has not interacted with the page since load (owner ruling 2026-09-25). One
-// context per case and a fresh page per scenario, each seeded with the default front and its
-// Desk's view read and a session. The n-th GET /readstate waits until the page calls
+// context per case and a fresh page per scenario, each seeded with the default front
+// read and a session. The n-th GET /readstate waits until the page calls
 // __release(n). A scenario that must start scrolled to an element reloads the page and puts it
 // there at load: after a reload the page counts scrolls as the reader's only from two frames after
 // load (the browser restores a position by then), so that one is not the reader's.
@@ -1642,7 +1571,7 @@ async function runSync(browser, ctxOpts, fault = null) {
     const { page, i } = await open((k) => ({ ...st(FR.REMOTE1, 1), ...(k ? st(FR.REMOTE2, 1) : {}) }));
     Object.assign(A, await page.evaluate(async ({ F, i }) => {
       const L = window.__L, g0 = L.front(), out = {};
-      const ok1 = await L.roam(i, F.REMOTE1), g1 = L.front(), o1 = L.once(F.boardIds, F.FRONT, F.DESK);
+      const ok1 = await L.roam(i, F.REMOTE1), g1 = L.front(), o1 = L.once(F.boardIds, F.FRONT);
       out.allSyncOnce = [L.same(g0, F.ALL0) && ok1 && L.same(g1, F.ALL_SYNC) && o1[0], `no input since load; at load ${L.show(g0, F.ALL0)}; roamed ${F.REMOTE1} read: ${L.show(g1, F.ALL_SYNC)}; ${o1[1]}`];
       (await import('/claude-routines/assets/js/session.js')).pullRemote();   // a second pull (the import map stamps it)
       const ok2 = await L.roam(i + 1, F.REMOTE2), g2 = L.front();
@@ -1758,7 +1687,7 @@ async function runSync(browser, ctxOpts, fault = null) {
     const { page, i } = await open(() => st(FR.PAD0, 0), { url: `${BASE}?verify-seed=partial` });
     A.allPartialRoam = await page.evaluate(async ({ F, i }) => {
       const L = window.__L, g0 = L.front();
-      const ok = await L.roam(i, F.PAD0), g = L.front(), o = L.once(F.boardIds, F.FRONT, F.DESK);
+      const ok = await L.roam(i, F.PAD0), g = L.front(), o = L.once(F.boardIds, F.FRONT);
       return [L.same(g0, F.ALL_P) && ok && L.same(g, F.ALL_PR) && o[0],
         `at load ${L.show(g0, F.ALL_P)}; roamed ${F.PAD0} unread: ${L.show(g, F.ALL_PR)}; ${o[1]}`];
     }, { F, i });
@@ -1794,9 +1723,9 @@ async function runNoJs(browser, ctxOpts, fault = null) {
   await p.goto(BASE);
   const r = await p.evaluate((want) => {
     const vis = (e) => { if (!e || (e.closest && e.closest('.vh'))) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-    const hiddenText = [...document.querySelectorAll('.page :is(.fold, .why, .sum, .ed__body, .ed__disc, .hl, .deck, .ptag, .srcs, .flag, .srcn, .kick, .day__n)')].filter((e) => !vis(e) && e.textContent.trim()).length;
+    const hiddenText = [...document.querySelectorAll('.page :is(.fold, .why, .sum, .hl, .deck, .ptag, .srcs, .flag, .srcn, .kick, .day__n)')].filter((e) => !vis(e) && e.textContent.trim()).length;
     // Discuss works without script: the template's own href is claude.ai/new?q= with a short
-    // prompt (a story's headline and primary source; an editorial's title; a day's headlines)
+    // prompt (a story's headline and primary source; a day's headlines)
     const norm = (v) => String(v || '').replace(/\s+/g, ' ').trim();
     const dBad = []; let dN = 0;
     for (const a of document.querySelectorAll('.page a.discuss')) {
@@ -1806,7 +1735,7 @@ async function runNoJs(browser, ctxOpts, fault = null) {
       if (!u || u.origin !== 'https://claude.ai' || u.pathname !== '/new' || !u.searchParams.has('q') || a.getAttribute('href').includes('+')) { dBad.push(`${who}: bad Discuss href`); continue; }
       const p = norm(u.searchParams.get('q')); dN++;
       const need = kind === 'story' ? [want.stories[a.closest('[data-story]').dataset.story].headline, want.stories[a.closest('[data-story]').dataset.story].url]
-        : kind === 'editorial' ? [want.eds[a.closest('[data-story]').dataset.story]] : kind === 'day' ? want.days[a.closest('section.day').dataset.date] : [null];
+        : kind === 'day' ? want.days[a.closest('section.day').dataset.date] : [null];
       const m = need.filter((x) => !x || !p.includes(x));
       if (m.length) dBad.push(`${who}: no-script prompt lacks ${m[0] ? `"${m[0].slice(0, 30)}"` : 'a known kind'}`);
     }
@@ -1819,12 +1748,11 @@ async function runNoJs(browser, ctxOpts, fault = null) {
     const dayLinks = [...document.querySelectorAll('.mast__days .daylist a')].filter(vis).length;
     // the builder's front as it is, whatever the refill would do: no reserve copy shows, and a
     // builder-front story shows once (its day row stays in its template)
-    const front = [...document.querySelectorAll('.front .fc')].filter(vis).map((c) => c.dataset.story).join() === want.front.join()
-      && (([...document.querySelectorAll('.front .desk .ed')].find(vis) || {}).id || null) === want.desk;
+    const front = [...document.querySelectorAll('.front .fc')].filter(vis).map((c) => c.dataset.story).join() === want.front.join();
     const twice = want.front.filter((s) => document.querySelectorAll(`main [data-story="${s}"]`).length !== 1).length;
     return { hiddenText, controls, hiwLink, key, dayLinks, front, twice, discuss, discussOk: dBad.length === 0 && dN > 0, scroll: document.documentElement.scrollWidth - innerWidth, js: document.documentElement.className };
-  }, { front: EXPECT_FRONT, desk: EXPECT_DESK, stories: Object.fromEntries(Object.entries(STORY_X).map(([k, v]) => [k, { headline: v.headline, url: v.url }])),
-    eds: Object.fromEntries(Object.entries(ED_X).map(([k, v]) => [k, v.title])), days: Object.fromEntries(Object.entries(DAY_X).map(([k, v]) => [k, v.map((x) => x.headline)])) });
+  }, { front: EXPECT_FRONT, stories: Object.fromEntries(Object.entries(STORY_X).map(([k, v]) => [k, { headline: v.headline, url: v.url }])),
+    days: Object.fromEntries(Object.entries(DAY_X).map(([k, v]) => [k, v.map((x) => x.headline)])) });
   await p.goto(BASE + '#hiw');
   r.hiw = await p.evaluate(() => { const d = document.getElementById('hiw'), b = d.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.top < innerHeight && b.bottom > 0 && [...d.querySelectorAll('button')].every((x) => !x.getBoundingClientRect().width); });
   await ctx.close();
@@ -1836,11 +1764,12 @@ async function runNoJs(browser, ctxOpts, fault = null) {
 async function runContract(browser, ctxOpts, fault = null) {
   const A = {};
   const picks = {                                     // the old capture's choices, re-made on today's board
-    read: [sidOf(stories[0]), sidOf(stories[5]), sidOf(eds[0])],
+    read: [sidOf(stories[0]), sidOf(stories[5])],
     topic: stories[0].topics[0],
     vote: sidOf(stories[8]),
   };
-  const sameIds = picks.read.join() === OLD.picked.read.join() && picks.vote === OLD.picked.vote.story;
+  const story = (k) => !k.startsWith('ed-');         // the old page's editorial ticks: the page has none now
+  const sameIds = picks.read.join() === OLD.picked.read.filter(story).join() && picks.vote === OLD.picked.vote.story;
   // 1) an old-page snapshot restores: legacy shapes (no rs, no at, an ed- id in syncState)
   {
     const ctx = await browser.newContext(ctxOpts);
@@ -1872,7 +1801,7 @@ async function runContract(browser, ctxOpts, fault = null) {
       siteKey: localStorage.getItem('siteKey'),
     }), Object.keys(snapshot));
     const gets = rec.fb.filter((x) => x.method === 'GET').map((x) => x.path).sort().join();
-    A.snapshotRead = [r.read.length >= 3 && r.read.every(([, v]) => v), `${r.read.filter(([, v]) => v).length} of ${r.read.length} snapshot ids on the page paint read`];
+    A.snapshotRead = [r.read.length >= 2 && r.read.every(([, v]) => v), `${r.read.filter(([, v]) => v).length} of ${r.read.length} snapshot ids on the page paint read`];
     A.legacyShapes = [r.nChips >= 1 && r.chip === Array(r.nChips).fill('true').join() && r.rs === '' && /Synced · tester/.test(r.syncBtn) && gets === '/prefs,/readstate' && r.siteKey === null,
       `topicPrefs without rs -> politics pressed on ${r.nChips} copies [${r.chip}], rs "${r.rs}"; session without at -> "${r.syncBtn}", GETs ${gets}; siteKey removed ${r.siteKey === null}`];
     A.pruneEd = [!r.sync.some((k) => k.startsWith('ed-')) && r.sync.length > 0, `syncState:v1 after load: ${r.sync.length} ids, ed- ids ${r.sync.filter((k) => k.startsWith('ed-')).length}`];
@@ -1939,9 +1868,9 @@ async function runContract(browser, ctxOpts, fault = null) {
     }
     A.requests = [bad.length === 0, bad.join('; ') || `${newReq.length} Worker calls: same routes, auth, key order and ${sameIds ? 'values' : 'shapes'} as the old page (ed- ids no longer sent)`];
     const sbad = [];
-    const oldS = OLD.storage;
-    if (shape(Object.values(storage['homeRead:v1'])) !== shape(Object.values(oldS['homeRead:v1']))) sbad.push('homeRead:v1 values');
-    if (sameIds && Object.keys(storage['homeRead:v1']).sort().join() !== Object.keys(oldS['homeRead:v1']).sort().join()) sbad.push('homeRead:v1 ids');
+    const oldS = OLD.storage, oldRead = Object.fromEntries(Object.entries(oldS['homeRead:v1']).filter(([k]) => story(k)));
+    if (shape(Object.values(storage['homeRead:v1'])) !== shape(Object.values(oldRead))) sbad.push('homeRead:v1 values');
+    if (sameIds && Object.keys(storage['homeRead:v1']).sort().join() !== Object.keys(oldRead).sort().join()) sbad.push('homeRead:v1 ids');
     if (Object.keys(storage['syncState:v1']).length !== Object.keys(oldS['syncState:v1']).filter((k) => !k.startsWith('ed-')).length) sbad.push('syncState:v1 ids');
     if (Object.values(storage['syncState:v1']).some((v) => shape(v) !== '{ts:number,v:number}')) sbad.push('syncState:v1 values');
     if (Object.keys(storage['topicPrefs:v1']).join() !== 'topics,rs,ts' || storage['topicPrefs:v1'].rs !== oldS['topicPrefs:v1'].rs
@@ -1953,8 +1882,7 @@ async function runContract(browser, ctxOpts, fault = null) {
 }
 
 // ------------------------------------------------------------------ two tabs of the homepage
-// Tab A ticks the desk's editorial and a story; tab B, loaded before those ticks, then ticks another
-// story. All three marks must survive in homeRead:v1 and paint in both tabs (review F4).
+// Tab A ticks two stories; tab B, loaded before those ticks, then ticks another. All three marks must survive in homeRead:v1 and paint in both tabs (review F4).
 async function runTwoTabs(browser, ctxOpts, fault = null) {
   const ctx = await browser.newContext(ctxOpts);
   const rec = { fb: [], og: 0, ext: [], errors: [] };
@@ -1963,16 +1891,16 @@ async function runTwoTabs(browser, ctxOpts, fault = null) {
   const a = await ctx.newPage(), b = await ctx.newPage();
   watchRequests(a, rec); watchRequests(b, rec);
   await a.goto(BASE); await b.goto(BASE);
-  const ids = { ed: EXPECT_DESK, x: sidOf(stories[1]), y: sidOf(stories[2]) };
-  await a.evaluate((ids) => { for (const id of [ids.ed, ids.x].filter(Boolean)) document.querySelector(`[data-story="${id}"] .readbtn`).click(); }, ids);
+  const ids = { w: sidOf(stories[0]), x: sidOf(stories[1]), y: sidOf(stories[2]) };
+  await a.evaluate((ids) => { for (const id of [ids.w, ids.x]) document.querySelector(`[data-story="${id}"] .readbtn`).click(); }, ids);
   await b.waitForTimeout(250);
   await b.evaluate((ids) => document.querySelector(`[data-story="${ids.y}"] .readbtn`).click(), ids);
   await a.waitForTimeout(250);
   const stored = await a.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('homeRead:v1') || '{}')));
   const painted = async (pg, list) => pg.evaluate((list) => list.filter(Boolean).every((id) => document.querySelector(`[data-story="${id}"]`).classList.contains('is-read')), list);
-  const inB = await painted(b, [ids.ed, ids.x]), inA = await painted(a, [ids.y]);
+  const inB = await painted(b, [ids.w, ids.x]), inA = await painted(a, [ids.y]);
   await ctx.close();
-  const want = [ids.ed, ids.x, ids.y].filter(Boolean);
+  const want = [ids.w, ids.x, ids.y];
   const kept = want.filter((id) => stored.includes(id));
   return [kept.length === want.length && inB && inA && rec.ext.length === 0,
     `homeRead:v1 keeps ${kept.length} of ${want.length} marks from two tabs; tab B paints tab A's marks ${inB}, tab A paints tab B's ${inA}`];
@@ -2120,8 +2048,8 @@ async function sweep(browser, label, opts) {
 }
 const c = await chromium.launch();
 const wk = await webkit.launch();
-log(`suite: ${BASE} <- ${SITE}; board ${board.length} items, ${dates.length} days, front [${EXPECT_FRONT.join(' ')}] desk ${EXPECT_DESK}; beat ${BEAT}; caps ${JSON.stringify(CAP)}`);
-log(`refill: reserve ${RESERVE.length} (${RESERVE.join(' ')}), desk reserve ${DESK_RESERVE.join(' ')}; front-read [${REFILL0.cards.join(' ')}] desk ${REFILL0.desk}; beat ${REFILL_BEAT}; lead rule [${FR.R2 ? FR.R2.cards.join(' ') : '-'}]${Object.keys(SYNTH_IMP).length ? ' (made up: data-imp ' + JSON.stringify(SYNTH_IMP) + ')' : ''}; focus kept in ${FOCUS_L}; ${Object.keys(EVT).length} event labels${SYNTH ? '; SYNTH=1' : ''}`);
+log(`suite: ${BASE} <- ${SITE}; board ${board.length} items, ${dates.length} days, front [${EXPECT_FRONT.join(' ')}]; reads ${READ_EDITION}; beat ${BEAT}; caps ${JSON.stringify(CAP)}`);
+log(`refill: reserve ${RESERVE.length} (${RESERVE.join(' ')}); front-read [${REFILL0.cards.join(' ')}]; beat ${REFILL_BEAT}; lead rule [${FR.R2 ? FR.R2.cards.join(' ') : '-'}]${Object.keys(SYNTH_IMP).length ? ' (made up: data-imp ' + JSON.stringify(SYNTH_IMP) + ')' : ''}; focus kept in ${FOCUS_L}; ${Object.keys(EVT).length} event labels${SYNTH ? '; SYNTH=1' : ''}`);
 for (const scheme of ['light', 'dark']) {
   for (const w of WIDTHS) await sweep(c, `chromium ${w} ${scheme}`, { viewport: { width: w, height: 900 }, colorScheme: scheme });
   await sweep(wk, `webkit iPhone15 ${scheme}`, { ...devices['iPhone 15'], colorScheme: scheme });
@@ -2186,14 +2114,14 @@ if (process.env.FAULTS !== '0') {
     // the round-2 defect: an open rest card beside folded ones, which stretch to its height
     { key: 'gap', state: 'expanded', css: '.fcards--rest{align-items:stretch!important}.js .fcards--rest > .fc:not(.is-folded){flex-basis:30%!important}' },
     { key: 'fullRow', state: 'expanded', css: '.js .fcards--rest > .fc:not(.is-folded){flex-basis:30%!important}' },
-    // the Desk's view (or the lead) stretched to the other cell's height (F10)
-    { key: 'gapDesk', state: 'expanded', css: '.front__grid{align-items:stretch!important}' },
-    { key: 'gapLead', state: 'expanded', css: '.front__grid{align-items:stretch!important}' },
+    // the open lead with a hole under its text (F10)
+    { key: 'gapLead', state: 'expanded', css: '.js .fcards--top > .fc:not(.is-folded){padding-block-end:300px!important}' },
     { key: 'hlSize', state: 'expanded', css: '.js .fcards--rest .fc.is-open .hl{font-size:48px!important}' },
     { key: 'fold', state: 'expanded', css: '.js .is-open .fold{display:none!important}' },
     { key: 'openCard', state: 'expanded', css: '.js .fc:not(.is-folded) > article{display:flex!important}' },
+    { key: 'closedLead', state: 'expanded', css: '.js .fc.is-folded > article{display:flex!important}' },
+    { key: 'closedLead', state: 'expanded', css: '.fcards--top .fc.is-folded > article{display:grid!important;grid-template-columns:minmax(0,7fr) minmax(0,5fr)!important;grid-template-areas:"kick kick" "hl hl" "deck deck" "photo text" "line line"!important}' },
     { key: 'counts', state: 'beat', css: '[data-story][hidden]{display:flex!important}' },
-    { key: 'beatEd', state: 'beat', css: `#${BEAT_ED ? sidOf(BEAT_ED) : 'x'}{display:none!important}` },
     { key: 'beatMark', state: 'beat', css: '.chip[aria-pressed="true"]::before{content:none!important}' },
     { key: 'emptyFirst', state: 'empty', css: '#empty{display:none!important}' },
     { key: 'overflow', state: 'default', css: '.day__cov{white-space:nowrap}.day__cov::after{content:"";display:inline-block;inline-size:600px}', w: 360 },
@@ -2201,21 +2129,21 @@ if (process.env.FAULTS !== '0') {
     { key: 'measure', state: 'default', css: '.row__in{grid-template-columns:14px minmax(0,1fr)!important;grid-template-areas:"g head" "g body" "g why" "g foot"!important}.row .why,.row .sum{max-inline-size:none!important}' },
     { key: 'measure', state: 'default', css: '.row .why,.row .sum{max-inline-size:none!important}', w: 768 },
     { key: 'rowBeside', state: 'default', css: '.js .row:not(.is-folded) > .row__in{grid-template-columns:14px minmax(0,1fr)!important;grid-template-areas:"g head" "g body" "g why" "g foot"!important}' },
-    { key: 'frontMeasure', state: 'default', css: '.why,.sum,.ed__body,.fold,.fc__text{max-inline-size:none!important}' },
+    { key: 'frontMeasure', state: 'default', css: '.why,.sum,.fold,.fc__text{max-inline-size:none!important}' },
     { key: 'whyAfterBody', state: 'default', css: '.fc__text{display:flex;flex-direction:column-reverse}' },
     { key: 'focus', state: 'default', css: '.seg{overflow:hidden}' },
     { key: 'focus', state: 'default', css: '.bar__strip:has(:focus-visible){mask-image:linear-gradient(90deg,#000 88%,transparent)}', w: 768 },
     { key: 'focus', state: 'default', init: dcl(() => document.querySelectorAll('.bar button, .mast a, .mast summary').forEach((e) => e.setAttribute('tabindex', '-1'))) },
     { key: 'focusMain', state: 'default', css: 'html{scroll-padding-block-end:0!important}', w: 390 },
-    { key: 'links', state: 'unread-edition', css: 'main a.jump[hidden],.day__links[hidden]{display:inline-flex!important}' },
+    { key: 'links', state: 'unread-edition', js: { file: 'board.js', from: "a.hidden = !t || !!t.closest('[hidden]');", to: '' }, init: dcl(() => { document.querySelector('.mast__days').open = true; }) },
     { key: 'dayMeta', state: 'beat', css: '.day__cov .ptag[hidden]{display:inline-flex!important}' },
-    { key: 'disc', state: 'unread-edition', css: '.is-read .ed__disc{opacity:.58}' },
     { key: 'readContrast', state: 'unread-edition', css: '.is-read .why{opacity:.58}' },
     { key: 'multiBeat', state: 'multi-beat', css: 'section.day .row[hidden]{display:block!important}' },
     { key: 'headings', state: 'default', init: dcl(() => document.querySelector('.day__h').insertAdjacentHTML('afterend', '<h1>extra</h1>')) },
     { key: 'external', state: 'default', init: dcl(() => { const i = new Image(); i.src = 'https://cdn.jsdelivr.net/npm/x.png'; }) },
     { key: 'fresh', state: 'stale', css: '.notice{display:none!important}' },
-    { key: 'edRead', state: 'unread-edition', js: { file: 'read.js', from: 'return mine.length > 0 && mine.every(', to: 'return mine.length > 0 && mine.some(' } },
+    { key: 'noEditorial', state: 'default', init: dcl(() => document.querySelector('main .row').insertAdjacentHTML('beforebegin', '<li><p>AI editorial</p></li>')) },
+    { key: 'syncIds', state: 'unread-edition', js: { file: 'read.js', from: 'noteLocalRead(id, v);', to: '' } },
     { key: 'og', state: 'default', js: { file: 'og.js', from: "img.referrerPolicy = 'no-referrer';", to: '' } },
     { key: 'og', state: 'default', js: { file: 'og.js', from: 'if (!src) { slot.hidden = true; return; }', to: 'if (!src) return;' } },
     { key: 'og', state: 'default', css: '.fc > article{display:flex;flex-direction:column}.fc > article > .photo{order:-1}' },
@@ -2232,23 +2160,21 @@ if (process.env.FAULTS !== '0') {
       const el = document.querySelector('main [data-story="${sidOf(IN_PERIOD)}"]'), old = el.querySelector('.evt'); if (old) old.remove();
       el.querySelector('.kick').insertAdjacentHTML('beforeend', '<span class="evt"><time datetime="${IN_PERIOD.event_date >= PSTART[sidOf(IN_PERIOD)] ? IN_PERIOD.event_date : IN_PERIOD.date}">Happened</time></span>'); })` },
     { key: 'eventLabelShown', state: 'default', init: dcl(() => { const e = document.querySelector('main .evt'); if (e) e.remove(); }) },
-    // focus through a recompose (C14), the desk-only line, the day link
+    // focus through a recompose (C14)
     ...['refillFocusSame', 'refillFocusAround', 'refillFocusTyping', 'refillFocusAll'].map((key) => ({ key, state: 'front-read',
       js: { file: 'front.js', from: 'function reconcile(box, want) {\n  if (!box) return;', to: 'function reconcile(box, want) {\n  if (box) box.replaceChildren(...want);\n  return;' } })),
     { key: 'refillFocusMove', state: 'front-read', js: { file: 'board.js', from: 'if (had && had !== document.body && document.activeElement !== had && visible(had)) {', to: 'if (false) {' } },
-    { key: 'frontLineDesk', state: 'front-read', js: { file: 'board.js', from: 'frontN.hidden = !cards.length && (!!rs || active.size > 0);', to: 'frontN.hidden = false;' } },
     { key: 'refillBeat', state: 'front-read', js: { file: 'front.js', from: 'if (el && !isRead(el) && beatOk(el, active)) out.push(el);', to: 'if (el && !isRead(el)) out.push(el);' } },
-    { key: 'refillDayLink', state: 'front-read', js: { file: 'front.js', from: 'pointDayLinks(ed.dataset.story);', to: 'pointDayLinks(deskDefault.dataset.story);' } },
     { key: 'copiesShown', state: 'front-read', css: '.fcards .fc .line .readbtn{display:none!important}' },
     { key: 'refillEmpty', state: 'front-read', js: { file: 'board.js', from: 'if (upEl) { upEl.hidden = !up;', to: 'if (upEl) { upEl.hidden = false;' } },
     // All's front is composed at load (C7); within a session reading only dims (C6)
-    { key: 'allLoad', state: 'front-read', js: { file: 'front.js', from: 'if (!cards.length) return { cards: defaults, desk: deskPick(new Set()) };', to: 'return { cards: defaults, desk: deskDefault };' } },
+    { key: 'allLoad', state: 'front-read', js: { file: 'front.js', from: 'if (!cards.length) return defaults;', to: 'return defaults;' } },
     { key: 'allTickDims', state: 'front-read', js: [
-      { file: 'front.js', from: "mode === 'all' ? all.cards : defaults", to: "mode === 'all' ? pick(new Set()) : defaults" },
+      { file: 'front.js', from: "mode === 'all' ? all : defaults", to: "mode === 'all' ? pick(new Set()) : defaults" },
       { file: 'board.js', from: '        if (rs) {\n          apply();', to: '        if (true) {\n          apply();' }] },
-    { key: 'allAllRead', state: 'all-read', js: { file: 'front.js', from: 'if (!cards.length) return { cards: defaults, desk: deskPick(new Set()) };', to: 'if (!cards.length) return { cards, desk: deskPick(new Set()) };' } },
-    { key: 'allReadView', state: 'front-read', js: { file: 'front.js', from: "const cards = mode === 'unread' ? pick(active) : mode === 'all' ? all.cards : defaults;", to: "const cards = mode === 'unread' ? pick(active) : all.cards;" } },
-    { key: 'refillAll', state: 'front-read', js: { file: 'front.js', from: "mode === 'all' ? all.cards : defaults", to: "mode === 'all' ? pick(new Set()) : defaults" } },
+    { key: 'allAllRead', state: 'all-read', js: { file: 'front.js', from: 'if (!cards.length) return defaults;', to: 'if (!cards.length) return cards;' } },
+    { key: 'allReadView', state: 'front-read', js: { file: 'front.js', from: "const cards = mode === 'unread' ? pick(active) : mode === 'all' ? all : defaults;", to: "const cards = mode === 'unread' ? pick(active) : all;" } },
+    { key: 'refillAll', state: 'front-read', js: { file: 'front.js', from: "mode === 'all' ? all : defaults", to: "mode === 'all' ? pick(new Set()) : defaults" } },
     // C9: a builder-front story All leaves off never gets its row back
     { key: 'allOnce', state: 'front-read', js: { file: 'front.js', from: '} else if (t.nextElementSibling !== row) t.after(row);', to: '}' } },
     { key: 'allOnce', state: 'all-partial', js: { file: 'front.js', from: '} else if (t.nextElementSibling !== row) t.after(row);', to: '}' } },
@@ -2268,10 +2194,8 @@ if (process.env.FAULTS !== '0') {
     { key: 'allSyncAnchor', state: 'all-sync', js: { file: 'board.js', from: 'anchored(topItem(rs ? undefined : gone), ', to: 'anchored(topItem(), ' } },
     { key: 'allPartial', state: 'all-partial', js: { file: 'front.js', from: 'if (el && isRead(el) && !cards.includes(el)) cards.push(el);', to: '' } },
     { key: 'allPartialLead', state: 'all-partial', js: { file: 'front.js', from: 'if (el && isRead(el) && !cards.includes(el)) cards.push(el);', to: 'if (el && isRead(el) && !cards.includes(el)) cards.unshift(el);' } },
-    { key: 'allPartialRoam', state: 'all-sync', js: { file: 'front.js', from: 'function retake() { const next = take(),', to: 'function retake() { const next = { cards: pick(new Set()), desk: deskPick(new Set()) },' } },
+    { key: 'allPartialRoam', state: 'all-sync', js: { file: 'front.js', from: 'function retake() { const next = take(),', to: 'function retake() { const next = pick(new Set()),' } },
     { key: 'allSyncHash', state: 'all-sync', js: { file: 'board.js', from: 'let roamedOnce = false, touched = !!location.hash, mark = null;', to: 'let roamedOnce = false, touched = false, mark = null;' } },
-    { key: 'deskDate', state: 'front-read', css: '.ed--desk .kick .fday{display:none}' },
-    { key: 'deskDate', state: 'default', css: '.ed--desk .kick .fday{display:none}' },
     // every outlet listed, the desk's flags, Discuss built from the page (C16)
     { key: 'sources', state: 'default', css: '.srcs{display:none!important}' },
     { key: 'sources', state: 'default', init: dcl(() => { const li = document.querySelector('main .srcs li'); if (li) li.remove(); }) },
@@ -2286,7 +2210,7 @@ if (process.env.FAULTS !== '0') {
     // uses, no cropping, one kicker, the key, How this works, the chrome at each width, the
     // phone sheets, the day jump, no pointer rows
     { key: 'bootFolded', state: 'default', init: dcl(() => { const c = document.querySelector('main .fc'); c.classList.remove('is-folded'); c.classList.add('is-open'); }) },
-    { key: 'anatomy', state: 'default', init: dcl(() => document.querySelector('main .ed .kick').insertAdjacentHTML('afterbegin', '<span class="tier" data-imp="3"><i class="tg tg--lead" aria-hidden="true"></i></span>')) },
+    { key: 'anatomy', state: 'default', init: dcl(() => document.querySelector('main .fc .tier').remove()) },
     { key: 'anatomy', state: 'default', css: '.js .is-folded .fold{display:block!important}' },
     { key: 'glyphs', state: 'default', init: dcl(() => { const g = document.querySelector('main [data-imp="2"] .tg, main [data-imp="1"] .tg'); g.className = 'tg tg--lead'; }) },
     { key: 'labelFloor', state: 'default', css: '.kick{font-size:10px}' },
@@ -2393,20 +2317,17 @@ if (process.env.SHOTS !== '0') {
     ['admin-1024', c, { viewport: { width: 1024, height: 900 } }, 'admin/'],
     ['404-390', c, { viewport: { width: 390, height: 844 } }, '404.html'],
   ];
-  // the refilled front under Unread (the default front and its Desk's view read), a "Happened"
-  // label at the narrowest width, and All at load with an older editorial promoted
+  // the refilled front under Unread (the default front read) and a "Happened"
+  // label at the narrowest width
   const extra = [['front-read-unread-1440', c, { viewport: { width: 1440, height: 900 } }, 'front-read'],
     ['front-read-unread-iphone15', wk, { ...devices['iPhone 15'] }, 'front-read'],
-    ['event-label-360', c, { viewport: { width: 360, height: 800 } }, 'event'],
-    ['desk-promoted-390', c, { viewport: { width: 390, height: 844 } }, 'desk'],
-    ['desk-promoted-1280', c, { viewport: { width: 1280, height: 900 } }, 'desk']];
+    ['event-label-360', c, { viewport: { width: 360, height: 800 } }, 'event']];
   for (const [name, b, opts, kind] of extra) {
     const ctx = await b.newContext(opts); const rec = { fb: [], og: 0, ext: [], errors: [] }; await stub(ctx, rec);
     const p = await ctx.newPage();
     await p.addInitScript((ids) => localStorage.setItem('homeRead:v1', JSON.stringify(Object.fromEntries(ids.map((id) => [id, Date.now()])))), S0);
     await p.goto(BASE); await p.evaluate(() => document.fonts.ready);
     await p.evaluate((kind) => {
-      if (kind === 'desk') { const d = document.querySelector('.front .desk'); d.scrollIntoView({ block: innerWidth < 700 ? 'start' : 'center' }); return; }
       document.querySelector('.seg button[data-rs="unread"]').click();
       const e = kind === 'event' && [...document.querySelectorAll('.front .fc .evt, main .evt')].find((x) => x.getBoundingClientRect().width > 0);
       if (e) e.closest('[data-story]').scrollIntoView({ block: 'center' }); else document.querySelector('.front').scrollIntoView();

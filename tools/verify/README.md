@@ -59,7 +59,7 @@ contract clause each one serves):
   from one module; every label is at least 12px on a 16px root; every tappable thing is at least
   44px tall on phones and 32px from 700px, the ✓ and the votes square; red only on the source
   domain, "Just in" and the lead glyph; no clamp, ellipsis or hidden overflow on text; one kicker
-  per item; the Desk's view prints its edition's day
+  per item; nothing on the page is an editorial or names one (removed 2026-12-29)
 - the chrome by width: on phones a bottom bar (read state, Beats, Days, Sync) under 64px tall
   that respects `env(safe-area-inset-bottom)`, with Beats and Days opening bottom sheets that
   close on Esc, on a day link and on Done; from 700px a top bar with the beat strip and the day
@@ -73,12 +73,14 @@ contract clause each one serves):
   a photo never sits above a headline. A front whose stories are all arXiv/doi links has no image
   slot, so for these checks the suite serves the day's homepage with slots injected where the
   template puts them (always ≥ 2, one on the first openable card of the rest band)
+- the closed lead at 760px or more has its "Why it matters" beside its photo; without one the photo keeps
+  its own width
 - a fold opens below the head the reader read, and the head stays still; Less with the head
-  scrolled past brings the head back under the chrome; opening the Desk's view, the lead or a
+  scrolled past brings the head back under the chrome; opening the lead or a
   rest card never leaves a void (measured between the content's own line boxes, inside every grid
   track as well as every card) and never resizes a headline; every More tells the truth
 - under Unread the front refills: the first four unread reserve entries in order, lead slot to the
-  first importance-3 one, the next unread editorial as the Desk's view; a promoted story's day row
+  first importance-3 one; a promoted story's day row
   hides and its day header counts it ("n on the front", a link to the front); a tick, a beat and
   another tab's write recompose it; with the whole reserve read the front hides and no day lends
   anything; back under All the builder's front returns dimmed and nothing on the page has moved
@@ -86,12 +88,10 @@ contract clause each one serves):
   stays, another tab's write while the reader types in a reason box (the caret kept), an apply
   under All, and a card moved to the lead slot. A card that stays is never taken out of the
   document (a mutation observer watches)
-- a promoted editorial's day link reaches its day's edition, and with only the Desk's view on the
-  front the story-count line is hidden
 - All's front (owner decision 2026-09-25) is the Unread pick from the read set the page opened
   with; a tick under All only dims (nothing moves); Read is the builder's front; Unread→All shows
-  the load-time front; with everything read All is the builder's front, dimmed; every story and
-  editorial shows exactly once, a builder-front story off the front as its real row at its rank,
+  the load-time front; with everything read All is the builder's front, dimmed; every story
+  shows exactly once, a builder-front story off the front as its real row at its rank,
   and day headers count the front as composed; a partly-read All (the all-partial state) is
   filled to four with read stories in reserve order after the unread ones, dimmed, the lead
   unread, and a first roam retakes it by the same rule
@@ -103,17 +103,18 @@ contract clause each one serves):
   back) is not interaction: the roam still retakes. A reload that puts the promoted row on top is
   the browser's scroll: the roam retakes All and what was below that row stays within 2px
 - honest counts: each chip shows what pressing it shows, on every copy of the chip (rail, bar,
-  sheet); a pressed chip carries a check mark; the editorial read rule and its un-tick override
+  sheet); a pressed chip carries a check mark; ticking one edition's stories takes Unread down by one
+  each and, under Unread, closes its day when it was the day's only edition
 - in-page links have visible targets; focus rings are whole, including under the phone bar; every
   visible masthead, bar and rail control is reached by Tab
-- read text contrast is ≥ 4.5:1, and the AI disclosure is never dimmed
+- read text contrast is ≥ 4.5:1
 - the "New edition" bar appears on resume, including for a tab opened in the background, and
   never for an unchanged edition; two open tabs keep each other's read marks
 - multi-source stories: on every copy of a story the kicker names the primary outlet; the fold
   lists every outlet with its label in the builder's order, each opening in a new tab; the kicker
   reads "N sources" exactly when N > 1; the desk's flags ("Preprint", "Single source", ...) are
   the builder's labels in its order on every copy, in the kicker
-- Discuss: one plain link per story, editorial and day to `https://claude.ai/new?q=`, inside the
+- Discuss: one plain link per story and day to `https://claude.ai/new?q=`, inside the
   fold after the sources (the day's in its header), its prompt built at load from the page;
   spaces travel as `%20`, never `+`; a Discuss click reads the story as opening its article does,
   and its ✓ un-reads it; a reserve copy promoted under Unread carries the full prompt too
@@ -135,11 +136,11 @@ against the old page:
 - an old snapshot (legacy shapes: no `rs`, no `at`, `ed-` ids in `syncState`) paints the same
   cards as read
 - the same interactions write the same storage shapes and send the same Worker bodies, minus the
-  `ed-` ids that the Worker never accepted
+  old page's editorial ticks (`ed-` ids)
 
 **Fault injection:** the suite ends with a self-test that breaks the CSS (a rule injected, or
 one sheet served with a rule rewritten), the markup, a request, storage, or one line of a JS
-module (served mutated through `route()`: the editorial rule's `every` turned into `some`,
+module (served mutated through `route()`:
 discuss.js without its source lines, board.js hearing touches only inside the front, anchor.js
 not counting the page's own scrolls, fold.js anchoring on the button, front.js keeping a promoted
 story's row, a feed served with an item dropped, two swapped or a source link removed) on purpose.

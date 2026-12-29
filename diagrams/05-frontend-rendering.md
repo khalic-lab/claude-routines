@@ -7,7 +7,7 @@ places anything: filtering only toggles `hidden`, and DOM order is visual order.
 ```mermaid
 flowchart TD
   subgraph build["tools/build_stories_feed.py (every writer fire)"]
-    B1["_posts/*.md + index/stories → board<br/>(date, tier, position; editorials close their day)"]
+    B1["_posts/*.md + index/stories → board<br/>(date, tier, position)"]
     B2["build_views: edition + period per item<br/>days · front · beats · build_stamp"]
     B1 --> B2
   end
@@ -15,7 +15,7 @@ flowchart TD
   HF --> L
 
   subgraph jekyll["Jekyll (GitHub Pages, no theme)"]
-    L["_layouts/home.html → default.html<br/>front · one section per day · editorials"]
+    L["_layouts/home.html → default.html<br/>front · one section per day"]
     H["_includes/head.html<br/>title · seo · feed_meta · stamped CSS · import map · .js gate"]
     T["_includes/tokens.html<br/>@layer order · light-dark() palette · Anton · window.__FB"]
     E["edition.json (build_stamp)"]
@@ -26,7 +26,7 @@ flowchart TD
   L --> JS
 
   subgraph JS["assets/js (ES modules)"]
-    M["main.js"] --> BO["board.js<br/>read state · edition read rule · filters · honest counts"]
+    M["main.js"] --> BO["board.js<br/>read state · filters · honest counts"]
     M --> SY["sync.js<br/>passkeys · /readstate (st- ids only)"]
     M --> PR["prefs.js<br/>topicPrefs:v1 ↔ /prefs"]
     M --> VO["votes.js → /submit"]
@@ -42,10 +42,10 @@ flowchart TD
 ```
 
 Notes:
-- Read ids ride on the item element (`data-story`: `sid | default: id`, or `ed-<stream>-<date>`);
-  `data-edition` (`<date>-<stream>`) is the `/submit` `brief` and the key of the editorial read rule.
-- Storage keys: `homeRead:v1`, `syncState:v1`, `topicPrefs:v1`, `syncSession:v1`, `homeUnread:v1`
-  (local only), sessionStorage `homeOg:v2:`.
+- Read ids ride on the item element (`data-story`: `sid | default: id`);
+  `data-edition` (`<date>-<stream>`) is the `/submit` `brief`.
+- Storage keys: `homeRead:v1`, `syncState:v1`, `topicPrefs:v1`, `syncSession:v1`,
+  sessionStorage `homeOg:v2:`.
 - Evaluator reviews, `/prompts/` and the 404 use `_layouts/single.html` + `assets/css/prose.css`;
   `/admin/` is self-owned and shares only `tokens.html`.
 

@@ -105,63 +105,10 @@ class PeriodViewTest(unittest.TestCase):
         self.assertEqual(bsf.period_view("2025-12-29", "2026-01-04")["label"], "29 Dec 2025–4 Jan")
 
 
-class EditorialHeadingTest(unittest.TestCase):
-    def ed(self, title="", paras=None, stream="weekend", date="2026-09-19"):
-        return {"title": title, "paras": paras if paras is not None else [], "stream": stream, "date": date}
-
-    def test_titled_editorial_prints_its_title_escaped(self):
-        html, lede, body = bsf.editorial_heading(self.ed("Precision & isolation", ["One.", "Two."]))
-        self.assertEqual((html, lede, body), ("Precision &amp; isolation", False, ["One.", "Two."]))
-
-    def test_titleless_promotes_the_whole_lede_and_strips_the_number(self):
-        paras = ["<strong>1. The week's real AI frontier was trust, not capability — and a long tail</strong> Rest of it.",
-                 "<strong>2. Second.</strong> More."]
-        html, lede, body = bsf.editorial_heading(self.ed(paras=paras))
-        self.assertTrue(lede)
-        self.assertEqual(html, "The week's real AI frontier was trust, not capability — and a long tail")
-        self.assertEqual(body, ["Rest of it.", "<strong>2. Second.</strong> More."])
-
-    def test_a_lede_that_is_the_whole_paragraph_leaves_no_empty_paragraph(self):
-        html, lede, body = bsf.editorial_heading(self.ed(paras=["<strong>Only a lede.</strong>", "Next."]))
-        self.assertEqual((html, body), ("Only a lede.", ["Next."]))
-
-    def test_a_decimal_lede_keeps_its_figure(self):
-        """Only a list number ("1. ", dot then space) is stripped; "3.5 million" is not "5 million"."""
-        html, _, body = bsf.editorial_heading(self.ed(paras=["<strong>3.5 million people moved.</strong> Rest."]))
-        self.assertEqual((html, body), ("3.5 million people moved.", ["Rest."]))
-        html, _, _ = bsf.editorial_heading(self.ed(paras=["<strong>2.6-million-year-old jaw found.</strong>"]))
-        self.assertEqual(html, "2.6-million-year-old jaw found.")
-
-    def test_a_decimal_lede_survives_the_whole_pipeline(self):
-        """Markdown in, heading out: _ed_title leaves an over-cap lede in the prose, _ed_paragraphs
-        renders it, editorial_heading promotes it -- the figure must arrive whole."""
-        lede = "3.5 million people moved this week, and this lede runs well past the ninety-character title cap"
-        self.assertGreater(len(lede), bsf.ED_TITLE_CAP)
-        title, lines = bsf._ed_title(["**%s.** Rest of it." % lede])
-        self.assertEqual(title, "")
-        html, promoted, body = bsf.editorial_heading(self.ed(paras=bsf._ed_paragraphs(lines)))
-        self.assertTrue(promoted)
-        self.assertEqual((html, body), (lede + ".", ["Rest of it."]))
-
-    def test_punctuation_just_outside_the_bold_goes_with_the_lede(self):
-        for mark in (".", ":"):
-            _, _, body = bsf.editorial_heading(self.ed(paras=["<strong>A long lede</strong>%s As agents move." % mark]))
-            self.assertEqual(body, ["As agents move."], mark)
-
-    def test_no_title_and_no_lede_names_the_desk_and_day(self):
-        html, lede, body = bsf.editorial_heading(self.ed(paras=["Plain opening.", "More."], stream="science",
-                                                         date="2026-09-23"))
-        self.assertEqual((html, lede, body), ("Science desk, Wed 23 Sep", True, ["Plain opening.", "More."]))
-
-
 def _story(date, imp, stream="news", topics=("world",), headline="h", url="https://example.com/a",
            topic_label="World"):
     return {"kind": "story", "date": date, "importance": imp, "stream": stream, "topics": list(topics),
             "headline": headline, "url": url, "topic_label": topic_label, "sid": "st-%012d" % abs(hash((date, imp, headline)) % 10 ** 12)}
-
-
-def _ed(date, stream="science", title="T", paras=("Body.",)):
-    return {"kind": "editorial", "date": date, "stream": stream, "title": title, "paras": list(paras)}
 
 
 class SelectFrontTest(unittest.TestCase):
@@ -169,7 +116,7 @@ class SelectFrontTest(unittest.TestCase):
         b = [_story("2026-09-24", 1, headline="brief"),
              _story("2026-09-23", 3, headline="lead"), _story("2026-09-23", 2, headline="f1"),
              _story("2026-09-23", 2, headline="f2"), _story("2026-09-23", 2, headline="f3"),
-             _story("2026-09-23", 2, headline="f4"), _ed("2026-09-23")]
+             _story("2026-09-23", 2, headline="f4")]
         self.assertEqual(bsf.select_front(b), [1, 2, 3, 4])
 
     def test_no_lead_takes_the_first_story(self):
@@ -188,9 +135,8 @@ class SelectFrontTest(unittest.TestCase):
              _story("2026-09-24", 2, headline="z"), _story("2026-09-23", 3, headline="older lead")]
         self.assertEqual(bsf.select_front(b), [0, 1, 2, 3])
 
-    def test_single_date_editorial_only_and_empty_boards(self):
+    def test_single_date_and_empty_boards(self):
         self.assertEqual(bsf.select_front([_story("2026-09-24", 1)]), [0])
-        self.assertEqual(bsf.select_front([_ed("2026-09-24"), _ed("2026-09-23", "sports")]), [])
         self.assertEqual(bsf.select_front([]), [])
 
 
@@ -206,7 +152,6 @@ class BuildViewsTest(unittest.TestCase):
             _story("2026-09-23", 2, "news", ("world",), "news one", "https://www.srf.ch/y"),
             _story("2026-09-23", 2, "science", ("science",), "paper", "https://arxiv.org/abs/1", "Science"),
             _story("2026-09-23", 1, "news", ("switzerland",), "brief", "https://www.srf.ch/z"),
-            _ed("2026-09-23", "science", "", ["<strong>1. Lede here.</strong> Rest."]),
             _story("2026-09-22", 2, "ai-ml", ("ai-ml",), "model", "https://doi.org/10.1/abc"),
             _story("2026-09-22", 2, "news", ("world",), "news two", ""),
         ]
@@ -219,17 +164,10 @@ class BuildViewsTest(unittest.TestCase):
             self.assertLessEqual(it["period"]["start"], it["period"]["end"])
         sci = self.board[0]["period"]
         self.assertEqual((sci["start"], sci["label"]), ("2026-09-17", "17–23 Sep"))
-        self.assertEqual(self.board[5]["period"]["label"], "19–22 Sep")
-
-    def test_editorial_gets_read_id_and_the_union_of_its_editions_topics(self):
-        ed = self.board[4]
-        self.assertEqual(ed["sid"], "ed-science-2026-09-23")
-        self.assertEqual(ed["topics"], ["health", "science"])     # science stories only, sorted
-        self.assertEqual(ed["stream_label"], "Science")
-        self.assertEqual((ed["title_html"], ed["title_is_lede"], ed["body"]), ("Lede here.", True, ["Rest."]))
+        self.assertEqual(self.board[4]["period"]["label"], "19–22 Sep")
 
     def test_story_render_fields(self):
-        lead, news1, paper, brief, _, doi, nourl = self.board
+        lead, news1, paper, brief, doi, nourl = self.board
         self.assertEqual((lead["tier"], lead["tier_label"]), ("lead", "Lead"))
         self.assertEqual(brief["tier"], "brief")
         self.assertTrue(lead["unfurl"])
@@ -244,7 +182,7 @@ class BuildViewsTest(unittest.TestCase):
             self.assertNotIn("hl_dot", it)
 
     def test_desk_tag_only_on_multi_desk_days_and_only_when_it_says_something(self):
-        lead, news1, paper, brief, _, doi, nourl = self.board
+        lead, news1, paper, brief, doi, nourl = self.board
         self.assertFalse(lead["show_desk"], "Science desk on a Science beat says nothing")
         self.assertTrue(news1["show_desk"])
         self.assertTrue(doi["show_desk"])
@@ -261,48 +199,26 @@ class BuildViewsTest(unittest.TestCase):
         d0 = days[0]
         self.assertEqual((d0["label_long"], d0["label_short"]), ("Wednesday 23 September", "Wed 23 Sep"))
         self.assertEqual([s["key"] for s in d0["streams"]], ["science", "news"])
-        self.assertEqual((d0["n_stories"], d0["editorials"], d0["n_front"]), (4, 1, 3))
+        self.assertEqual((d0["n_stories"], d0["n_front"]), (4, 3))
         self.assertTrue(d0["multi_desk"])
 
-    def test_front_and_desk(self):
+    def test_front(self):
         # 23 Sep holds only three leads/features, so the window walks back to 22 Sep and takes its
         # first feature before the 23 Sep brief (briefs fill in only when there are too few)
         f = self.views["front"]
-        self.assertEqual(f["items"], [0, 1, 2, 5])
-        self.assertEqual(f["desk"], 4)
-        self.assertTrue(all(self.board[i]["on_front"] for i in f["items"] + [f["desk"]]))
+        self.assertEqual(f["items"], [0, 1, 2, 4])
+        self.assertTrue(all(self.board[i]["on_front"] for i in f["items"]))
         self.assertFalse(self.board[3]["on_front"])
-        self.assertFalse(self.board[6]["on_front"])
+        self.assertFalse(self.board[5]["on_front"])
         self.assertEqual((f["date"], f["date_label"], f["older"]), ("2026-09-23", "Wed 23 Sep", ["Tue 22 Sep"]))
 
-    def test_beats_count_editorials_too(self):
+    def test_beats_count_the_board(self):
         beats = {b["key"]: b["count"] for b in self.views["beats"]}
-        self.assertEqual(beats["science"], 3)       # two stories + the editorial
-        self.assertEqual(beats["health"], 2)        # the lead + the editorial
-        self.assertEqual(beats["world"], 2)
+        self.assertEqual((beats["science"], beats["health"], beats["world"]), (2, 1, 2))
 
-    def test_a_linked_lede_keeps_its_link_in_the_heading_and_none_in_title_text(self):
-        """The front's "On the front" pointer is itself a link, so it prints `title_text`; an <a>
-        inside it would be split by the HTML parser."""
-        lede = ("The week's strongest result came from [CERN's ALPHA team](https://home.cern/news/alpha?a=1&b=2) "
-                "measuring antihydrogen to a precision nobody expected this decade")
-        title, lines = bsf._ed_title(["**%s.** Then more." % lede])
-        ed = _ed("2026-09-23", "science", title, bsf._ed_paragraphs(lines))
-        bsf.build_views([ed], "2026-09-23", self.topics, posts_dir=self.posts)
-        self.assertIn('<a href="https://home.cern/news/alpha?a=1&amp;b=2"', ed["title_html"])
-        self.assertNotIn("<", ed["title_text"])
-        self.assertTrue(ed["title_text"].startswith("The week's strongest result came from CERN's ALPHA team measuring"))
-        self.assertEqual(ed["body"], ["Then more."])
-
-    def test_empty_and_editorial_only_boards_do_not_raise(self):
+    def test_an_empty_board_does_not_raise(self):
         v = bsf.build_views([], None, [], posts_dir=self.posts)
-        self.assertEqual((v["days"], v["front"]["items"], v["front"]["desk"]), ([], [], None))
-        eds = [_ed("2026-09-23", "science"), _ed("2026-09-21", "sports", "", [])]
-        v = bsf.build_views(eds, "2026-09-23", self.topics, posts_dir=self.posts)
-        self.assertEqual(v["front"]["items"], [])
-        self.assertEqual(v["front"]["desk"], 0)
-        self.assertEqual(eds[1]["title_html"], "Sports desk, Mon 21 Sep")
-        self.assertEqual(eds[1]["topics"], [])
+        self.assertEqual((v["days"], v["front"]["items"], v["front"]["reserve"]), ([], [], []))
 
 
 class BuildStampTest(unittest.TestCase):
@@ -344,7 +260,7 @@ class SandboxCliTest(unittest.TestCase):
     NEWS = ("---\nlayout: single\ntitle: \"News\"\n%s---\n\n## World\n\n"
             "- **Federal Council signs the dispatch.** The government forwarded the package to "
             "Parliament for ratification. [Reuters](https://www.admin.ch/a.html)\n")
-    EDITORIAL_ONLY = ("---\ndate: 2026-09-23T10:00:00+02:00\n---\n\n## Why it matters\n\n"
+    COMMENTARY_ONLY = ("---\ndate: 2026-09-23T10:00:00+02:00\n---\n\n## Why it matters\n\n"
                       "**A take.** With no stories in the edition, it has nothing to comment on.\n")
 
     def run_cli(self, posts):
@@ -376,7 +292,7 @@ class SandboxCliTest(unittest.TestCase):
         self.assertEqual(feed["front"]["items"], [0])
         self.assertEqual(feed["board"][0]["period"]["label"], "24 Sep")
         self.assertEqual(feed["build_stamp"], "2026-09-24T12:00:00+02:00")
-        self.assertEqual(feed["count_line"], "1 story · 0 AI editorials · 1 day")
+        self.assertEqual(feed["count_line"], "1 story · 1 day")
 
     def test_post_without_a_date_front_matter(self):
         feed = self.run_cli({"2026-09-24-news.md": self.NEWS % ""})
@@ -402,8 +318,8 @@ class SandboxCliTest(unittest.TestCase):
         spec.loader.exec_module(store)
         self.assertEqual(cards[0]["sid"], store.story_id(url))
 
-    def test_editorial_only_post_and_empty_tree(self):
-        feed = self.run_cli({"2026-09-23-science.md": self.EDITORIAL_ONLY})
+    def test_a_commentary_only_post_and_an_empty_tree(self):
+        feed = self.run_cli({"2026-09-23-science.md": self.COMMENTARY_ONLY})
         self.assertEqual((feed["board"], feed["days"], feed["front"]["items"]), ([], [], []))
         feed = self.run_cli({})
         self.assertEqual((feed["board"], feed["days"], feed["edition_label"]), ([], [], ""))
@@ -422,8 +338,6 @@ class FrontReserveTest(unittest.TestCase):
             b += [_story(d, 3, headline="%s lead" % d), _story(d, 2, headline="%s f1" % d),
                   _story(d, 2, headline="%s f2" % d), _story(d, 1, headline="%s b1" % d),
                   _story(d, 2, headline="%s f3" % d), _story(d, 1, headline="%s b2" % d)]
-        b.insert(6, _ed("2026-09-25", "science"))
-        b.append(_ed("2026-09-23", "sports"))
         return b
 
     def test_round_zero_is_the_front_and_nothing_repeats(self):
@@ -441,24 +355,20 @@ class FrontReserveTest(unittest.TestCase):
         self.assertEqual(bsf.FRONT_RESERVE_ROUNDS, 4)
         self.assertEqual(bsf.front_reserve(b[:6]), bsf.front_reserve(b[:6], rounds=10))   # runs dry: fewer
 
-    def test_views_emit_the_reserves(self):
+    def test_views_emit_the_reserve(self):
         b = self.board()
         posts = _posts_dir(["2026-09-25-news.md"])
         self.addCleanup(shutil.rmtree, posts)
         v = bsf.build_views(b, "2026-09-25", [], posts_dir=posts)
         f = v["front"]
         self.assertEqual(f["reserve"][:4], f["items"])
-        self.assertEqual(f["desk_reserve"][0], f["desk"])
-        eds = [i for i, it in enumerate(b) if it["kind"] == "editorial"]
-        self.assertEqual(sorted(f["desk_reserve"]), eds)
-        self.assertEqual([b[i]["date"] for i in f["desk_reserve"]], sorted((b[i]["date"] for i in eds), reverse=True))
-        self.assertTrue(all(b[i].get("in_reserve") for i in f["reserve"][4:] + f["desk_reserve"][1:]))
-        self.assertFalse(any(b[i].get("in_reserve") for i in f["items"] + [f["desk"]]))
+        self.assertTrue(all(b[i].get("in_reserve") for i in f["reserve"][4:]))
+        self.assertFalse(any(b[i].get("in_reserve") for i in f["items"]))
 
     def test_empty_board(self):
         self.assertEqual(bsf.front_reserve([]), [])
         v = bsf.build_views([], None, [], posts_dir=_posts_dir([]))
-        self.assertEqual((v["front"]["reserve"], v["front"]["desk_reserve"]), ([], []))
+        self.assertEqual(v["front"]["reserve"], [])
 
     def test_no_superseded_story(self):
         """A story re-cited by a newer edition is superseded in load_recent; the reserve works on
@@ -478,7 +388,7 @@ class FrontReserveTest(unittest.TestCase):
             import contextlib, io
             with contextlib.redirect_stdout(io.StringIO()):
                 stories, max_date, _ = bsf.load_recent(14)
-            board = bsf.build_board(stories, [], max_date)
+            board = bsf.build_board(stories, max_date)
             reserve = bsf.front_reserve(board)
         finally:
             bsf.ROOT, bsf.POSTS_DIR, bsf.INDEX_DIR = saved
@@ -502,12 +412,11 @@ class EventLabelTest(unittest.TestCase):
         for ev in ("2026-09", "2026", "", None, "2026-02-30", "16 Sep 2026"):
             self.assertEqual(bsf.event_label(ev, "2026-09-17", "2026-09-23"), "", ev)
 
-    def test_views_put_it_on_stories_only(self):
+    def test_views_put_it_on_the_stories(self):
         posts = _posts_dir(["2026-09-16-science.md", "2026-09-23-science.md"])
         self.addCleanup(shutil.rmtree, posts)
         b = [_story("2026-09-23", 2, "science", headline="old event"), _story("2026-09-23", 2, "science", headline="in span"),
-             _story("2026-09-23", 2, "science", headline="no date"), _ed("2026-09-23", "science")]
+             _story("2026-09-23", 2, "science", headline="no date")]
         b[0]["event_date"], b[1]["event_date"] = "2026-09-16", "2026-09-20"
-        b[3]["event_date"] = "2026-09-01"
         bsf.build_views(b, "2026-09-23", [], posts_dir=posts)
-        self.assertEqual([it.get("event_label") for it in b], ["Happened 16 Sep", "", "", None])
+        self.assertEqual([it.get("event_label") for it in b], ["Happened 16 Sep", "", ""])
