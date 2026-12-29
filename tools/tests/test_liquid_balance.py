@@ -148,7 +148,7 @@ class LiquidBalanceTests(unittest.TestCase):
         errors, _ = scan(
             "{% if feed %}{% for s in feed.stories %}"
             "{% case s.importance %}{% when 3 %}Lead{% when 2 %}Feature{% else %}Brief{% endcase %}"
-            "{% if forloop.index == n %}{% for e in feed.editorials %}{% endfor %}{% endif %}"
+            "{% if forloop.index == n %}{% for e in feed.days %}{% endfor %}{% endif %}"
             "{% endfor %}{% else %}empty{% endif %}")
         self.assertEqual(errors, [], errors)
 

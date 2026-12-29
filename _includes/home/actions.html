@@ -1,6 +1,6 @@
 {%- comment -%}
   Discuss: a plain link that works without script. The template writes a short prompt (a
-  story's headline and primary source; an editorial's title) and assets/js/discuss.js rebuilds
+  story's headline and primary source) and assets/js/discuss.js rebuilds
   the href once at load from the text on the page, so the page carries no second copy of its
   prose. `data-discuss` names the kind. It sits at the end of the fold, after the sources: quiet,
   where a reader who has read the story finds it (C16). Opening the conversation reads the item,
@@ -13,8 +13,4 @@ Source: {{ st.url }}{% endif %}{%- endcapture -%}
 {%- comment -%} url_encode writes a space as "+", which only a form-style decoder turns back into a
   space; "%20" reads as a space under either decoder, and a literal "+" is already "%2B" by then. {%- endcomment -%}
 <a class="discuss" data-discuss="story" href="https://claude.ai/new?q={{ dq | url_encode | replace: "+", "%20" }}" target="_blank" rel="noopener noreferrer">Discuss<span class="vh"> this story with Claude (opens in a new tab)</span></a>
-{%- elsif include.e -%}
-{%- assign ed = include.e -%}
-{%- capture dq -%}Discuss this AI-written editorial with me: {{ ed.title_text | default: ed.title_html | strip_html }}{%- endcapture -%}
-<a class="discuss" data-discuss="editorial" href="https://claude.ai/new?q={{ dq | url_encode | replace: "+", "%20" }}" target="_blank" rel="noopener noreferrer">Discuss<span class="vh"> this editorial with Claude (opens in a new tab)</span></a>
 {%- endif -%}

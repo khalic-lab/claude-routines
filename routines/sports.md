@@ -181,10 +181,6 @@ ATP/WTA tournament outcomes and Grand Slams, ranking moves, and Swiss players. E
 
 Alpine skiing World Cup (favour Swiss racers), Swiss National League + NHL headlines, and a catch-all for cycling (Tour de Suisse / de France), athletics, and other notable events. In-season only; omit anything with nothing new. Hockey runs Sep–Apr: in season, check the Swiss National League round every edition before deciding to omit the desk — fetch the sihf.ch game-center (`python3 tools/fetch.py --proxy "https://www.sihf.ch/de/game-center/"`) or its news page (`https://www.sihf.ch/de/news/`) and SRF Sport's hockey page; the game-center is a JavaScript app, so if it returns only a shell, say so in Gaps and use the news page and SRF. When you run a National League result, anchor it on sihf.ch if that page loaded (T1), with SRF Sport as the second source. A quiet round is a valid omit; an unchecked one is not.
 
-## 🧠 Why it matters (the one place to be opinionated — include only if warranted)
-
-1–2 synthesis threads across the week: a title race tightening, a qualification picture, a shifting era, a governance/doping story with real stakes. This is the single highest-value part of the brief — the thing a scoreboard cannot do. Omit if no genuine thread emerged; do not manufacture one.
-
 # Format
 
 ```
@@ -208,9 +204,6 @@ _Generated {ISO timestamp} Europe/Zurich. Coverage: {date 7 days ago} to {today}
 ## ⛷️🏒 Winter sports & the rest
 [same item format]
 
-## 🧠 Why it matters
-- ...
-
 ---
 
 ## Coverage footer
@@ -229,6 +222,7 @@ _Generated {ISO timestamp} Europe/Zurich. Coverage: {date 7 days ago} to {today}
 - **Confirmed vs reported is a hard line.** Only official announcements are reported as fact; everything else is tagged `[rumour]`/`[unconfirmed]` with the stage and source named.
 - Dates and identifiers matter: put the match/event date next to each item; get table positions and championship points right (cross-check).
 - Length: 1200–2500 words (weekly window, in-season desks only). Don't pad — ship the strong items and stop.
+- No editorial: no opinion of your own and no section that comments on the week. The reader had those removed. The one-line *Why it matters* under an item stays, and says a consequence, not a view.
 - Write in English. French/German/Italian source titles can stay in original language inside link text.
 - Discovery aggregators and rumour accounts (Reddit, X, forums) → never cited as source.
 

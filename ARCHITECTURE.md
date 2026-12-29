@@ -281,6 +281,16 @@
 > rebase-conflict; a pending-file check cannot dedupe because the bridge deletes stubs). Non-fatal,
 > never `--strict-parity`; both files ride the edition commit.
 >
+> **Removed 2026-12-29: the AI editorials** (owner: "kill the éditoriales completely"). The desks
+> no longer write an opinion section (Science and Sports "Why it matters", Weekend "Cross-cutting
+> threads"), the builder no longer emits one (`feed.editorials`, `front.desk`, `front.desk_reserve`,
+> the day count and the masthead count are gone; every board item is a story), and the page has no
+> Desk's view, card, chip or jump link for one: the lead takes the full width of the front. A
+> story's own one-line "Why it matters" stays. Old posts keep their sections, so the parser still
+> skips them (`_is_commentary_section`), and the feedback Worker and `fold.py` still accept the old
+> `ed-<stream>-<date>` vote ids. `tools/tests/test_board.py` and the browser suite's `noEditorial`
+> check guard the removal. Dated notes below that mention editorials describe the page before it.
+>
 > **Changed 2026-09-24: the front page rewritten as day editions, and the theme dropped.** Owner
 > ask: keep the look, rebuild it with semantic HTML/CSS and zones that cannot overlap, and fix
 > "editorials appearing days after they were published". Plan and decisions:
@@ -925,11 +935,11 @@
 | Evaluator metrics | `_data/health.json` | `{week, streams, feedback, sources, continuity}` | `tools/evaluator/metrics.py` (evaluator fire start) → Evaluator |
 | Machine proposals | `proposals/{name}-{date}.json` | `[{id, dimension, target, change, evidence, applied, applied_by?}]` | Evaluator emits → human/auto applies + stamps → next Evaluator verifies |
 | Read state (sync) | Cloudflare KV `readstate:{reader}` (not in repo) | `{sid: {ts, v: 0\|1}}` LWW tombstone map (`st-` ids only); client shadow `syncState:v1` + paint source `homeRead:v1` in localStorage | homepage JS (`assets/js/sync.js`) ↔ feedback-sink Worker (passkey session) |
-| Reader state (local only) | browser localStorage | `homeRead:v1` `{sid: ms}` (stories + editorial ticks), `homeUnread:v1` `{ed-sid: ms}` (explicit un-tick of an editorial the edition rule calls read; 2026-09-24), `topicPrefs:v1` `{topics, rs, ts}` (roamed via `/prefs`), `syncSession:v1` `{token, reader, at}`; sessionStorage `homeOg:v2:<url>`. Retired, never reuse: `siteKey`, `homeOg:v1:`, `autoPreview:v2:` | `assets/js/store.js` (45-day prune) |
+| Reader state (local only) | browser localStorage | `homeRead:v1` `{sid: ms}`, `topicPrefs:v1` `{topics, rs, ts}` (roamed via `/prefs`), `syncSession:v1` `{token, reader, at}`; sessionStorage `homeOg:v2:<url>`. Retired, never reuse: `siteKey`, `homeOg:v1:`, `autoPreview:v2:`, `homeUnread:v1` | `assets/js/store.js` (45-day prune) |
 | Institutions ledger | `sources/institutions.yml` | `meta.synced_editions` + `aliases:` + per-institution `{class, status, streams, first_seen, last_cited, citations, lifecycle}` | writer bylines → Step C `affiliations` → `institutions.py sync` (Step C.25c); class + aliases hand-curated |
 | Passkey auth | Cloudflare KV `cred:{id}` / `session:{token}` / `chal:{kind}:{c}` (not in repo) | credential pubkey+counter; 90d rolling sessions; single-use challenges TTL 300s | feedback-sink `/auth/*` (registration invite-gated by `INVITE_TOKEN` secret) |
 | Spec suite | `tools/tests/` (stdlib unittest + fixtures) | 775 tests, OK, 1 skip (2026-09-25; the old environment-dependent PyYAML/clock failures are gone). Site checks: `test_frontend_static`, `test_liquid_balance`, `test_admin_harness`, `test_feed_views`; browser checks live in `tools/verify/`: store invariants, fold, registry, institutions, affiliations + prompt-mirror drift, lint, metrics (+ computed briefs dimensions), dedup convergence, post-derived prose, reconcile, dual-write byte-identity goldens, fetch wrapper, computed footer, publish orchestrator + missing-story alert, watch gate, linkcheck (+ Weekend recap), reading surface, plane (bake artifact roundtrip, cosine/groupbys, entities + blank-headline record path, thread enrichment) | dev/CI-less drift guard (`python3 -m unittest discover -s tools/tests`); worker smokes run separately (`node tools/feedback-sink/test/smoke.mjs` 46 checks, `node tools/embed-proxy/test/smoke.mjs` 23 checks) |
-| Plane artifact | Cloudflare KV `plane:v1` on embed-proxy (not in repo; namespace `459b76a2…`) | magic `PLANEv1\0` + meta JSON (n, dim, ts, norms, compact stories incl. entities) + n×1024 float32 vectors (~7.4MB), baked from the ledger | `tools/plane/bake.py --push` (publish-tail `plane-push`, every edition) → embed-proxy `/plane/*` queries (dedup check thread-enrichment, Weekend cross-cutting grounding, ad-hoc); `tools/plane/query.py` = offline reference twin |
+| Plane artifact | Cloudflare KV `plane:v1` on embed-proxy (not in repo; namespace `459b76a2…`) | magic `PLANEv1\0` + meta JSON (n, dim, ts, norms, compact stories incl. entities) + n×1024 float32 vectors (~7.4MB), baked from the ledger | `tools/plane/bake.py --push` (publish-tail `plane-push`, every edition) → embed-proxy `/plane/*` queries (dedup check thread-enrichment, ad-hoc); `tools/plane/query.py` = offline reference twin |
 
 ### 1.3 Dedup today
 
@@ -988,7 +998,7 @@ sheet lists it as unjudged. The lane never loads the resident model. Log: `~/Lib
 
 ### 1.4 Reader feedback loop (LIVE 2026-06-18; homepage-only since 2026-07-18; passkeys-only 2026-07-25)
 
-Human-gated, web-widget-only — the homepage story AND editorial cards are the feedback surface
+Human-gated, web-widget-only — the homepage story cards are the feedback surface
 (the per-brief-page widgets died with the brief pages, 2026-07-18; `brief` in the payload
 means the *stream/edition* a story belongs to, not a page). Captures 👍/👎 + an optional free-text
 reason on either thumb, and folds it into the writers' editorial guidance **through a human gate**
@@ -1196,7 +1206,7 @@ diverge between the post's bold lead and the record's curated headline, so URL i
 edition is part of the key), slug-id as fallback; the build prints the join rate. A story's
 `headline`/`deck`/`summary`/`why` are printed as escaped text, so `plain_emphasis()` drops
 markdown emphasis markers from them (`_x_`, `*x*`, `**x**`; underscores inside words, URLs and code
-spans stay, 2026-09-25); editorials are html and render the same emphasis as `<em>`. The headline
+spans stay, 2026-09-25). The headline
 is stripped at assembly, after the ids: `id` is slugified from the parsed lead and `sid` comes from
 the url, so no id, supersede key or dedup key sees the printed string.
 
@@ -1211,20 +1221,12 @@ sources and the record names the primary, which is not always the one the prose 
 missed 4 cards in the window, including 2026-07-26's lead). `tools/tests/test_feed_join.py` pins both,
 including a glob-order-independence test.
 
-**`feed["board"]` — the ONE ranked sequence the page renders (2026-07-26).** `build_board()` merges
-stories and editorials into a single order sorted `(date, tier, position)` **with editorials ranked
-below briefs**, so an editorial closes its own edition's date block instead of being spliced at a
-fixed index. Before this, `feed.editorials` was a separate array the layout emitted after the third
-story, and nothing ever compared one against the other — a six-day-old Sports editorial sat at
-position 4 of a page whose first three cards were that morning's (owner report, 2026-07-26). Guards
-are invariants, not side effects: `ED_MAX_AGE_DAYS = 5` (shorter than the weekly cadence, so a desk's
-editorial slot is genuinely empty before its successor lands — 7 was the "keeps reappearing" bug of
-2026-09-12), and the editorial's `(date, stream)` edition must still have a story on the capped board.
-(`ED_MIN_BOARD_INDEX`, which pushed editorials out of the old page's nth-child top band, went with
-that band on 2026-09-24.) The old 14-day window and `[:3]` count cap are gone. Each board item also
+**`feed["board"]` — the ONE ranked sequence the page renders (2026-07-26).** `build_board()` orders
+the stories `(date, tier, position)`, so each date is one contiguous run. Each board item also
 carries `age_days` (a clamped 0..3 bucket, data only since 2026-09-24), `daybreak`, `day_label` and
-`kind`. `feed["stories"]`/`feed["editorials"]`/`feed["count"]`/`feed["topics"]` keep their exact
-shapes — the board holds copies, and `test_feed_sid.py` pins that nothing leaked into the stories.
+`kind` (always `story` since 2026-12-29). `feed["stories"]`/`feed["count"]`/`feed["topics"]` keep
+their exact shapes — the board holds copies, and `test_feed_sid.py` pins that nothing leaked into
+the stories.
 
 **The page's views (2026-09-24, `build_views()`).** Every board item gets `edition`
 (`<date>-<stream>`, the `/submit` `brief`) and `period` `{start, end, start_text, end_text, label}`:
@@ -1236,26 +1238,19 @@ Not the post footer, whose date−7..date overlaps the previous weekly edition b
 (image eligible: lead/feature with a url, not arXiv/doi.org), `boot_open` (today's leads open, R33),
 `show_desk`, `event_label` ("Happened 16 Sep", 2026-09-25: only when the index record's `event_date`
 is a day-precise date before `period.start`; month-only, missing, malformed and later dates give "",
-so the period rule is untouched; the board copies keep `event_date`, `feed.stories` does not);
-editorials get `sid` (`ed-<stream>-<date>`), `topics` (the sorted union of their
-edition's story topics, so a beat filter shows them), `title_html` + `title_is_lede` + `body` (a
-titleless editorial promotes its WHOLE bold lede to the heading: a list number "1. " stripped but
-never a figure like "3.5", and a "." or ":" just outside the bold goes with it) and `title_text`
-(the same heading without tags, printed where the heading sits inside a link, e.g. the front's
-"On the front" pointer, since a promoted lede may carry its own `<a>`).
+so the period rule is untouched; the board copies keep `event_date`, `feed.stories` does not).
 Views: `days` (one per date, a contiguous board slice `[first, first+count)`, newest first),
 `front` (board indices: walk the newest dates until they hold four leads/features; the lead is the
-window's first lead, then leads and features in board order, briefs only to fill; `desk` = the
-newest editorial; since 2026-09-25 also `reserve`, the order the front refills in under the Unread
+window's first lead, then leads and features in board order, briefs only to fill; since
+2026-09-25 also `reserve`, the order the front refills in under the Unread
 filter: the same selection in up to 4 rounds, each over what the earlier rounds left, round 0 ==
-`items`, no index twice; and `desk_reserve`, every editorial newest first, first == `desk`), `beats` (chip counts over the whole board, editorials included),
+`items`, no index twice), `beats` (chip counts over the whole board),
 `edition_label`/`count_line` (masthead) and `build_stamp` (the newest writer post's front-matter
 `date:` — input-derived, so a rebuild from the same posts does not change it; the page compares it
-with `edition.json` on resume). Board items past round 0 of either reserve carry `in_reserve`: the
+with `edition.json` on resume). Board items past round 0 of the reserve carry `in_reserve`: the
 page renders them as `<template>` copies in the front plus a hidden "On the front" pointer in their
 day. Under Unread, `assets/js/refill.js` shows the first four unread reserve entries that match the
-beats (lead slot to the first importance-3 one) and the first unread matching editorial as the
-Desk's view; Read puts the builder's front back exactly.
+beats (lead slot to the first importance-3 one); Read puts the builder's front back exactly.
 **Reading dims and never hides, moves or folds (owner ruling, 2026-07-26) — AMENDED by the owner on
 2026-09-25:** under All the front is composed ONCE, at load, from the unread stories, through the
 same pick Unread uses (beats aside; they filter as before); a partly-read All front is filled
@@ -1269,24 +1264,15 @@ restored by a reload or history step before load settles is the browser's, and a
 counts as interaction, since a recompose could hide the row it names). Otherwise that roam only
 dims, like every later one; a recompose anchors on the first thing on screen it does not hide. Every
 story is on the page once: a builder-front story All leaves off gets its real day row back (a
-`<template>` beside its pointer), the builder's Desk's view its day article; the day header counts
-what is on the front as composed, and the Desk's view prints its edition's day. `tools/tests/test_feed_views.py` pins all of it, including the CLI
+`<template>` beside its pointer); the day header counts what is on the front as composed. `tools/tests/test_feed_views.py` pins all of it, including the CLI
 under `python3 -S` on sparse `_posts/` trees; `test_feed_age.py` re-checks the views on the
 committed artifact.
-
-**Editorial card titles are the editorial's own opening bold lede**, consumed out of the prose it
-opened, with the scraped `## ` section heading moved to the kicker (`Sports · Why it matters ·
-Jul 20`). It used to print the heading as the headline, which put "Why it matters" on the front page
-as a story title. A lede over 90 chars leaves the prose untouched and `title` empty: capping a
-*consumed* lede would delete the tail of a sentence from the only surface that prints it. Since
-2026-09-24 the page view promotes that whole lede (never capped) to the heading instead of printing
-none (`title_html`, above).
 
 **Plain `- ` bullets are stories (fixed 2026-07-26, R4).** The parser accepted only `###` headings and
 bullets opening on a bold lede, while `routines/src/weekend.md`'s format block specifies bare
 bullets — 3 of the 2026-07-25 Weekend edition's 5 headline bullets were recorded, anchored, embedded,
 dedup-checked and then absent from the only reading surface the site has. A plain bullet must cite a
-source (a linkless one is a desk aside); an editorial section's bullets are still never harvested. The
+source (a linkless one is a desk aside); a commentary section's bullets (older posts) are never harvested. The
 anchor stub is now matched structurally too: `_posts/2026-07-13-news.md` carries writer-authored
 anchors (`st-iran-hormuz-0713`) which made every one of its bullets fail to match at all, so that
 edition contributed **0 of its 7** recorded stories. A non-canonical anchor is markup, not an id.

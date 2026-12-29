@@ -140,27 +140,10 @@ class LiveBoardAgeTest(unittest.TestCase):
                                 (it.get("headline") or "")[:60]))
         self.assertFalse(stale, "stale stories on the live board:\n  " + "\n  ".join(stale))
 
-    def test_no_editorial_outlives_ed_max_age_days(self):
-        newest = self.feed.get("generated")
-        if not newest:
-            self.skipTest("feed has no generated date")
-        nd = dt.date.fromisoformat(newest)
-        for it in self.feed["board"]:
-            if it.get("kind") != "editorial":
-                continue
-            age = (nd - dt.date.fromisoformat(it["date"])).days
-            self.assertLessEqual(age, bsf.ED_MAX_AGE_DAYS,
-                                 "%s editorial of %s is %d days old" % (it["stream"], it["date"], age))
-
-    def test_every_editorial_edition_still_has_a_story_on_the_board(self):
-        """The live_editions invariant, asserted on the artifact rather than on the parameter --
-        this is the one the unit test cannot prove, because it is handed the set directly."""
-        live = {(i["date"], i["stream"]) for i in self.feed["board"] if i.get("kind") == "story"}
-        for it in self.feed["board"]:
-            if it.get("kind") == "editorial":
-                self.assertIn((it["date"], it["stream"]), live,
-                              "%s editorial of %s comments on an edition with no story on the "
-                              "board" % (it["stream"], it["date"]))
+    def test_the_board_is_stories_only(self):
+        """The editorials were removed on 2026-12-29 (test_board.py)."""
+        self.assertEqual({it.get("kind") for it in self.feed["board"]}, {"story"})
+        self.assertNotIn("editorials", self.feed)
 
 
 class LiveViewsTest(unittest.TestCase):
@@ -188,20 +171,13 @@ class LiveViewsTest(unittest.TestCase):
         for d in days:
             sl = board[d["first"]:d["first"] + d["count"]]
             self.assertTrue(sl and all(it["date"] == d["date"] for it in sl), d["date"])
-            kinds = [it["kind"] for it in sl]
-            self.assertEqual(kinds, sorted(kinds, key=lambda k: k == "editorial"),
-                             "an editorial closes its own day: " + d["date"])
             flat += sl
         self.assertEqual(flat, board)
 
-    def test_front_is_stories_and_desk_is_the_newest_editorial(self):
+    def test_front_is_stories(self):
         board, front = self.feed["board"], self.feed["front"]
         self.assertTrue(all(board[i]["kind"] == "story" and board[i]["on_front"] for i in front["items"]))
-        self.assertEqual(sum(1 for it in board if it.get("on_front")),
-                         len(front["items"]) + (front["desk"] is not None))
-        eds = [it for it in board if it["kind"] == "editorial"]
-        if eds:
-            self.assertEqual(board[front["desk"]]["date"], max(e["date"] for e in eds))
+        self.assertEqual(sum(1 for it in board if it.get("on_front")), len(front["items"]))
 
     def test_every_item_has_its_edition_and_a_period_ending_on_its_date(self):
         for it in self.feed["board"]:
@@ -210,9 +186,6 @@ class LiveViewsTest(unittest.TestCase):
             self.assertLessEqual(it["period"]["start"], it["period"]["end"])
             # the visible label text is the builder's own formatting of start..end
             self.assertEqual(it["period"], bsf.period_view(it["period"]["start"], it["period"]["end"]))
-            if it["kind"] == "editorial":
-                self.assertEqual(it["sid"], "ed-%s-%s" % (it["stream"], it["date"]))
-                self.assertNotIn("<", it["title_text"])
 
 
 if __name__ == "__main__":

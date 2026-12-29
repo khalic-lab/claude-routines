@@ -143,7 +143,7 @@ class TemplateWiringTests(unittest.TestCase):
     """The page side, checked statically (tools/verify/suite.mjs renders; this does not).
     Round 2 (the frontend rebuild): the meta line names the primary alone again; every outlet is
     listed in the fold (home/sources.html) and counted in the header line (home/signals.html,
-    with the desk's flags); Discuss is a plain link on stories, editorials and whole days whose
+    with the desk's flags); Discuss is a plain link on stories and whole days whose
     no-script href is a short prompt, rebuilt at load by assets/js/discuss.js."""
 
     def test_meta_names_the_primary_and_the_fold_lists_every_outlet(self):
@@ -169,17 +169,14 @@ class TemplateWiringTests(unittest.TestCase):
         self.assertIn("s.n_sources > 1", sig)
         self.assertIn('<span class="srcn">{{ s.n_sources }} sources</span>', sig)
 
-    def test_discuss_is_a_plain_link_on_stories_editorials_and_days(self):
+    def test_discuss_is_a_plain_link_on_stories_and_days(self):
         acts = _read("_includes/home/actions.html")
-        for kind in ("story", "editorial"):
-            self.assertIn('data-discuss="%s" href="https://claude.ai/new?q={{ dq | url_encode | replace: "+", "%%20" }}"' % kind,
-                          acts, "spaces travel as %20: a plus only decodes to a space under a form-style decoder")
+        self.assertIn('data-discuss="story" href="https://claude.ai/new?q={{ dq | url_encode | replace: "+", "%20" }}"',
+                      acts, "spaces travel as %20: a plus only decodes to a space under a form-style decoder")
         self.assertIn('rel="noopener noreferrer"', acts)
         self.assertNotIn('class="discuss needs-js"', acts, "Discuss must work without script")
         for inc in ("row.html", "front-card.html"):
             self.assertRegex(_read("_includes/home/" + inc), r"include home/actions\.html[^%]*\bs=s\b", inc)
-        self.assertRegex(_read("_includes/home/editorial.html"), r"include home/actions\.html[^%]*\be=e\b",
-                         "an editorial is discussed as what it is: an AI's opinion")
         home = _read("_layouts/home.html")
         self.assertIn('data-discuss="day" href="https://claude.ai/new?q={{ dayq | url_encode | replace: "+", "%20" }}"', home)
         self.assertIn("{%- capture dayq -%}", home)
@@ -197,7 +194,7 @@ class TemplateWiringTests(unittest.TestCase):
 
     def test_discuss_js_builds_from_the_page_and_names_no_host(self):
         js = _read("assets/js/discuss.js")
-        for sel in (".srcs a", ".flag", ".hl", ".sum", ".why", ".ed__body p", "a.discuss[data-discuss]"):
+        for sel in (".srcs a", ".flag", ".hl", ".sum", ".why", "a.discuss[data-discuss]"):
             self.assertIn(sel, js)
         self.assertNotIn("claude.ai", js, "the base URL is the template's; assets name only the Workers")
         main = _read("assets/js/main.js")

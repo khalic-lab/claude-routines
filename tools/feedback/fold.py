@@ -73,9 +73,10 @@ def _existing_fb_ids(root):
 def _resolve(rec, snap):
     """CONTRACT resolution order. Returns (sid, reason) — reason is set only when sid is None.
 
-    ed- ids (homepage editorial cards, votable since 2026-07-25) resolve as themselves:
-    they are not ledger stories, so the folded event reaches the per-stream tallies but
-    never a story node — without this branch every editorial vote sat UNRESOLVED forever."""
+    ed- ids (the homepage's editorial cards, votable 2026-07-25 to their removal on 2026-12-29)
+    resolve as themselves, for the votes already cast: they are not ledger stories, so the
+    folded event reaches the per-stream tallies but never a story node — without this branch
+    every editorial vote sat UNRESOLVED forever."""
     raw = rec.get("story_id")
     if raw and (raw.startswith("st-") or raw.startswith("ed-")):
         return raw, None

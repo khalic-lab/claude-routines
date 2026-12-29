@@ -6,9 +6,8 @@ body_class: home
 ---
 {%- comment -%}
   THE FRONT PAGE (round 3, 2026-10-25: the full rebuild; design note in REVIEW.md). A composed
-  front (lead + up to three stories + the newest desk's view), then one <section> per date: that
-  day's edition, its desks' period tags, its stories as an index biggest first, its editorial
-  last (C2).
+  front (lead + up to three stories), then one <section> per date: that day's edition, its desks'
+  period tags, its stories as an index biggest first (C2).
 
   This template decides nothing (C1). tools/build_stories_feed.py emits the order (`board`), the
   day slices (`days`), the front (`front`), the reserves, the periods, tiers, flags and counts;
@@ -22,8 +21,8 @@ body_class: home
   live row hidden. The day header counts what is on the front and links to it (C9). `data-sids`
   lists the day's stories in rank order for discuss.js and for that count.
 
-  Contract (C15): read ids live on the item element as data-story (`sid | default: id`, or
-  `ed-<stream>-<date>`); data-edition is the /submit `brief`.
+  Contract (C15): read ids live on the item element as data-story (`sid | default: id`);
+  data-edition is the /submit `brief`.
 {%- endcomment -%}
 {%- assign feed = site.data.homefeed -%}
 {%- assign board = feed.board -%}
@@ -98,33 +97,23 @@ body_class: home
       <p class="empty" data-zone="empty">No stories yet. Check back after the next brief.</p>
 {%- else %}
       {%- assign front = feed.front %}
-      {%- if front.items.size > 0 or front.desk != nil %}
+      {%- if front.items.size > 0 %}
       {%- capture rsv %}{% for i in front.reserve %}{% assign r = board[i] %}{{ r.sid | default: r.id }} {% endfor %}{% endcapture %}
-      {%- capture drsv %}{% for i in front.desk_reserve %}{{ board[i].sid }} {% endfor %}{% endcapture %}
       {%- comment -%}
-        data-reserve / data-desk-reserve: the builder's refill order (front.reserve,
-        front.desk_reserve; C10). Their first entries are the front below; the rest are <template>s
-        at the end of this section, out of the document until the page needs one.
+        data-reserve: the builder's refill order (front.reserve; C10). Its first entries are the
+        front below; the rest are <template>s at the end of this section, out of the document
+        until the page needs one.
       {%- endcomment %}
-      <section class="front" id="front" data-zone="front" aria-labelledby="front-h" data-reserve="{{ rsv | strip }}" data-desk-reserve="{{ drsv | strip }}">
+      <section class="front" id="front" data-zone="front" aria-labelledby="front-h" data-reserve="{{ rsv | strip }}">
         <header class="front__head" data-zone="front-head">
           <h2 class="front__h" id="front-h">Front page</h2>
           <p class="front__n" data-date="{{ front.date }}">{% if front.n == 1 %}The story that matters{% else %}The {{ front.n }} stories that matter{% endif %} most right now{% if front.older.size > 0 %} · from {{ front.older | join: ", " }}{% endif %}</p>
         </header>
         <div class="front__grid" data-zone="front-grid">
-          {%- if front.items.size > 0 %}
           {%- assign i = front.items.first %}{% assign card = board[i] %}
           <ol class="fcards fcards--top" role="list" data-zone="front-lead">
             {% include home/front-card.html s=card front_date=front.date %}
           </ol>
-          {%- endif %}
-          {%- if front.desk != nil %}
-          <aside class="desk" data-zone="desk" aria-labelledby="desk-h">
-            <p class="desk__lbl" id="desk-h">Desk’s view</p>
-            {%- assign desk = board[front.desk] %}
-            {% include home/editorial.html e=desk where="desk" %}
-          </aside>
-          {%- endif %}
           {%- if front.items.size > 1 or front.reserve.size > front.items.size %}
           <ol class="fcards fcards--rest" role="list" start="2" data-zone="front-rest">
             {%- for i in front.items offset: 1 %}{% assign card = board[i] %}
@@ -136,14 +125,11 @@ body_class: home
         {%- for i in front.reserve offset: front.items.size %}{% assign card = board[i] %}
         <template data-reserve-card="{{ card.sid | default: card.id }}">{% include home/front-card.html s=card front_date=front.date reserve=true %}</template>
         {%- endfor %}
-        {%- for i in front.desk_reserve offset: 1 %}{% assign ed = board[i] %}
-        <template data-reserve-desk="{{ ed.sid }}">{% include home/editorial.html e=ed where="desk" idp="desk-" %}</template>
-        {%- endfor %}
       </section>
       {%- endif %}
 
       {%- for d in feed.days %}
-      {%- capture sids %}{% for it in board offset: d.first limit: d.count %}{% if it.kind != 'editorial' %}{{ it.sid | default: it.id }} {% endif %}{% endfor %}{% endcapture %}
+      {%- capture sids %}{% for it in board offset: d.first limit: d.count %}{{ it.sid | default: it.id }} {% endfor %}{% endcapture %}
       <section class="day" id="d-{{ d.date }}" data-zone="day" data-date="{{ d.date }}" data-sids="{{ sids | strip }}" aria-labelledby="d-{{ d.date }}-h">
         <header class="day__head" data-zone="day-head">
           <h2 class="day__h" id="d-{{ d.date }}-h"><time datetime="{{ d.date }}">{{ d.label_long }}</time></h2>
@@ -151,41 +137,29 @@ body_class: home
             <p class="day__n" data-total="{{ d.n_stories }}"><span class="day__count">{{ d.n_stories }} {% if d.n_stories == 1 %}story{% else %}stories{% endif %}</span><span class="day__up"{% if d.n_front == 0 %} hidden{% endif %}><span aria-hidden="true"> · </span><a class="day__front" href="#front"><span class="day__upn">{{ d.n_front }}</span> on the front<span aria-hidden="true"> ↑</span></a></span></p>
             <p class="day__cov"><span class="day__covl">Covers</span>{% for st in d.streams %}{% include home/ptag.html stream=st.key label=st.label p=st.period %}{% endfor %}</p>
             {%- comment -%}
-              The day's links: Discuss the whole edition (the template's prompt is the headlines;
-              discuss.js adds each story's source), then a jump to each desk's view.
+              Discuss the whole edition (the template's prompt is the headlines; discuss.js adds
+              each story's source).
             {%- endcomment %}
             {%- capture dayq -%}Discuss the {{ d.label_long }} edition with me. Its stories, biggest first:
-{% for it in board offset: d.first limit: d.count %}{% if it.kind != 'editorial' %}- {{ it.headline }}
-{% endif %}{% endfor %}{%- endcapture %}
+{% for it in board offset: d.first limit: d.count %}- {{ it.headline }}
+{% endfor %}{%- endcapture %}
             <p class="day__links">
               <a class="discuss" data-discuss="day" href="https://claude.ai/new?q={{ dayq | url_encode | replace: "+", "%20" }}" target="_blank" rel="noopener noreferrer">Discuss this edition<span class="vh"> with Claude (opens in a new tab)</span></a>
-              {%- for it in board offset: d.first limit: d.count %}{% if it.kind == 'editorial' %}<a class="jump" data-ed="{{ it.sid }}" href="#{{ it.sid }}">{{ it.stream_label }} desk’s view<span aria-hidden="true"> →</span>{% if it.on_front %}<span class="vh"> (on the front)</span>{% endif %}</a>{% endif %}{% endfor -%}
             </p>
           </div>
         </header>
         {%- if d.n_stories > 0 %}
         <ol class="rows" role="list" data-zone="rows">
           {%- for it in board offset: d.first limit: d.count %}
-          {%- if it.kind != 'editorial' %}
           {%- if it.on_front %}
           {%- comment %} on the builder's front: its row waits here, at its rank, for when All's load-time front leaves it off (front.js) {% endcomment %}
           <template data-front-row="{{ it.sid | default: it.id }}">{% include home/row.html s=it %}</template>
           {%- else %}
           {% include home/row.html s=it %}
           {%- endif %}
-          {%- endif %}
           {%- endfor %}
         </ol>
         {%- endif %}
-        {%- for it in board offset: d.first limit: d.count %}
-        {%- if it.kind == 'editorial' %}
-        {%- if it.on_front %}
-        <template data-front-ed="{{ it.sid }}">{% include home/editorial.html e=it where="day" idp="day-" %}</template>
-        {%- else %}
-        {% include home/editorial.html e=it where="day" %}
-        {%- endif %}
-        {%- endif %}
-        {%- endfor %}
       </section>
       {%- endfor %}
 {%- endif %}

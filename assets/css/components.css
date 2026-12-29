@@ -10,8 +10,8 @@
   .skip:focus { inset-block-start: 8px; }
 
   /* ---- the label voice, applied */
-  .kick, .ptag, .evt, .flag, .srcn, .srcs__l, .front__h, .day__n, .day__cov, .day__links, .desk__lbl, .edchip, .ed__kick,
-  .ed__disc, .why__l, .edition, .mast__count, .rail-lbl, .drawer > summary, .notice, .linkbtn, .jump, .discuss, .more, .vnote, .colophon, .daylist a {
+  .kick, .ptag, .evt, .flag, .srcn, .srcs__l, .front__h, .day__n, .day__cov, .day__links, .why__l,
+  .edition, .mast__count, .rail-lbl, .drawer > summary, .notice, .linkbtn, .discuss, .more, .vnote, .colophon, .daylist a {
     font-family: var(--sans); font-size: var(--t-lbl); font-weight: 600; line-height: 1.35;
     letter-spacing: var(--track-lbl); text-transform: uppercase;
   }
@@ -109,7 +109,7 @@
   /* ---- the empty line: the first line of the sheet, where the first story would be (R21) */
   .empty { font: var(--t-prose)/1.5 var(--serif); padding-block: 14px 18px; border-block-end: 1px solid var(--hair); }
 
-  /* ---- the kicker: one quiet line per item; the only outlined chips are the desk's flags and the AI one */
+  /* ---- the kicker: one quiet line per item; the only outlined chips are the desk's flags */
   .kick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted); min-inline-size: 0; }
   .kick__desk, .tier { color: var(--ink); }
   .fday { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -169,6 +169,13 @@
     .js .fc:not(.is-folded) > article > :is(.hl, .deck, .photo, .line) { margin-block-start: 10px; }
     .js .fc:not(.is-folded) > article > .photo { block-size: auto; aspect-ratio: 4 / 3; max-block-size: 320px; align-self: start; }
     .js .fc:not(.is-folded) > article > .fc__text { max-inline-size: var(--measure); }
+    /* a closed card this wide (the lead) with a photo: the headline across, then the photo with
+       the text beside it, so no hole is left at the photo's right */
+    .js .fc.is-folded:has(> article > .photo:not([hidden])) > article {
+      display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 28px;
+      grid-template-areas: "kick kick" "hl hl" "deck deck" "photo text" "line line"; row-gap: 0;
+    }
+    .js .fc.is-folded:has(> article > .photo:not([hidden])) > article > :is(.hl, .deck, .photo, .fc__text, .line) { margin-block-start: 10px; }
     .fc > article > .kick { grid-area: kick; }
     .fc > article > .hl { grid-area: hl; }
     .fc > article > .deck { grid-area: deck; }
@@ -213,14 +220,13 @@
   .srcs a:hover { color: var(--accent); text-decoration-color: var(--accent); }
   .srcs__dom { color: var(--muted); text-transform: lowercase; overflow-wrap: anywhere; }
   .talk { display: flex; }
-  .jump, .discuss { display: inline-flex; align-items: center; gap: .4em; min-block-size: var(--tap-wide); color: var(--accent); text-decoration: none; }
-  .jump:hover, .discuss:hover { text-decoration: underline; }
+  .discuss { display: inline-flex; align-items: center; gap: .4em; min-block-size: var(--tap-wide); color: var(--accent); text-decoration: none; }
+  .discuss:hover { text-decoration: underline; }
 
   /* ---- the controls line: source and beat on cards; More, ✓ and the votes at the end */
   .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-block-start: auto; padding-block-start: 8px; border-block-start: 1px solid var(--hair); }
   .line > .src, .line > .topic { font-family: var(--sans); font-size: var(--t-lbl); font-weight: 600; letter-spacing: var(--track-lbl); text-transform: uppercase; line-height: 1.35; }
   .line > .src { text-transform: lowercase; letter-spacing: .02em; }
-  .line--ed { border-block-start: 0; padding-block-start: 0; }
   .more {
     display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--frame); border-radius: var(--radius); background: none; padding: 0 10px;
     cursor: pointer; color: var(--ink); min-block-size: var(--tap);
@@ -255,25 +261,6 @@
     .readbtn, .vote { inline-size: var(--tap-wide); block-size: var(--tap-wide); }
     .rzn input { min-block-size: var(--tap-wide); }
   }
-
-  /* ---- the Desk's view (beside the lead) and every editorial */
-  .desk { padding-block: 16px 12px; border-block-end: 1px solid var(--hair); }
-  @container front (min-width: 860px) { .desk { padding-inline-start: 24px; } }
-  .desk__lbl { color: var(--ink); margin-block-end: 10px; }
-  .ed { display: flex; flex-direction: column; gap: 10px; }
-  .edchip { border: 1px solid var(--ink); color: var(--ink); border-radius: var(--radius); padding: 2px 6px 1px; }
-  .edchip--key { padding: 0 3px; font-size: var(--t-lbl); }
-  .ed__kick { color: var(--muted); }
-  .ed__kick time { color: var(--ink); }
-  .ed__hl { font: italic 600 1.375rem/1.25 var(--serif); color: var(--ink); max-inline-size: var(--measure); }
-  .ed__hl--lede { font-size: var(--t-prose); line-height: 1.45; }
-  .ed__hl a { color: inherit; }
-  /* the AI disclosure: never folded, never dimmed (R5) */
-  .ed__disc { color: var(--muted); letter-spacing: .04em; text-transform: none; font-weight: 500; font-size: var(--t-small); line-height: 1.45; max-inline-size: var(--measure); }
-  .ed__body { font: var(--t-prose)/1.55 var(--serif); max-inline-size: var(--measure); }
-  .ed__body > * + * { margin-block-start: .8em; }
-  .ed__body a { color: var(--accent); }
-  section.day > .ed { margin-block-start: 10px; padding: 14px 18px; background: var(--panel); border-inline-start: 3px solid var(--ink); }
 
   /* ---- day index rows */
   .row { border-block-start: 1px solid var(--hair); }
@@ -359,5 +346,5 @@
   .sync__status { margin-block-start: 12px; min-block-size: 1.3em; font: 600 var(--t-lbl)/1.3 var(--sans); letter-spacing: var(--track-lbl); text-transform: uppercase; color: var(--accent); }
 
   /* ---- phones: every tappable thing is 44px tall, text links included (R13); last in the layer so it wins */
-  @media (max-width: 699.98px) { .linkbtn, .drawer > summary, .daylist a, .jump, .discuss, .colophon a { min-block-size: var(--tap); } }
+  @media (max-width: 699.98px) { .linkbtn, .drawer > summary, .daylist a, .discuss, .colophon a { min-block-size: var(--tap); } }
 }

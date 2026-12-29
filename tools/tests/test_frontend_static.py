@@ -144,32 +144,30 @@ class TemplateTest(unittest.TestCase):
         self.assertIn('<p class="empty" data-zone="empty">Edition data is updating', src)
 
     def test_read_ids_ride_on_the_item(self):
-        """data-story on the card/row/editorial itself, value `sid | default: id` (contract)."""
+        """data-story on the card/row itself, value `sid | default: id` (contract)."""
         for inc in ("front-card.html", "row.html"):
             s = read(os.path.join(REPO, "_includes", "home", inc))
             self.assertIn("{%- assign id = s.sid | default: s.id -%}", s)
             self.assertIn('data-story="{{ id }}" data-edition="{{ s.edition }}"', s)
-        self.assertIn('data-story="{{ e.sid }}"', read(os.path.join(REPO, "_includes", "home", "editorial.html")))
 
     def test_a_lifted_story_waits_in_a_template_and_the_day_counts_it(self):
         """Round 3 (PLAN decision 1 reopened): no "On the front" pointer rows. A builder-front
         story renders no live row in its day; its row waits in a <template data-front-row> at its
         rank for when All's load-time front leaves it off (front.js), and the day header counts
-        what it lent with a link to the front (C9). The Desk's view editorial likewise."""
+        what it lent with a link to the front (C9)."""
         src = read(HOME)
         self.assertNotIn('class="ptr', src, "pointer rows are gone")
         self.assertIn('<template data-front-row="{{ it.sid | default: it.id }}">{% include home/row.html s=it %}</template>', src)
-        self.assertIn('<template data-front-ed="{{ it.sid }}">{% include home/editorial.html e=it where="day" idp="day-" %}</template>', src)
         self.assertIn('<a class="day__front" href="#front">', src)
         self.assertIn('data-sids="{{ sids | strip }}"', src)
         self.assertIn('<section class="front" id="front"', src)
 
     def test_nothing_boots_open(self):
-        """Every card, row and editorial renders folded (R33 retired in round 3); the lead's
+        """Every card and row renders folded (R33 retired in round 3); the lead's
         body is behind More like every other."""
-        for inc in ("front-card.html", "row.html", "editorial.html"):
+        for inc in ("front-card.html", "row.html"):
             s = read(os.path.join(REPO, "_includes", "home", inc))
-            self.assertRegex(s, r'class="(fc|row|ed)[^"]* is-folded"', inc)
+            self.assertRegex(s, r'class="(fc|row)[^"]* is-folded"', inc)
             self.assertNotIn("boot_open", s, inc)
         self.assertIn('aria-expanded="false"', read(os.path.join(REPO, "_includes", "home", "controls.html")))
 
