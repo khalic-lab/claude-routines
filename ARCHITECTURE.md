@@ -969,7 +969,7 @@ the site's topics, from the feed's entry or from the model.
 
 **Models and hours.** Both models are hosted on OpenRouter since 2026-12-29 (`tools/local/openrouter.py`): `qwen/qwen4-35b-a3b`
 for the questions and `qwen/qwen3-embedding-4b` for similarity, about $1 to $3 a month. The job sends nothing more once a
-month has cost $5. It reads the key from opencode's file on the Mac at run time. When the hosted models fail, new stories
+month has cost $15. It reads the key from opencode's file on the Mac at run time. When the hosted models fail, new stories
 wait (the live feed waits with them), and between 01:00 and 06:00 (`--model-hours` in `run.sh`) the Mac's own two models settle them. They never run
 during the owner's day. News runs at 05:30; the bridge carries its sheet at 04:25, 04:55 and 05:25 without notifying
 anybody, and the News notification goes out at 07:00.
