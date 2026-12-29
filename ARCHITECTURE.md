@@ -996,7 +996,11 @@ that. `mistralai/mistral-5-flash` (the owner's choice) answers five questions:
 5. *proof*: for each sentence of a new or changed entry, the passage it rests on, copied word for word, and what is wrong
    with it: the speaker, the day, the scope, a missing denial. The writer then corrects those points.
 
-The writer can also set a source apart as another event's: that report goes back and is judged again in the next pass.
+The model can join two stories by mistake, and then one of them would go missing. Three rules in code keep that from
+happening. Two stories that the lane kept apart and that are each in four outlets (`OWN`) are not joined. When the writer
+sets a source apart as another event's, that report is judged again in the next pass, and nothing can join it to another
+story. A joined report the writer never got to read comes back too. And a story in five outlets (`WIDE`), sports results
+aside, always gets an entry, whatever grade the model gives it.
 
 Code checks each answer before it counts: every sentence cites a source that exists, every number and every copied passage
 is in a source, the length fits. A refused answer is asked for once more with the reason. A story that fails three passes
