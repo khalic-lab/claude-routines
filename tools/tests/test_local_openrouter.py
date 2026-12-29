@@ -83,6 +83,13 @@ class ClientTest(unittest.TestCase):
         self.assertEqual((v.label, v.down, len(self.sent), c.ready()[0]), (None, True, 5, False))
         self.assertIn("HTTP 503", c.why)
 
+    def test_a_good_answer_ends_the_trouble(self):
+        c = self.client(*[http(503)] * 5, said("x"))
+        self.assertRaises(openrouter.Down, c.chat, {})
+        self.assertFalse(c.ready()[0])
+        c.chat({})
+        self.assertEqual(c.ready(), (True, None))
+
     def test_a_refused_account_is_down_at_once(self):
         for answer in (http(401), http(402), {"error": {"code": 402}}):
             c = self.client(answer)
@@ -270,6 +277,16 @@ class StoredTest(unittest.TestCase):
             self.assertRaises(KeyboardInterrupt, lane.run_tick, self.conn, a, feeds, NOW, client)
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM feeds").fetchone()[0], 0)
         self.assertGreater(lane_health.month_usd(self.conn, NOW), 0)
+
+    def test_going_on_does_not_read_the_feeds_again(self):
+        read = []
+        with tempfile.TemporaryDirectory() as repo:
+            os.makedirs(os.path.join(repo, "index", "stories"))
+            for polling in (False, True):
+                lane.tick(self.conn, repo, {"a": {"url": "https://a.org/rss", "domain": "a.org"}}, NOW, polling=polling,
+                          fetch=lambda u, p: read.append(u) or {"status": "304", "etag": None, "last_modified": None,
+                                                                "entries": None, "error": None})
+                self.assertEqual(len(read), int(polling))
 
     def records(self, n):
         return [{"ref": "s:%d" % i, "title": "T%d" % i, "summary": "", "at": NOW} for i in range(n)]

@@ -590,7 +590,7 @@ def run_tick(conn, a, feeds, now, client=None):
     """One tick with the models that can be used now: the hosted ones; else the Mac's, in their hours; else
     none. Without `client` only the Mac's count. Leaves what it cost and what went wrong in the state."""
     mac = in_hours(a.model_hours, time.localtime().tm_hour)
-    engine, why, failures = "mac" if mac else "none", None, []
+    engine, failures = "mac" if mac else "none", []
     try:
         if client:
             up, why = client.probe()
@@ -618,7 +618,7 @@ def run_tick(conn, a, feeds, now, client=None):
                 % (client.calls, client.usd, lane_health.month_usd(conn, now)))
         conn.commit()
     if client or engine == "mac":
-        lane_health.note(conn, "models", why or (client.why if client else None) or (failures or [None])[0], now)
+        lane_health.note(conn, "models", (client.why if client else None) or (failures or [None])[0], now)
     lane_health.note_feeds(conn, feeds, now)
     conn.commit()
     return engine
