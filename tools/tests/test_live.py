@@ -94,6 +94,18 @@ class LiveCase(LaneCase):
         return dict({"change": change, "title": "Entry on Base", "body": BODY.replace("[1].", "[1][%d]." % n), "why": None,
                      "unknown": None, "update": "The bridge will now stay closed for good, the ministry said [%d]." % n}, **kw)
 
+    def big(self, name, outlets, now=NOW):
+        """A story of its own in so many outlets."""
+        self.tick({"a": ok(*(entry(name + str(i), "https://a.org/%s%d" % (name, i), now) for i in range(outlets)))}, now)
+        first = None
+        for i, r in enumerate(self.conn.execute("SELECT id FROM items WHERE title LIKE ? ORDER BY id", (name + "%",)).fetchall()):
+            self.conn.execute("UPDATE items SET domain=?, status=?, match=? WHERE id=?", (
+                "o%d.org" % i, "same" if first else "new", "i:%d" % first if first else None, r["id"]))
+            first = first or r["id"]
+
+    def pass_(self, now=NOW):
+        return live.step(self.conn, self.feeds, now, self.client, read=lambda u: "")
+
     def second(self, title="Later", label="development"):
         """The hour after, another outlet has `title` on the story of Base."""
         self.near[title], self.labels[("Base", title)] = 0.9, label
@@ -152,18 +164,6 @@ class ChoosingTest(LiveCase):
         self.grades = {"W%d" % i: 0 for i in range(outlets)}
         live.step(self.conn, self.feeds, NOW, self.client, read=lambda u: "")
         return len(self.entries())
-
-    def big(self, name, outlets, now=NOW):
-        """A story of its own in so many outlets."""
-        self.tick({"a": ok(*(entry(name + str(i), "https://a.org/%s%d" % (name, i), now) for i in range(outlets)))}, now)
-        first = None
-        for i, r in enumerate(self.conn.execute("SELECT id FROM items WHERE title LIKE ? ORDER BY id", (name + "%",)).fetchall()):
-            self.conn.execute("UPDATE items SET domain=?, status=?, match=? WHERE id=?", (
-                "o%d.org" % i, "same" if first else "new", "i:%d" % first if first else None, r["id"]))
-            first = first or r["id"]
-
-    def pass_(self, now=NOW):
-        return live.step(self.conn, self.feeds, now, self.client, read=lambda u: "")
 
     def test_two_big_stories_are_not_made_one(self):
         for war, missile, entries in ((live.OWN, live.OWN, 2), (live.OWN - 1, live.OWN, 1), (live.OWN, live.OWN - 1, 1)):
@@ -757,6 +757,15 @@ class PageTest(LiveCase):
         self.hour({"a": ok(entry("Base", "https://a.org/1", hours_ago(1)))}, NOW.replace(hour=23, minute=30))
         got = live.view(self.conn, self.feeds, NOW.replace(hour=23, minute=30))
         self.assertEqual((got["days"][0]["label"], got["days"][0]["entries"][0]["time"]), ("Tuesday 29 December", "00:30"))
+
+    def test_of_one_hour_the_weightiest_then_the_most_reported_comes_first(self):
+        self.big("Wide", 3)
+        self.big("War", 2)
+        self.big("Small", 1)
+        self.grades = {t + str(i): g for t, g in (("Wide", 2), ("War", 3), ("Small", 2)) for i in range(3)}
+        self.pass_()
+        self.conn.execute("UPDATE live_entries SET id=id+10 WHERE doc LIKE '%Entry on Small%'")
+        self.assertEqual([re.sub(r"Entry on |\d", "", e["title"]) for e in self.entries()], ["War", "Wide", "Small"])
 
     def test_an_old_entry_leaves_the_page(self):
         self.hour({"a": ok(entry("Base", "https://a.org/1", hours_ago(1)))})
