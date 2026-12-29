@@ -122,6 +122,7 @@ You get the ENTRY as published and NEW SOURCES. Decide whether they tell a reade
 - "minor": a detail worth adding: a better figure, a name, a reaction that matters.
 - "major": the story has moved: a decision, a new event, a much changed figure, something important in the entry that turns out wrong.
 If a new source contradicts the entry, the body says who says which.
+The body stays the whole story for someone who reads it for the first time. Make room by dropping comments, background and lesser figures, never what happened: an attack, its dead, a break between two countries, a decision stay in.
 Return JSON only:
 {"change": "none" or "minor" or "major",
  "update": "what is new since the entry, 12 to 45 words, with citations, or null",
