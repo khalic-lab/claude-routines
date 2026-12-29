@@ -38,13 +38,27 @@ def add_spend(conn, now, calls, usd):
                  " calls = calls + excluded.calls, usd = usd + excluded.usd", (state.iso(now)[:10], calls, usd))
 
 
-def write(conn, path, now, engine, cap):
-    waiting, oldest = conn.execute("SELECT COUNT(*), MIN(first_seen) FROM items WHERE status=?",
-                                   (state.PENDING,)).fetchone()
-    out = {"at": state.iso(now), "engine": engine, "waiting": waiting, "oldest_waiting": oldest,
-           "month_usd": round(month_usd(conn, now), 4), "month_cap": cap,
-           "trouble": [dict(r) for r in conn.execute("SELECT kind, since, detail FROM trouble ORDER BY kind")]}
+def _save(path, out):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(out, fh, indent=1)
     os.replace(tmp, path)
+
+
+def started(path, now):
+    """Note that a tick began: a long one, after sleep, is not a job that has stopped."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            out = dict(json.load(fh))
+    except (OSError, ValueError, TypeError):
+        out = {}
+    _save(path, dict(out, started=state.iso(now)))
+
+
+def write(conn, path, now, engine, cap):
+    waiting, oldest = conn.execute("SELECT COUNT(*), MIN(first_seen) FROM items WHERE status=?",
+                                   (state.PENDING,)).fetchone()
+    out = {"at": state.iso(now), "started": state.iso(now), "engine": engine, "waiting": waiting, "oldest_waiting": oldest,
+           "month_usd": round(month_usd(conn, now), 4), "month_cap": cap,
+           "trouble": [dict(r) for r in conn.execute("SELECT kind, since, detail FROM trouble ORDER BY kind")]}
+    _save(path, out)

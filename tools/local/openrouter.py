@@ -33,6 +33,10 @@ MONTH_CAP = 5.0          # US dollars
 BATCH = 64
 TIMEOUT = 90
 WAITS = (3, 10, 25)      # before each retry of a busy service
+PATIENCE = 100           # seconds after which a failing request is not tried again
+CHAT = "chat/completions"
+PING = {"model": CHAT_MODEL, "max_tokens": 16, "reasoning": {"enabled": False},
+        "messages": [{"role": "user", "content": "Reply with OK."}]}
 CA_FILE = "/etc/ssl/cert.pem"    # the owner's shell exports a bundle that breaks HTTPS
 
 
@@ -57,14 +61,30 @@ def _send(path, body, key):
 
 
 class Client:
-    def __init__(self, month_usd=0.0, send=_send, key=read_key, sleep=time.sleep):
+    def __init__(self, month_usd=0.0, send=_send, key=read_key, sleep=time.sleep, clock=time.monotonic):
         self.month_usd, self.usd, self.calls = month_usd, 0.0, 0
-        self._send, self._key, self._sleep = send, key, sleep
+        self._send, self._key, self._sleep, self._clock = send, key, sleep, clock
         self.why = None          # why the last request failed, None after a good one
 
     def _down(self, why):
         self.why = why
         return Down(why)
+
+    def _once(self, path, body, key):
+        """(the answer or None, the HTTP code of a refusal or None, why there is no answer)"""
+        try:
+            got = self._send(path, dict(body, usage={"include": True}), key)
+            self.calls += 1
+            self.usd += float((got.get("usage") or {}).get("cost") or 0)
+            error = got.get("error")
+        except urllib.error.HTTPError as exc:
+            return None, exc.code, "HTTP %d" % exc.code
+        except Exception as exc:            # no answer, or one cut off
+            return None, None, "%s: %s" % (type(exc).__name__, str(exc)[:100])
+        if not error:
+            return got, None, None
+        code = error.get("code") if isinstance(error, dict) else None     # some hosts fail inside a 200
+        return None, code if isinstance(code, int) else None, "error %s in the answer" % code
 
     def _call(self, path, body, good):
         if self.month_usd + self.usd >= MONTH_CAP:
@@ -73,34 +93,36 @@ class Client:
             key = self._key()
         except Down as exc:
             raise self._down(str(exc)) from None
-        why = None
+        began, chat = self._clock(), path == CHAT
         for wait in WAITS + (None,):
-            try:
-                got = self._send(path, dict(body, usage={"include": True}), key)
-                usage = got.get("usage") if isinstance(got, dict) else None
-                self.usd += float((usage or {}).get("cost") or 0)
-                self.calls += 1
-                if good(got):
-                    self.why = None
-                    return got
-                why = "an answer without content"
-            except urllib.error.HTTPError as exc:
-                if exc.code in (401, 402, 403):
-                    raise self._down("OpenRouter refused the account: HTTP %d" % exc.code) from None
-                if exc.code not in (404, 408, 429) and exc.code < 500:
-                    raise
-                why = "HTTP %d" % exc.code
-            except Exception as exc:        # no answer, or one cut off
-                why = "%s: %s" % (type(exc).__name__, str(exc)[:100])
-            if wait:
-                self._sleep(wait)
+            got, code, why = self._once(path, body, key)
+            if got is not None and good(got):
+                self.why = None
+                return got
+            why = why or "an answer without content"
+            if code in (401, 402):
+                raise self._down("OpenRouter refused the account: HTTP %d" % code)
+            if code is not None and code not in (404, 408, 429) and code < 500:
+                break
+            if wait is None or self._clock() - began > PATIENCE:
+                break
+            self._sleep(wait)
+        # Is it the service, or this request? A plain question tells. If that works, one last try.
+        if chat and self._once(CHAT, PING, key)[0] is not None:
+            got, _, again = self._once(path, body, key)
+            if got is not None and good(got):
+                self.why = None
+                return got
+            raise urllib.error.HTTPError(URL + path, 422, "only this request fails: %s" % (again or why), None, None)
+        if code == 403:
+            raise self._down("OpenRouter refused the account: HTTP 403")
         raise self._down("OpenRouter is not answering: %s" % why)
 
     def chat(self, body):
         body = dict(body, model=CHAT_MODEL)
         if (body.pop("chat_template_kwargs", None) or {}).get("enable_thinking") is False:
             body["reasoning"] = {"enabled": False}
-        return self._call("chat/completions", body, lambda got: bool(got.get("choices")))
+        return self._call(CHAT, body, lambda got: bool(got.get("choices")))
 
     def embed(self, rows):
         """{ref: float16 bytes, unit length} for [(ref, text)]."""
@@ -126,9 +148,10 @@ class Client:
         return self.why is None, self.why
 
     def probe(self):
-        """Ask for one vector: whether this tick can use the service at all."""
+        """Ask each model for one thing: whether this tick can use them both."""
         try:
             self.embed([("probe", "probe")])
+            self.chat(PING)
         except OSError as exc:
             self.why = self.why or str(exc)[:120]
         return self.ready()

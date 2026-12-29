@@ -5,7 +5,8 @@ Run by the bridge every daytime tick, next to freshness.py and with the same con
 message, `<keys>\\t<title>\\t<body>`, and `--mark KEYS` only after ntfy has taken it, so a lost push is sent
 again. The keys of a "works again" message start with "-".
 
-    stopped   no finished tick for 3 hours, seen on two runs in a row (after sleep the job needs a moment)
+    stopped   no finished tick for 3 hours and none begun in the last one, seen on two runs in a row (after
+              sleep the job needs a moment)
     models    the hosted models unusable for 2 hours; at once when the budget is spent or the account refused
     feed:X    a feed without a good read for 3 days
     spend     80% of the month's budget used, once a month
@@ -22,6 +23,8 @@ STOPPED = dt.timedelta(hours=3)
 MODELS = dt.timedelta(hours=2)
 FEED = dt.timedelta(days=3)
 SPEND = 0.8
+WORKING = dt.timedelta(hours=1)
+AGAIN = dt.timedelta(minutes=30)     # two sightings further apart than this are not in a row
 
 
 def when(s):
@@ -44,13 +47,15 @@ def save(path, data):
 
 
 def problems(status, now):
-    """{key: detail}"""
+    """{key: detail}, or None when nothing can be said: a tick is at work on an old file."""
     out = {}
     if not status.get("at") or now - when(status["at"]) > STOPPED:
+        if status.get("started") and now - when(status["started"]) <= WORKING:
+            return None
         return {"stopped": status.get("at") or "never"}     # the rest of an old file says nothing about now
     for t in status.get("trouble", []):
-        age = now - when(t["since"])
-        if t["kind"] == "models" and (age >= MODELS or "budget" in t["detail"] or "refused" in t["detail"]
+        age = when(status["at"]) - when(t["since"])         # as long as it was seen to last
+        if t["kind"] == "models" and (age >= MODELS or "budget" in t["detail"] or "refused the account" in t["detail"]
                                       or "no OpenRouter key" in t["detail"]):
             out["models"] = t["detail"]
         elif t["kind"].startswith("feed:") and age >= FEED:
@@ -103,9 +108,12 @@ def main(argv=None):
         return 0
     now = when(a.now) if a.now else dt.datetime.now(dt.timezone.utc)
     found = problems(load(a.status), now)
-    for keys, title, body in messages(found, sent, memory.get("stopped_seen", False)):
+    if found is None:
+        return 0
+    seen = memory.get("stopped_seen")
+    for keys, title, body in messages(found, sent, bool(seen) and now - when(seen) <= AGAIN):
         print("%s\t%s\t%s" % (",".join(keys), title, " ".join(body.split())))
-    save(a.state, dict(memory, sent=sent, stopped_seen="stopped" in found))
+    save(a.state, dict(memory, sent=sent, stopped_seen=now.isoformat() if "stopped" in found else None))
     return 0
 
 

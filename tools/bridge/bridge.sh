@@ -77,6 +77,7 @@ export GIT_TERMINAL_PROMPT=0
 
 notify() {  # notify <title> <tags> <body> -- 0 only when ntfy answered 200; never fails the tick
   local code
+  [ -z "${BRIDGE_QUIET:-}" ] || return 1    # not sent, so not marked as sent: the 07:00 tick does it
   code=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' -H "Title: $1" -H "Tags: $2" -d "$3" \
     "$NTFY_SERVER/$NTFY_TOPIC" 2>/dev/null) || true
   [ "$code" = "200" ] && return 0
@@ -87,18 +88,25 @@ notify() {  # notify <title> <tags> <body> -- 0 only when ntfy answered 200; nev
 # --- watchdog (2026-12-29) ---
 # Every alert here needs this script to run, so none can say that the Mac is off. ntfy holds one
 # scheduled message instead, and about once an hour a tick pushes it further into the future. When the
-# ticks stop, ntfy delivers it: two hours after the last push, or at 08:30 when they stopped overnight.
+# ticks stop, ntfy delivers it: four hours after the last push (three of silence; a closed lid at lunch is
+# no alarm), or at 08:30 the next morning when that would be after 22:00.
 # Same sequence id = the waiting message is replaced (docs.ntfy.sh/publish, "Updating scheduled notifications").
 watchdog() {
-  local at code file="$SCRIPT_DIR/.watchdog-pushed"
+  local at was code file="$SCRIPT_DIR/.watchdog-pushed"
   [ -z "${BRIDGE_QUIET:-}" ] || return 0
   [ -z "$(find "$file" -mmin -50 2>/dev/null)" ] || return 0
-  if [ "$(/bin/date +%H)" -ge 21 ]; then at=$(/bin/date -v+1d -v8H -v30M -v0S +%s); else at=$(/bin/date -v+2H +%s); fi
+  was=$(cat "$file" 2>/dev/null || true)
+  case "$was" in ''|*[!0-9]*) was=0 ;; esac
+  if [ "$was" -gt 0 ] && [ "$was" -lt "$(/bin/date +%s)" ]; then
+    notify "News: your Mac is back" "white_check_mark" "The feed job and the notifications run again." || return 0
+    echo 0 > "$file"
+  fi
+  if [ "$(/bin/date +%H)" -ge 18 ]; then at=$(/bin/date -v+1d -v8H -v30M -v0S +%s); else at=$(/bin/date -v+4H +%s); fi
   code=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' -H "Title: News: nothing heard from your Mac" \
     -H "Tags: warning" -H "At: $at" \
     -d "Last sign of life $(/bin/date '+%d.%m. %H:%M'). While it is off, asleep or offline, new stories and notifications wait." \
     "$NTFY_SERVER/$NTFY_TOPIC/bridge-watchdog" 2>/dev/null) || true
-  if [ "$code" = "200" ]; then : > "$file"; else echo "WARN: watchdog not pushed (HTTP ${code:-000})"; fi
+  if [ "$code" = "200" ]; then echo "$at" > "$file"; else echo "WARN: watchdog not pushed (HTTP ${code:-000})"; fi
 }
 watchdog || true
 
@@ -270,7 +278,7 @@ restore_stash() {
   else
     git reset --hard -q HEAD   # undo the partial apply; the work is intact in stash@{0}
     echo "ERROR: auto-stash conflicts with pulled commits -- your uncommitted changes are PARKED IN 'git stash' (stash@{0}); tree reset so automation can continue"
-    curl -sS --max-time 15 -o /dev/null \
+    [ -n "${BRIDGE_QUIET:-}" ] || curl -sS --max-time 15 -o /dev/null \
       -H "Title: Bridge: local changes parked in git stash" -H "Tags: warning" \
       -d "Uncommitted edits in $REPO conflicted with pulled commits during a bridge tick. Recover them with: git stash list / git stash pop." \
       "$NTFY_SERVER/$NTFY_TOPIC" || true
@@ -298,7 +306,7 @@ if ! pull_out=$(git -c user.email=bridge@khalic-lab -c user.name="Bridge" pull -
   git rebase --abort 2>/dev/null || true   # a mid-rebase failure leaves a rebase in progress; clear it
   restore_stash
   pull_failed "$(printf '%s' "$pull_out" | grep -m1 -E 'fatal|error|CONFLICT' | cut -c1-160)"
-  pages_selfheal || true    # detection is read-only; don't let a pull failure blind the deploy check
+  [ -n "${BRIDGE_QUIET:-}" ] || pages_selfheal || true    # detection is read-only; don't let a pull failure blind the deploy check
   exit 1
 fi
 printf '%s\n' "$pull_out"

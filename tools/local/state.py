@@ -27,7 +27,12 @@ SAME = "same"
 DEVELOPMENT = "development"
 NEW = "new"
 
-SCHEMA = """
+VECTORS = """
+CREATE TABLE IF NOT EXISTS vectors (
+  ref TEXT NOT NULL, model TEXT NOT NULL, text_hash TEXT NOT NULL, day TEXT NOT NULL,
+  vec BLOB NOT NULL, PRIMARY KEY (ref, model));
+"""
+SCHEMA = VECTORS + """
 CREATE TABLE IF NOT EXISTS feeds (
   name TEXT PRIMARY KEY, url TEXT, etag TEXT, last_modified TEXT, last_status TEXT,
   last_ok TEXT, fails INTEGER NOT NULL DEFAULT 0, backoff_until TEXT);
@@ -44,9 +49,6 @@ CREATE INDEX IF NOT EXISTS items_status ON items(status);
 CREATE TABLE IF NOT EXISTS item_keys (
   key TEXT NOT NULL, item INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
   PRIMARY KEY (key, item));
-CREATE TABLE IF NOT EXISTS vectors (
-  ref TEXT PRIMARY KEY, model TEXT NOT NULL, text_hash TEXT NOT NULL, day TEXT NOT NULL,
-  vec BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS decisions (
   id INTEGER PRIMARY KEY, item INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
   other TEXT NOT NULL, score REAL, label TEXT, model TEXT, secs REAL, at TEXT NOT NULL, note TEXT);
@@ -72,6 +74,11 @@ def connect(path):
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
+    if sum(r["pk"] > 0 for r in conn.execute("PRAGMA table_info(vectors)")) == 1:
+        # A file from before 2026-12-29 held one model's vector per text; the two engines need one each.
+        conn.executescript("BEGIN; ALTER TABLE vectors RENAME TO vectors_old;" + VECTORS +
+                           "INSERT INTO vectors SELECT ref, model, text_hash, day, vec FROM vectors_old;"
+                           "DROP TABLE vectors_old; COMMIT;")
     if "topics" not in [r["name"] for r in conn.execute("PRAGMA table_info(items)")]:
         conn.execute("ALTER TABLE items ADD COLUMN topics TEXT")    # a file from before 2026-12-29
     return conn

@@ -962,7 +962,8 @@ with the date it began. The bridge reads it with `tools/health/lane.py` and send
 when it is over: no finished tick for 3 hours, hosted models gone for 2 hours (at once when the account is refused or the
 budget is spent), a source silent for 3 days, 80% of the budget used. Late editions are `tools/health/freshness.py`.
 None of this runs when the Mac is off, so ntfy itself holds a scheduled "nothing heard from your Mac" message, which the
-bridge pushes further into the future about once an hour.
+bridge pushes further into the future about once an hour: it arrives after about three hours of silence, or at 08:30
+when that would be late in the evening.
 
 In the two hours before a News edition (the only desk that reads one so far; `DESKS` in the file below, and
 `_shared/desk-sheet.md` in the writer's prompt), the tick also writes its **desk sheet** (`tools/local/desk_sheet.py`): every story of that

@@ -27,7 +27,7 @@ FAKE_CURL = """#!/bin/sh
 title=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    -H) case "$2" in "Title: "*) title="${2#Title: }" ;; esac; shift 2 ;;
+    -H) case "$2" in "Title: "*) title="${2#Title: }" ;; "At: "*) echo "${2#At: }" >> "$FAKE_NTFY_LOG.at" ;; esac; shift 2 ;;
     -d|-o|-w|--max-time|-X) shift 2 ;;
     *) shift ;;
   esac
@@ -170,12 +170,38 @@ class TickTest(unittest.TestCase):
         self._tick()
         self._tick()
         self.assertEqual((self._pushes(watchdog), self._pushes(watchdog, 200)), (2, 1))
+        with open(self.ntfy_log + ".at") as fh:
+            at = int(fh.read().split()[-1])
+        due = time.localtime(at)
+        self.assertTrue(at - time.time() > 3.9 * 3600 and at - time.time() < 16 * 3600, due)
+        self.assertTrue((due.tm_hour, due.tm_min) == (8, 30) or due.tm_hour < 22, due)
         os.utime(mark, (time.time() - 3300,) * 2)
         self._tick(BRIDGE_QUIET="1")
         self.assertEqual(self._pushes(watchdog, 200), 1)
         self._break_origin()                    # a failing pull has its own alert: the Mac is alive
         self._tick()
         self.assertEqual(self._pushes(watchdog, 200), 2)
+
+    def test_the_mac_says_when_it_is_back(self):
+        mark = os.path.join(self.bridge_dir, ".watchdog-pushed")
+        with open(mark, "w") as fh:
+            fh.write("1700000000\n")            # the message was due then, so it has been delivered
+        os.utime(mark, (1700000000,) * 2)
+        self._tick(BRIDGE_QUIET="1")
+        self.assertEqual(self._pushes(".*"), 0)
+        self._tick()
+        self._tick()
+        self.assertEqual(self._pushes("News: your Mac is back", 200), 1)
+
+    def test_a_quiet_tick_that_cannot_pull_notifies_nobody(self):
+        self._break_origin()
+        for _ in range(5):
+            self._tick()
+        before = self._pushes(".*")
+        self._tick(BRIDGE_QUIET="1")
+        self.assertEqual(self._pushes(".*"), before)
+        self._tick()
+        self.assertEqual(self._pushes("Bridge: git pull failing", 200), 1)
 
     def _sheet(self, name, text, age_minutes=0):
         folder = os.path.join(self.tmp, "lane", "desk")

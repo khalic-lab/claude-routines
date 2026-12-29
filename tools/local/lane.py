@@ -66,6 +66,7 @@ SHARED_BY = 3            # a link this many entries of one answer share is not a
 GIVE_UP = 3              # failed questions about one item before it counts as new, unjudged
 TOPIC_HOURS = 48         # an item still without topics after this stays without
 MODEL_BUDGET = 900        # seconds of model time in one tick; what is left waits for the next
+EMBED_CHUNK = 512        # vectors are saved after this many, so a failure keeps what was done
 VECTOR_MODEL = "%s@%s" % (embedder.REPO_ID.split("/")[1], embedder.REVISION[:8])
 # The owner's shell points these at a bundle curl rejects, and then every HTTPS request fails.
 DATA_CLONE = os.path.join(os.environ.get("LANE_DIR") or "/usr/local/src/claude-routines-local", "data")
@@ -369,13 +370,16 @@ def attach_vectors(conn, records, embed, model=VECTOR_MODEL):
             todo.append((rec["ref"], text))
         else:
             rec["vec"] = _unpack(row["vec"])
-    fresh = embed(todo)
-    for rec in records:
-        if rec["ref"] in fresh:
-            blob = fresh[rec["ref"]]
+    by_ref, began = {rec["ref"]: rec for rec in records}, time.monotonic()
+    for start in range(0, len(todo), EMBED_CHUNK):
+        if time.monotonic() - began > MODEL_BUDGET:
+            raise RuntimeError("out of time, %d of %d texts left for the next tick" % (len(todo) - start, len(todo)))
+        for ref, blob in embed(todo[start:start + EMBED_CHUNK]).items():
+            rec = by_ref[ref]
             conn.execute("INSERT OR REPLACE INTO vectors (ref, model, text_hash, day, vec) VALUES (?,?,?,?,?)",
-                         (rec["ref"], model, rec["hash"], rec["at"].date().isoformat(), blob))
+                         (ref, model, rec["hash"], rec["at"].date().isoformat(), blob))
             rec["vec"] = _unpack(blob)
+        conn.commit()
 
 
 def item_records(conn, where, args=()):
@@ -547,12 +551,12 @@ def in_hours(span, hour):
 
 
 def tick(conn, repo, feeds, now, fetch=fetch_feed, embed=run_embedder, ask=judge.ask, ask_topics=topics.ask,
-         ready=judge.ready, models=True, vectors=(VECTOR_MODEL, COMPARE_MIN), failures=None):
+         ready=judge.ready, models=True, vectors=(VECTOR_MODEL, COMPARE_MIN), failures=None, polling=True):
     """One pass. Every stage commits, so a tick that dies resumes at the item it was on. Without
     `models` it only gathers: what the mechanical checks cannot settle stays open for a later tick.
-    Why a model could not be used, if so, is appended to `failures`."""
+    Why a model could not be used, if so, is appended to `failures`. Without `polling` it only goes on with what is stored."""
     t0 = time.time()
-    entries, polled = poll(conn, feeds, now, fetch=fetch)
+    entries, polled = poll(conn, feeds if polling else {}, now, fetch=fetch)
     ingest(conn, feeds, entries, now)
     conn.commit()
     stories = published_stories(repo, now)
@@ -600,6 +604,13 @@ def run_tick(conn, a, feeds, now, client=None):
                        ask_topics=functools.partial(topics.ask, post=client.chat), ready=client.ready,
                        vectors=(openrouter.VECTOR_MODEL, openrouter.COMPARE_MIN))
         tick(conn, a.repo, feeds, now, models=engine != "none", failures=failures, **use)
+        if engine == "openrouter" and mac and (failures or not client.ready()[0]):
+            log("  the Mac goes on where the hosted models stopped")
+            engine = "mac"
+            tick(conn, a.repo, feeds, now, polling=False)
+    except BaseException:
+        conn.rollback()                     # a feed's new etag without its items would hide them for good
+        raise
     finally:
         if client:
             lane_health.add_spend(conn, now, client.calls, client.usd)
@@ -625,6 +636,8 @@ def cmd_tick(a):
         log("== tick %s ==" % state.iso(now))
         if a.refresh:
             refresh(a.repo)
+        if a.status:
+            lane_health.started(a.status, now)
         conn = state.connect(a.db)
         try:
             feeds = load_feeds(a.feeds or os.path.join(_REPO, "sources", "feeds.yml"))
