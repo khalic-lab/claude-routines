@@ -72,6 +72,12 @@ class ClientTest(unittest.TestCase):
         c = self.client(said('{"topics":["health"]}'))
         self.assertEqual(topics.ask({"domain": "a", "title": "T", "summary": ""}, post=c.chat).label, "health")
 
+    def test_the_live_feed_has_its_own_model(self):
+        c = self.client(said("{}"))
+        self.assertEqual(c.write({"messages": [], "reasoning": {"effort": "low"}})["choices"][0]["message"]["content"], "{}")
+        self.assertEqual((self.sent[0][1]["model"], self.sent[0][1]["reasoning"]), (openrouter.WRITE_MODEL, {"effort": "low"}))
+        self.assertAlmostEqual(c.usd, 0.001)
+
     def test_a_busy_service_is_asked_again_after_a_wait(self):
         c = self.client(http(429), OSError("reset"), {"error": {"code": 502}}, said("x"))
         self.assertEqual(c.chat({})["model"], "real")
@@ -404,6 +410,17 @@ class AlertTest(unittest.TestCase):
 
     def test_the_budget_warning(self):
         self.assertEqual([list(self.found(month_usd=u, month_cap=5.0)) for u in (3.9, 4.0)], [[], ["spend:2026-12"]])
+
+    def test_a_live_feed_that_stands_still_is_told_once_and_not_twice_for_one_cause(self):
+        def trouble(hours, *kinds):
+            return self.found(trouble=[{"kind": k, "since": state.iso(NOW - dt.timedelta(hours=hours)), "detail": "x"} for k in kinds])
+        self.assertEqual([trouble(2, "live"), trouble(3, "live"), trouble(3, "live", "models")],
+                         [{"live": None}, {"live": "x"}, {"live": None, "models": "x"}])
+        self.assertEqual([k for k, _, _ in alerts.messages({"live": "x"}, [], False)], [["live"]])
+        self.assertEqual(alerts.messages({"live": "x"}, ["live"], False), [])
+        self.assertIn("the live feed", alerts.messages({}, ["live"], False)[0][2])
+        self.assertEqual([k for k, _, _ in alerts.messages(trouble(3, "live", "models"), ["live"], False)], [["models"]], "not over")
+        self.assertEqual(alerts.messages(trouble(2, "live"), [], False), [])
 
     def test_silent_feeds_share_one_message(self):
         got = alerts.messages({"feed:b": "HTTP 403", "feed:a": "no answer"}, [], False)

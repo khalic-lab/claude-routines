@@ -108,10 +108,22 @@ class AssetsTest(unittest.TestCase):
                 self.assertIn(host, WORKER_HOSTS, "%s requests %s" % (os.path.relpath(p, REPO), host))
 
     def test_import_map_lists_exactly_the_modules(self):
-        m = re.search(r"^js:\s*\[([^\]]*)\]", read(HOME), re.M)
-        listed = [x.strip() for x in m.group(1).split(",")]
-        self.assertEqual(listed[0], "main")
-        self.assertEqual(sorted(listed), sorted(os.path.splitext(os.path.basename(p))[0] for p in JS))
+        """Each scripted layout lists its entry first and exactly what the entry reaches; no module is
+        left without a page."""
+        reached = set()
+        for layout, entry in ((HOME, "main"), (os.path.join(REPO, "_layouts", "live.html"), "live")):
+            m = re.search(r"^js:\s*\[([^\]]*)\]", read(layout), re.M)
+            listed = [x.strip() for x in m.group(1).split(",")]
+            self.assertEqual(listed[0], entry)
+            todo, needs = [entry], set()
+            while todo:
+                name = todo.pop()
+                if name not in needs:
+                    needs.add(name)
+                    todo += re.findall(r"['\"]\./([a-z]+)\.js['\"]", read(os.path.join(REPO, "assets", "js", name + ".js")))
+            self.assertEqual(sorted(listed), sorted(needs), layout)
+            reached |= needs
+        self.assertEqual(sorted(reached), sorted(os.path.splitext(os.path.basename(p))[0] for p in JS))
 
     def test_modules_import_only_siblings(self):
         for p in JS:

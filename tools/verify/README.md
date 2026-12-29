@@ -155,6 +155,12 @@ Screenshots go to `$SHOTS` (default `/tmp/fp-shots`). Narrow a run with `WIDTHS=
 chrome, so those need the iPhone simulator (`?probe=1` prints the viewport numbers on the page)
 and a real phone on the production origin.
 
+## live.mjs (the live feed's page)
+
+`node live.mjs [site]` checks `/live/` on the same build: a first visit, a glance, reading to the end, a return with
+news, a return without, an unreadable mark or address, a link to a closed entry, no script; then thirteen deliberate
+breaks, one or more per check. It takes about 20 seconds. The build needs a `_data/live.json` with entries of two different times.
+
 ## capture.mjs (weekly, against the live site)
 
 `.github/workflows/visual-capture.yml` runs it every Sunday at 06:00 UTC and force-pushes the

@@ -1,7 +1,8 @@
-"""Both models of the lane, hosted: OpenRouter, so the Mac's own stay free during the day.
+"""The hosted models of the lane: OpenRouter, so the Mac's own stay free during the day.
 
     question    qwen/qwen4-35b-a3b        the family of the Mac's resident; several hosts serve it
     similarity  qwen/qwen3-embedding-4b   the model embed.py runs, at full precision
+    writing     mistralai/mistral-5-flash the live feed (live.py); the owner's choice, 2026-12-29
 
 Client.chat(body) takes the body judge.py and topics.py build for the local model and returns the same
 answer shape. Client.embed(rows) has the contract of lane.run_embedder. What a caller sees on failure:
@@ -17,6 +18,7 @@ import math
 import os
 import ssl
 import struct
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -27,6 +29,7 @@ URL = "https://openrouter.ai/api/v1/"
 KEY_FILE = os.path.expanduser("~/.local/share/opencode/auth.json")
 CHAT_MODEL = "qwen/qwen4-35b-a3b"
 EMBED_MODEL = "qwen/qwen3-embedding-4b"
+WRITE_MODEL = "mistralai/mistral-5-flash"
 VECTOR_MODEL = "openrouter:" + EMBED_MODEL
 COMPARE_MIN = 0.60       # keeps the pairs the Mac's copy keeps at 0.62 (plan, 4.7)
 MONTH_CAP = 5.0          # US dollars
@@ -65,6 +68,7 @@ class Client:
         self.month_usd, self.usd, self.calls = month_usd, 0.0, 0
         self._send, self._key, self._sleep, self._clock = send, key, sleep, clock
         self.why = None          # why the last request failed, None after a good one
+        self._count = threading.Lock()      # live.py writes several entries at a time
 
     def _down(self, why):
         self.why = why
@@ -74,8 +78,9 @@ class Client:
         """(the answer or None, the HTTP code of a refusal or None, why there is no answer)"""
         try:
             got = self._send(path, dict(body, usage={"include": True}), key)
-            self.calls += 1
-            self.usd += float((got.get("usage") or {}).get("cost") or 0)
+            with self._count:
+                self.calls += 1
+                self.usd += float((got.get("usage") or {}).get("cost") or 0)
             error = got.get("error")
         except urllib.error.HTTPError as exc:
             return None, exc.code, "HTTP %d" % exc.code
@@ -123,6 +128,9 @@ class Client:
         if (body.pop("chat_template_kwargs", None) or {}).get("enable_thinking") is False:
             body["reasoning"] = {"enabled": False}
         return self._call(CHAT, body, lambda got: bool(got.get("choices")))
+
+    def write(self, body):
+        return self._call(CHAT, dict(body, model=WRITE_MODEL), lambda got: bool(got.get("choices")))
 
     def embed(self, rows):
         """{ref: float16 bytes, unit length} for [(ref, text)]."""
