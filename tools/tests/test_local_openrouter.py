@@ -405,7 +405,7 @@ class AlertTest(unittest.TestCase):
         self.assertEqual(self.since("models", "OpenRouter is not answering: URLError: Connection refused", minutes=1), {})
 
     def test_what_does_not_mend_itself_is_told_at_once(self):
-        for why in ("the month's budget of $5 is spent", "OpenRouter refused the account: HTTP 402", "no OpenRouter key: KeyError"):
+        for why in ("the month's budget of $15 is spent", "OpenRouter refused the account: HTTP 402", "no OpenRouter key: KeyError"):
             self.assertIn("models", self.since("models", why, minutes=1))
 
     def test_the_budget_warning(self):
