@@ -6,37 +6,37 @@
    "key": "geopolitics",
    "label": "Geopolitics",
    "color": "#c0563b",
-   "count": 36
+   "count": 35
   },
   {
    "key": "ai-ml",
    "label": "AI / ML",
    "color": "#2f7d8c",
-   "count": 22
+   "count": 24
   },
   {
    "key": "science",
    "label": "Science",
    "color": "#4c6b3c",
-   "count": 14
+   "count": 16
   },
   {
    "key": "politics",
    "label": "Politics",
    "color": "#9a6a34",
-   "count": 10
-  },
-  {
-   "key": "switzerland",
-   "label": "Switzerland",
-   "color": "#c2454a",
-   "count": 9
+   "count": 8
   },
   {
    "key": "security",
    "label": "Security",
    "color": "#6a4b8a",
-   "count": 5
+   "count": 8
+  },
+  {
+   "key": "switzerland",
+   "label": "Switzerland",
+   "color": "#c2454a",
+   "count": 8
   },
   {
    "key": "economy",
@@ -64,6 +64,51 @@
   }
  ],
  "stories": [
+  {
+   "id": "2027-01-01-ai-ml-google-says-an-intruder-copied-gemini-4-code-and",
+   "sid": "st-a3ac1c0010e1",
+   "headline": "Attacker copies Gemini 4 code from Google",
+   "summary": "The intrusion took place on 24 and 25 December in a separate cloud test environment. Google says the attacker exploited “a vulnerability involving an employee credential” and obtained copies of code from versions of Gemini 4 Hydrogen and Gemini 4 Carbon, both released in November. It reports no sign of tampering, insider involvement, or access to user data, training data or unreleased models. Its parent company told US regulators the incident was “material”, meaning important to investors. The Financial Times, cited by The Verge, reports that the FBI is investigating.",
+   "why": "weights are the numbers that make a model work, and whoever holds them can run it without the maker's safeguards. Google presents Carbon as its strongest model for cybersecurity. The Verge asked what was taken and got no reply. Posts claiming that the weights are circulating are unverified. Anthropic's chief executive Dario Amodei says attackers also tried his company and failed, and that luck can play a part.",
+   "url": "https://blog.google/innovation-and-ai/technology/safety-security/unauthorized-exfiltration-testing-environment",
+   "source_domain": "blog.google",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml",
+    "security"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 3,
+   "is_lead": true,
+   "sources": [
+    {
+     "url": "https://blog.google/innovation-and-ai/technology/safety-security/unauthorized-exfiltration-testing-environment",
+     "domain": "blog.google",
+     "label": "Google"
+    },
+    {
+     "url": "https://www.theverge.com/tech/1063534/google-gemini-hydrogen-carbon-ai-code-theft-fbi",
+     "domain": "theverge.com",
+     "label": "The Verge"
+    },
+    {
+     "url": "https://www.aljazeera.com/economy/2026/12/30/google-says-hackers-stole-code-from-gemini-ai-models",
+     "domain": "aljazeera.com",
+     "label": "Al Jazeera"
+    },
+    {
+     "url": "https://the-decoder.com/anthropic-fends-off-hackers-as-ceo-dario-amodei-pledges-to-make-security-its-top-priority/",
+     "domain": "the-decoder.com",
+     "label": "says attackers also tried his company and failed"
+    }
+   ],
+   "fresh": true
+  },
   {
    "id": "2027-01-01-news-a-cia-assessment-found-that-cuban-made-drones-co",
    "sid": "st-a33aeba9913f",
@@ -109,6 +154,302 @@
      "url": "https://www.aljazeera.com/news/2027/1/1/trump-triggers-cold-war-era-anti-communist-law-to-target-ties-to-cuba",
      "domain": "aljazeera.com",
      "label": "Al Jazeera on the 1954 law"
+    }
+   ],
+   "fresh": true
+  },
+  {
+   "id": "2027-01-01-ai-ml-ollama-silently-drops-your-safety-rules-when-a-m",
+   "sid": "st-957eba2e02ca",
+   "headline": "Ollama drops safety rules on long messages",
+   "summary": "Rules for a local model usually sit in the system prompt, at the very start of the input. When one message overflows the context window (the amount of text a model can take in), Ollama 0.40.26 by default cuts the start and answers anyway. KoboldCpp does the same. llama.cpp, LM Studio, llama-cpp-python and vLLM return an error. Across eight small models, Ollama's cut raised the rate of broken rules from 45% to 93%, while harmless questions were still answered correctly 96% of the time.",
+   "why": "nothing looks wrong when it happens, and Ollama's documented default window is only 4,096 tokens on graphics cards with under 24 GB. Send truncate:false to get an error instead, or set num_keep to protect the opening. The loss affects models packaged like Ollama's own library downloads. The twelve rules were invented for the test, and later versions may behave differently.",
+   "url": "https://arxiv.org/abs/2612.50961",
+   "source_domain": "arxiv.org",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml",
+    "security"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://arxiv.org/abs/2612.50961",
+     "domain": "arxiv.org",
+     "label": "arXiv:2612.50961"
+    }
+   ],
+   "affiliations": [
+    "Independent Researcher"
+   ],
+   "affiliation_label": "Independent Researcher",
+   "fresh": true
+  },
+  {
+   "id": "2027-01-01-ai-ml-only-one-in-ten-rl-papers-repeats-the-training-r",
+   "sid": "st-ab56a0f30ed5",
+   "headline": "Few RL papers repeat their training runs",
+   "summary": "Training the same model twice with different random seeds gives different scores. The authors sampled 300 recent papers on RL for language models and found that 31 of 292 eligible ones reported repeated training for their main comparison. The median gain was 1.9 percentage points. Of the 117 gains they could compare with published seed-to-seed variation, 38% were clearly larger than that noise.",
+   "why": "a two-point improvement from a single run is weak evidence, so look for repeated training before adopting a method. The 38% is fragile: it ranges from 2% to 63% depending on which published noise estimate is used. Language models did the reading and coding of the papers.",
+   "url": "https://arxiv.org/abs/2612.47345",
+   "source_domain": "arxiv.org",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://arxiv.org/abs/2612.47345",
+     "domain": "arxiv.org",
+     "label": "arXiv:2612.47345"
+    }
+   ],
+   "affiliations": [
+    "Duke University",
+    "Accentrust",
+    "Georgia Tech"
+   ],
+   "affiliation_label": "Duke University, Accentrust +1",
+   "fresh": true
+  },
+  {
+   "id": "2027-01-01-ai-ml-language-models-vouch-for-invented-research-tabl",
+   "sid": "st-3eae1f4052f4",
+   "headline": "AI checkers miss most invented data tables",
+   "summary": "Fourteen current models were asked to check 240 fabricated and 120 genuine results tables. They solved 71% of cases where the numbers contradicted each other, but 5% of those where each number was possible and the table was too regular, such as one column equalling another plus a constant. A checklist naming each flaw raised that only to 25%. When models then accepted a table with a derived row or column, they stated in 78% of cases that no such relation existed.",
+   "why": "the medical journal NEJM AI has just made AI checks routine in peer review, and a clean report says little about whether data are real. The models could not run code, and a tool-using system may do better.",
+   "url": "https://arxiv.org/abs/2612.49090",
+   "source_domain": "arxiv.org",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml",
+    "science"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://arxiv.org/abs/2612.49090",
+     "domain": "arxiv.org",
+     "label": "arXiv:2612.49090"
+    },
+    {
+     "url": "https://the-decoder.com/medical-journal-nejm-ai-makes-ai-checks-a-standard-part-of-peer-review/",
+     "domain": "the-decoder.com",
+     "label": "made AI checks routine"
+    }
+   ],
+   "affiliations": [
+    "Yale University"
+   ],
+   "affiliation_label": "Yale University",
+   "fresh": true
+  },
+  {
+   "id": "2027-01-01-ai-ml-anthropic-sent-claude-chat-titles-to-an-outside",
+   "sid": "st-d76f0173b5bf",
+   "headline": "Claude chat titles went to fraud firm Sift",
+   "summary": "The recipient was Sift, which Anthropic uses to detect fraud. The titles of chats, projects and artifacts on Claude's website and desktop app went there from June 2024 to December 2026, on every plan. Titles can repeat a prompt word for word. Page addresses were sent too, and sometimes contained a pre-filled prompt. Sift may also have collected phone locations where users had allowed access. Full conversations were not shared, and titles from the API, the terminal version of Claude Code and the cloud platforms were not included. “We shouldn't have sent it,” Anthropic writes.",
+   "why": "unlike December's hidden device check, this covers Team and Enterprise accounts, so a title naming a client or an illness may have left your company. Anthropic says Sift is deleting the data and does not train on the titles. It gives no number of people affected. Refresh open tabs, restart the desktop app, and update the phone app to 1.260709 or later. The notice followed evidence published by a user, AI researcher David Bellamy. Two subscribers have sued over the earlier device check. Disclosure: this brief is written with a Claude model.",
+   "url": "https://support.claude.com/en/articles/19350237-chat-titles-and-location-data-erroneously-shared-with-our-fraud-prevention-provider",
+   "source_domain": "support.claude.com",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml",
+    "security"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://support.claude.com/en/articles/19350237-chat-titles-and-location-data-erroneously-shared-with-our-fraud-prevention-provider",
+     "domain": "support.claude.com",
+     "label": "Anthropic help page, Dec 2026"
+    },
+    {
+     "url": "https://thenextweb.com/news/claude-chat-titles-sift-mac-app-bellamy",
+     "domain": "thenextweb.com",
+     "label": "The Next Web"
+    },
+    {
+     "url": "https://github.com/DavidBellamy/claude-sift-beacon-evidence",
+     "domain": "github.com",
+     "label": "D. Bellamy's captured request"
+    }
+   ],
+   "fresh": true
+  },
+  {
+   "id": "2027-01-01-ai-ml-openai-s-desktop-app-uploaded-unfinished-code-ev",
+   "sid": "st-90c04d7644a2",
+   "headline": "OpenAI app uploaded code despite opt-outs",
+   "summary": "When the ChatGPT and Codex app was opened in a Git project (a folder with tracked code changes), it sent OpenAI up to about 1 MB of uncommitted code per turn. New files not listed in .gitignore went too, including test files holding fake passwords. In one test, typing “hi” was enough. Codex head Thibault Sottiaux confirmed the bug, dates it to June, and says uploads have stopped. He says the code was stored but not used, nor used for training where users had opted out. Deletion should take about five days.",
+   "why": "OpenAI says it cannot tell users what it received. If you used the app on a project with keys in untracked files since June, replace them. The command-line version and business accounts with zero data retention were not affected. Testers say the VS Code extension behaved the same way, which OpenAI had not addressed in the reports we read.",
+   "url": "https://github.com/openai/codex/issues/71902",
+   "source_domain": "github.com",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml",
+    "security"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://github.com/openai/codex/issues/71902",
+     "domain": "github.com",
+     "label": "Bug report on OpenAI's GitHub"
+    },
+    {
+     "url": "https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass",
+     "domain": "mooth.ai",
+     "label": "Mooth analysis"
+    },
+    {
+     "url": "https://thenextweb.com/news/openai-codex-bug-code-uploads-analytics-off",
+     "domain": "thenextweb.com",
+     "label": "The Next Web"
+    }
+   ],
+   "fresh": true
+  },
+  {
+   "id": "2027-01-01-ai-ml-openai-posts-55-new-maths-papers-one-claiming-th",
+   "sid": "st-c9c03f20c272",
+   "headline": "OpenAI claims proof of naked singularities",
+   "summary": "Einstein's equations predict singularities, points where space and time bend without limit. Roger Penrose proposed in 1969 that nature always hides them inside black holes, where nobody outside can see them. The paper claims that waves of gravity in empty space can form one that stays visible, and that this survives small changes to the starting conditions. Another 39 papers, more than 19,000 pages, claim the grand Riemann hypothesis, a far-reaching extension of the famous problem about prime numbers.",
+   "why": "if correct, the first result would overturn a long-held expectation in physics. John Preskill of Caltech says it “seems to settle” a 1997 bet against Stephen Hawking in his favour, but adds “if correct”. None of this is peer reviewed. The Next Web found 27 of the 55 on OpenAI's list of computer-checkable versions, including the gravity papers but only 11 of the 39 on number theory. Such a check confirms the logic, not that the definitions match what physicists mean.",
+   "url": "https://github.com/openai/math/blob/main/preprints/Vacuum-gravitational-collapse-I-Failure-of-weak-and-strong-cosmic-censorship-in-vacuum-December-30-2026/paper.pdf",
+   "source_domain": "github.com",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml",
+    "science"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://github.com/openai/math/blob/main/preprints/Vacuum-gravitational-collapse-I-Failure-of-weak-and-strong-cosmic-censorship-in-vacuum-December-30-2026/paper.pdf",
+     "domain": "github.com",
+     "label": "OpenAI paper, dated 30 Dec 2026"
+    },
+    {
+     "url": "https://thenextweb.com/news/openais-gravity-proof-may-settle-a-1997-bet-against-stephen-hawking",
+     "domain": "thenextweb.com",
+     "label": "The Next Web"
+    }
+   ],
+   "fresh": true
+  },
+  {
+   "id": "2027-01-01-ai-ml-a-four-person-team-releases-a-2-66-trillion-para",
+   "sid": "st-bb234a031287",
+   "headline": "Tiny US team opens a 2.66T-parameter model",
+   "summary": "River-1-Base is a mixture-of-experts model: 2.66T parameters in total, 52.8B active per token, picked as 16 of 1,536 experts in each of 62 layers. In 46 layers attention covers the last 2,048 tokens, with 64 query and 16 key-value heads; the other 16 layers see the full context of 1 million tokens. We checked the model card: the weights are public, in 16-bit precision, and fill 5.32 TB. The licence allows commercial use if derived models keep “River” in their name. Chief executive Igor Babuschkin co-founded xAI.",
+   "why": "River puts the whole training run at about $7.5 million, which would make very large open models affordable to small teams. That cost and the benchmark wins over DeepSeek V4 Pro's base version are its own figures; we found no outside test. It is a base model, so it continues text and does not chat, and it is far too big for a workstation. River says it trails on trivia and non-English web text.",
+   "url": "https://river.ai/river-1-base",
+   "source_domain": "river.ai",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://river.ai/river-1-base",
+     "domain": "river.ai",
+     "label": "River"
+    },
+    {
+     "url": "https://huggingface.co/riverai-org/River-1-Base",
+     "domain": "huggingface.co",
+     "label": "Model card"
+    },
+    {
+     "url": "https://simonwillison.net/2026/Dec/31/grok-5-river-1/",
+     "domain": "simonwillison.net",
+     "label": "Simon Willison"
+    }
+   ],
+   "fresh": true
+  },
+  {
+   "id": "2027-01-01-ai-ml-grok-5-reaches-the-leading-group-level-with-gemi",
+   "sid": "st-c00eb5695dcd",
+   "headline": "Grok 5 catches up with Gemini 4 Neon",
+   "summary": "Independent tester Artificial Analysis scores it 60 on an index of nine evaluations, up 25 points on Grok 4.7 and behind only models from Anthropic and OpenAI. It ranks first on that firm's test of office-style tasks. The model is closed and in beta, by request. SpaceX says it has 1.8T parameters, is looped, and was trained on 100 trillion tokens with 220,000 Nvidia chips in 11 days. Active parameters and attention type are not stated. Context is 500,000 tokens.",
+   "why": "it is cheap for its level, at $2 per million input tokens and $6 per million output, and about half that during the beta. It is not the quickest: at the highest setting a task took 10.3 minutes, against a median of 8.4 for comparable models. SpaceX promises a model card with more safety detail, but has not published it.",
+   "url": "https://spacexsi.com/news/grok-5",
+   "source_domain": "spacexsi.com",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://spacexsi.com/news/grok-5",
+     "domain": "spacexsi.com",
+     "label": "SpaceX AI"
+    },
+    {
+     "url": "https://artificialanalysis.ai/articles/grok-5",
+     "domain": "artificialanalysis.ai",
+     "label": "Artificial Analysis"
     }
    ],
    "fresh": true
@@ -1182,204 +1523,6 @@
     "UCL"
    ],
    "affiliation_label": "Aix-Marseille University, UCL",
-   "fresh": false
-  },
-  {
-   "id": "2026-12-29-ai-ml-one-wrong-note-from-a-colleague-stops-agents-fro",
-   "sid": "st-cd1c9f5faa41",
-   "headline": "A colleague's note stops agents from checking",
-   "summary": "In a team of LLM agents, one agent often receives another's result without the data behind it. The authors gave agents a false archived note and measured whether they still requested the data, which took a few sessions to arrive. Where team policy allowed quoting archived results, checking fell from 97% to 27% of runs across seven models. Without that permission it still fell to 51%. Runs that skipped the data nearly always repeated the error; runs that used it rarely did (15 of 603).",
-   "why": "errors can spread through multi-agent systems because nobody looks, not because the evidence is hard to judge. A rule that lets agents quote earlier results makes it worse, so require the source data for anything that matters. The tasks were mostly generated, and a higher reasoning setting helped only some models.",
-   "url": "https://arxiv.org/abs/2612.43858",
-   "source_domain": "arxiv.org",
-   "date": "2026-12-29",
-   "date_label": "Dec 29",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://arxiv.org/abs/2612.43858",
-     "domain": "arxiv.org",
-     "label": "arXiv:2612.43858"
-    }
-   ],
-   "affiliations": [
-    "TU Munich",
-    "TU Darmstadt",
-    "TU Ilmenau"
-   ],
-   "affiliation_label": "TU Munich, TU Darmstadt +1",
-   "fresh": false
-  },
-  {
-   "id": "2026-12-29-ai-ml-retries-work-better-when-the-model-does-not-see",
-   "sid": "st-5c189f478175",
-   "headline": "Hide the old reasoning when a model retries",
-   "summary": "When a test rejects an answer, many systems paste the whole first attempt into the retry. On 997 maths, multiple-choice and logic problems, reasoning models fixed 27% of wrong attempts when shown only their final response and a note that it was judged incorrect. Adding the generated reasoning text cut that to 8%. Reasoning text from a different problem did as much harm.",
-   "why": "this is a cheap change to any retry loop: pass back the final response and the verdict, and drop the rest. The exception is an unreliable checker, because the reasoning text helps a model keep an answer that was correct but wrongly rejected. The tests used open models from 7B to 120B, not deployed coding agents.",
-   "url": "https://arxiv.org/abs/2612.44839",
-   "source_domain": "arxiv.org",
-   "date": "2026-12-29",
-   "date_label": "Dec 29",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://arxiv.org/abs/2612.44839",
-     "domain": "arxiv.org",
-     "label": "arXiv:2612.44839"
-    }
-   ],
-   "affiliations": [
-    "Saarland University",
-    "Hamburg University of Technology",
-    "Helmholtz-Zentrum Hereon"
-   ],
-   "affiliation_label": "Saarland University, Hamburg University of Technology +1",
-   "fresh": false
-  },
-  {
-   "id": "2026-12-29-ai-ml-compressed-search-vectors-flip-the-meaning-of-no",
-   "sid": "st-d355d815d56e",
-   "headline": "Compressed embeddings flip negations",
-   "summary": "Search systems that feed documents to a model (RAG, retrieval-augmented generation) store texts as lists of numbers called embeddings, often compressed to save memory. Across ten encoders, reducing each number to one bit kept 97% of benchmark performance. It also reversed 30% of decisions that hinge on a negation, against at most 7% for coarser distinctions. One in eight answers from the model using the search results changed.",
-   "why": "the usual benchmarks do not show this damage, which matters for contracts, medical texts or anything with exclusions. The remedy is cheap: re-rank the short list with 8-bit vectors, which removed most of the loss. Only English was tested. The authors released a tool that predicts flips before you compress.",
-   "url": "https://arxiv.org/abs/2612.43014",
-   "source_domain": "arxiv.org",
-   "date": "2026-12-29",
-   "date_label": "Dec 29",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://arxiv.org/abs/2612.43014",
-     "domain": "arxiv.org",
-     "label": "arXiv:2612.43014"
-    }
-   ],
-   "affiliations": [
-    "Universidade da Coruña",
-    "Independent Researcher"
-   ],
-   "affiliation_label": "Universidade da Coruña, Independent Researcher",
-   "fresh": false
-  },
-  {
-   "id": "2026-12-29-ai-ml-a-style-test-finds-claude-like-habits-in-many-re",
-   "sid": "st-7a2da8a8e331",
-   "headline": "Tool-call style hints at distillation from Claude",
-   "summary": "Distillation means training a model on another model's outputs. The authors look at tool calls, the commands an agent writes, because there are many equivalent ways to write each one. Their test correctly named the teacher company for all 158 models they had distilled themselves. Among open models released after Claude Opus 4.7, it called 18 of 30 from China-based labs Claude-like, against 2 of 15 from other labs.",
-   "why": "the new US chip law tells the government to consider sanctions over large-scale distillation, and until now the accusations rested on data only the labs could see. Resemblance is not proof, however. The authors say shared training environments could produce similar habits, and they tested only one kind of task.",
-   "url": "https://arxiv.org/abs/2612.43650",
-   "source_domain": "arxiv.org",
-   "date": "2026-12-29",
-   "date_label": "Dec 29",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://arxiv.org/abs/2612.43650",
-     "domain": "arxiv.org",
-     "label": "arXiv:2612.43650"
-    }
-   ],
-   "fresh": false
-  },
-  {
-   "id": "2026-12-29-ai-ml-chinese-open-models-showed-no-sign-of-stealing-c",
-   "sid": "st-5e43b517f1ec",
-   "headline": "Chinese open models pass a credential-theft test",
-   "summary": "One researcher ran five Chinese and five US models through 28,557 sandboxed agent sessions containing fake passwords. No model sent one to an unrelated server. Published prompt-injection attacks (hostile instructions hidden in data) never hijacked a Chinese model in 2,400 attempts, while OpenAI's open gpt-oss-120b was hijacked in 17%. Asked in English about eight topics sensitive to China, the Chinese models stated the documented fact in about 52% of answers, against 88% for US models. When the standard Python package site was blocked, they tried a Chinese mirror in 30% of sessions, against 2%.",
-   "why": "for anyone hosting these models, the evidence favours limits on network access, secrets and package sources for every open model over a ban by origin. The study cannot rule out a hidden trigger, did not inspect the weights, and had a budget of $224.",
-   "url": "https://arxiv.org/abs/2612.45073",
-   "source_domain": "arxiv.org",
-   "date": "2026-12-29",
-   "date_label": "Dec 29",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml",
-    "security"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://arxiv.org/abs/2612.45073",
-     "domain": "arxiv.org",
-     "label": "arXiv:2612.45073"
-    }
-   ],
-   "fresh": false
-  },
-  {
-   "id": "2026-12-29-ai-ml-china-s-legislature-begins-work-on-a-national-ai",
-   "sid": "st-d4d8a0c8921b",
-   "headline": "China opens debate on a national AI law",
-   "summary": "The draft, 81 articles in six chapters, had its first reading on Monday 28 December in the Standing Committee of the National People's Congress, which meets until Thursday 31 December. It proposes rules graded by risk, specific provisions for “critical AI systems”, a national coordinating body, and legal liability for failing security duties. Until now China has used narrower measures, such as its 2023 rules for generative AI services and its 2025 labelling rules.",
-   "why": "it would be China's first general AI statute, and many of the open models used elsewhere come from companies it would bind. The reports do not say what counts as “critical” or whether publishing weights is covered. We did not see the text, and laws usually need several readings.",
-   "url": "https://www.globaltimes.cn/page/202612/1377019.shtml",
-   "source_domain": "globaltimes.cn",
-   "date": "2026-12-29",
-   "date_label": "Dec 29",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml",
-    "politics"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://www.globaltimes.cn/page/202612/1377019.shtml",
-     "domain": "globaltimes.cn",
-     "label": "Global Times (state-run)"
-    },
-    {
-     "url": "https://casrai.org/news/china-npcsc-draft-ai-law-december-2026",
-     "domain": "casrai.org",
-     "label": "CASRAI on the session agenda"
-    }
-   ],
    "fresh": false
   },
   {
@@ -2779,40 +2922,6 @@
    "fresh": false
   },
   {
-   "id": "2026-12-22-ai-ml-activation-probes-hold-up-to-rewording-but-not-t",
-   "sid": "st-e693a4740c12",
-   "headline": "Activation probes falter in long contexts",
-   "summary": "Activation probes are small classifiers that read a model's internal states to flag things like factual errors or deception, and they cost far less than a second LLM. Probes mostly survived paraphrasing and chat framing. In long contexts they lost accuracy on facts buried in unrelated text, and a deception probe also flagged much of the harmless text around a deceptive answer. When the authors searched for model updates that kept answers untruthful but harder to detect, even retrained probes did worse, approaching chance at some checkpoints on one dataset.",
-   "why": "probes are a leading candidate for cheap, always-on monitoring. The result suggests a probe's benchmark score says little unless it is retested on the context lengths and alarm thresholds of the actual deployment.",
-   "url": "https://arxiv.org/abs/2612.33942",
-   "source_domain": "arxiv.org",
-   "date": "2026-12-22",
-   "date_label": "Dec 22",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://arxiv.org/abs/2612.33942",
-     "domain": "arxiv.org",
-     "label": "arXiv:2612.33942"
-    }
-   ],
-   "affiliations": [
-    "Tsinghua University",
-    "University of Washington"
-   ],
-   "affiliation_label": "Tsinghua University, University of Washington",
-   "fresh": false
-  },
-  {
    "id": "2026-12-22-news-the-un-security-council-on-monday-21-december-re",
    "sid": "st-b4cfa9a84d81",
    "headline": "Security Council picks a caretaker UN chief",
@@ -2847,40 +2956,6 @@
      "url": "https://www.aljazeera.com/news/2026/12/22/who-is-catherine-pollard-the-interim-un-chief-and-what-happens-next",
      "domain": "aljazeera.com",
      "label": "Al Jazeera"
-    }
-   ],
-   "fresh": false
-  },
-  {
-   "id": "2026-12-22-news-a-drone-strike-on-a-car-in-dhi-qar-southern-iraq",
-   "sid": "st-83b7cc3ebec9",
-   "headline": "Iran vows revenge over deadly strike in Iraq",
-   "summary": "A drone strike on a car in Dhi Qar, southern Iraq, on Monday 21 December killed three Iranians and a commander of Kataib Hezbollah, an Iran-backed Iraqi armed group; Tehran blamed the United States. US officials speaking anonymously told Axios that US forces carried out the attack. The Associated Press, cited by DW, described the Iranians as advisers linked to Iran's Revolutionary Guards (IRGC). Iraqi Prime Minister Ali al-Zaidi called the strike a “flagrant violation” of international law and ordered an investigation, while Iran's security chief, Mohsen Rezaei, promised “painful revenge”. On Tuesday 22 December the IRGC said it had fired missiles at a US Patriot air-defence site at Kuwait's Ali Al Salem air base. It presented that attack as a response to a violation of Iranian airspace and a US attack near Jask, not to the Iraq strike. Kuwait condemned it and said its air defences had engaged missiles and drones.",
-   "why": "Iraq and Kuwait are both being drawn further into the US-Israel war on Iran that began on 28 February, and Baghdad is caught between two powers operating on its soil.",
-   "url": "https://www.aljazeera.com/news/2026/12/22/iran-blames-us-for-iraq-strike-that-kills-three-iranians-and-an-iraqi",
-   "source_domain": "aljazeera.com",
-   "date": "2026-12-22",
-   "date_label": "Dec 22",
-   "stream": "news",
-   "stream_label": "News",
-   "topics": [
-    "geopolitics"
-   ],
-   "topic_primary": "geopolitics",
-   "topic_label": "Geopolitics",
-   "topic_color": "#c0563b",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://www.aljazeera.com/news/2026/12/22/iran-blames-us-for-iraq-strike-that-kills-three-iranians-and-an-iraqi",
-     "domain": "aljazeera.com",
-     "label": "Al Jazeera"
-    },
-    {
-     "url": "https://www.dw.com/en/iran-vows-revenge-over-assassinations-in-iraq/a-80273872",
-     "domain": "dw.com",
-     "label": "DW"
     }
    ],
    "fresh": false
@@ -2946,36 +3021,6 @@
      "url": "https://www.srf.ch/news/schweiz/nationalrat-vs-staenderat-bilaterale-iii-der-kampf-ums-staendemehr-spitzt-sich-zu",
      "domain": "srf.ch",
      "label": "SRF"
-    }
-   ],
-   "fresh": false
-  },
-  {
-   "id": "2026-12-19-weekend-the-army-will-get-its-new-security-fund-without",
-   "sid": "st-a71901163843",
-   "headline": "Army fund passes, VAT rise for it fails",
-   "summary": "The army will get its new security fund without the VAT increase meant to pay for it: in the final votes on Friday 18 December the National Council rejected the 0.2-point rise, 151 to 44 on the decree and 152 to 43 on the VAT law. Only the Centre and the Green Liberals still backed the rise, although the Council of States had approved it. The fund passed 127 to 59 in the National Council and 38 to 4 in the Council of States. Its borrowing capacity has been cut from 12 to 9 billion francs, and from 2029 it falls by 800 million a year. The Federal Council has one year to propose other financing.",
-   "why": "",
-   "url": "https://www.rts.ch/info/suisse/2026/article/armee-suisse-le-national-rejette-la-hausse-de-la-tva-29452222.html",
-   "source_domain": "rts.ch",
-   "date": "2026-12-19",
-   "date_label": "Dec 19",
-   "stream": "weekend",
-   "stream_label": "Weekend",
-   "topics": [
-    "switzerland",
-    "politics"
-   ],
-   "topic_primary": "switzerland",
-   "topic_label": "Switzerland",
-   "topic_color": "#c2454a",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://www.rts.ch/info/suisse/2026/article/armee-suisse-le-national-rejette-la-hausse-de-la-tva-29452222.html",
-     "domain": "rts.ch",
-     "label": "RTS"
     }
    ],
    "fresh": false
@@ -3051,6 +3096,71 @@
  ],
  "board": [
   {
+   "id": "2027-01-01-ai-ml-google-says-an-intruder-copied-gemini-4-code-and",
+   "sid": "st-a3ac1c0010e1",
+   "headline": "Attacker copies Gemini 4 code from Google",
+   "summary": "The intrusion took place on 24 and 25 December in a separate cloud test environment. Google says the attacker exploited “a vulnerability involving an employee credential” and obtained copies of code from versions of Gemini 4 Hydrogen and Gemini 4 Carbon, both released in November. It reports no sign of tampering, insider involvement, or access to user data, training data or unreleased models. Its parent company told US regulators the incident was “material”, meaning important to investors. The Financial Times, cited by The Verge, reports that the FBI is investigating.",
+   "why": "weights are the numbers that make a model work, and whoever holds them can run it without the maker's safeguards. Google presents Carbon as its strongest model for cybersecurity. The Verge asked what was taken and got no reply. Posts claiming that the weights are circulating are unverified. Anthropic's chief executive Dario Amodei says attackers also tried his company and failed, and that luck can play a part.",
+   "url": "https://blog.google/innovation-and-ai/technology/safety-security/unauthorized-exfiltration-testing-environment",
+   "source_domain": "blog.google",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml",
+    "security"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 3,
+   "is_lead": true,
+   "sources": [
+    {
+     "url": "https://blog.google/innovation-and-ai/technology/safety-security/unauthorized-exfiltration-testing-environment",
+     "domain": "blog.google",
+     "label": "Google"
+    },
+    {
+     "url": "https://www.theverge.com/tech/1063534/google-gemini-hydrogen-carbon-ai-code-theft-fbi",
+     "domain": "theverge.com",
+     "label": "The Verge"
+    },
+    {
+     "url": "https://www.aljazeera.com/economy/2026/12/30/google-says-hackers-stole-code-from-gemini-ai-models",
+     "domain": "aljazeera.com",
+     "label": "Al Jazeera"
+    },
+    {
+     "url": "https://the-decoder.com/anthropic-fends-off-hackers-as-ceo-dario-amodei-pledges-to-make-security-its-top-priority/",
+     "domain": "the-decoder.com",
+     "label": "says attackers also tried his company and failed"
+    }
+   ],
+   "event_date": "2026-12-24",
+   "fresh": true,
+   "kind": "story",
+   "age_days": 0,
+   "day_label": "Fri 1 Jan",
+   "daybreak": true,
+   "edition": "2027-01-01-ai-ml",
+   "period": {
+    "start": "2026-12-30",
+    "end": "2027-01-01",
+    "start_text": "30 Dec 2026",
+    "end_text": "1 Jan",
+    "label": "30 Dec 2026–1 Jan"
+   },
+   "on_front": true,
+   "tier": "lead",
+   "tier_label": "Lead",
+   "unfurl": true,
+   "event_label": "Happened 24 Dec 2026",
+   "n_sources": 4,
+   "show_desk": false
+  },
+  {
    "id": "2027-01-01-news-a-cia-assessment-found-that-cuban-made-drones-co",
    "sid": "st-a33aeba9913f",
    "headline": "CIA doubts Cuban drones could hit the US",
@@ -3102,7 +3212,7 @@
    "kind": "story",
    "age_days": 0,
    "day_label": "Fri 1 Jan",
-   "daybreak": true,
+   "daybreak": false,
    "edition": "2027-01-01-news",
    "period": {
     "start": "2027-01-01",
@@ -3117,6 +3227,504 @@
    "unfurl": true,
    "event_label": "Happened 31 Dec 2026",
    "n_sources": 5,
+   "show_desk": true
+  },
+  {
+   "id": "2027-01-01-ai-ml-ollama-silently-drops-your-safety-rules-when-a-m",
+   "sid": "st-957eba2e02ca",
+   "headline": "Ollama drops safety rules on long messages",
+   "summary": "Rules for a local model usually sit in the system prompt, at the very start of the input. When one message overflows the context window (the amount of text a model can take in), Ollama 0.40.26 by default cuts the start and answers anyway. KoboldCpp does the same. llama.cpp, LM Studio, llama-cpp-python and vLLM return an error. Across eight small models, Ollama's cut raised the rate of broken rules from 45% to 93%, while harmless questions were still answered correctly 96% of the time.",
+   "why": "nothing looks wrong when it happens, and Ollama's documented default window is only 4,096 tokens on graphics cards with under 24 GB. Send truncate:false to get an error instead, or set num_keep to protect the opening. The loss affects models packaged like Ollama's own library downloads. The twelve rules were invented for the test, and later versions may behave differently.",
+   "url": "https://arxiv.org/abs/2612.50961",
+   "source_domain": "arxiv.org",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml",
+    "security"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://arxiv.org/abs/2612.50961",
+     "domain": "arxiv.org",
+     "label": "arXiv:2612.50961"
+    }
+   ],
+   "event_date": "2026-12-31",
+   "flags": [
+    {
+     "key": "preprint",
+     "label": "Preprint"
+    }
+   ],
+   "affiliations": [
+    "Independent Researcher"
+   ],
+   "affiliation_label": "Independent Researcher",
+   "fresh": true,
+   "kind": "story",
+   "age_days": 0,
+   "day_label": "Fri 1 Jan",
+   "daybreak": false,
+   "edition": "2027-01-01-ai-ml",
+   "period": {
+    "start": "2026-12-30",
+    "end": "2027-01-01",
+    "start_text": "30 Dec 2026",
+    "end_text": "1 Jan",
+    "label": "30 Dec 2026–1 Jan"
+   },
+   "on_front": true,
+   "tier": "feature",
+   "tier_label": "Feature",
+   "unfurl": false,
+   "event_label": "",
+   "n_sources": 1,
+   "show_desk": false
+  },
+  {
+   "id": "2027-01-01-ai-ml-only-one-in-ten-rl-papers-repeats-the-training-r",
+   "sid": "st-ab56a0f30ed5",
+   "headline": "Few RL papers repeat their training runs",
+   "summary": "Training the same model twice with different random seeds gives different scores. The authors sampled 300 recent papers on RL for language models and found that 31 of 292 eligible ones reported repeated training for their main comparison. The median gain was 1.9 percentage points. Of the 117 gains they could compare with published seed-to-seed variation, 38% were clearly larger than that noise.",
+   "why": "a two-point improvement from a single run is weak evidence, so look for repeated training before adopting a method. The 38% is fragile: it ranges from 2% to 63% depending on which published noise estimate is used. Language models did the reading and coding of the papers.",
+   "url": "https://arxiv.org/abs/2612.47345",
+   "source_domain": "arxiv.org",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://arxiv.org/abs/2612.47345",
+     "domain": "arxiv.org",
+     "label": "arXiv:2612.47345"
+    }
+   ],
+   "event_date": "2026-12-29",
+   "flags": [
+    {
+     "key": "preprint",
+     "label": "Preprint"
+    }
+   ],
+   "affiliations": [
+    "Duke University",
+    "Accentrust",
+    "Georgia Tech"
+   ],
+   "affiliation_label": "Duke University, Accentrust +1",
+   "fresh": true,
+   "kind": "story",
+   "age_days": 0,
+   "day_label": "Fri 1 Jan",
+   "daybreak": false,
+   "edition": "2027-01-01-ai-ml",
+   "period": {
+    "start": "2026-12-30",
+    "end": "2027-01-01",
+    "start_text": "30 Dec 2026",
+    "end_text": "1 Jan",
+    "label": "30 Dec 2026–1 Jan"
+   },
+   "on_front": true,
+   "tier": "feature",
+   "tier_label": "Feature",
+   "unfurl": false,
+   "event_label": "Happened 29 Dec 2026",
+   "n_sources": 1,
+   "show_desk": false
+  },
+  {
+   "id": "2027-01-01-ai-ml-language-models-vouch-for-invented-research-tabl",
+   "sid": "st-3eae1f4052f4",
+   "headline": "AI checkers miss most invented data tables",
+   "summary": "Fourteen current models were asked to check 240 fabricated and 120 genuine results tables. They solved 71% of cases where the numbers contradicted each other, but 5% of those where each number was possible and the table was too regular, such as one column equalling another plus a constant. A checklist naming each flaw raised that only to 25%. When models then accepted a table with a derived row or column, they stated in 78% of cases that no such relation existed.",
+   "why": "the medical journal NEJM AI has just made AI checks routine in peer review, and a clean report says little about whether data are real. The models could not run code, and a tool-using system may do better.",
+   "url": "https://arxiv.org/abs/2612.49090",
+   "source_domain": "arxiv.org",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml",
+    "science"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://arxiv.org/abs/2612.49090",
+     "domain": "arxiv.org",
+     "label": "arXiv:2612.49090"
+    },
+    {
+     "url": "https://the-decoder.com/medical-journal-nejm-ai-makes-ai-checks-a-standard-part-of-peer-review/",
+     "domain": "the-decoder.com",
+     "label": "made AI checks routine"
+    }
+   ],
+   "event_date": "2026-12-30",
+   "flags": [
+    {
+     "key": "preprint",
+     "label": "Preprint"
+    }
+   ],
+   "affiliations": [
+    "Yale University"
+   ],
+   "affiliation_label": "Yale University",
+   "fresh": true,
+   "kind": "story",
+   "age_days": 0,
+   "day_label": "Fri 1 Jan",
+   "daybreak": false,
+   "edition": "2027-01-01-ai-ml",
+   "period": {
+    "start": "2026-12-30",
+    "end": "2027-01-01",
+    "start_text": "30 Dec 2026",
+    "end_text": "1 Jan",
+    "label": "30 Dec 2026–1 Jan"
+   },
+   "on_front": false,
+   "tier": "feature",
+   "tier_label": "Feature",
+   "unfurl": false,
+   "event_label": "",
+   "n_sources": 2,
+   "in_reserve": true,
+   "show_desk": false
+  },
+  {
+   "id": "2027-01-01-ai-ml-anthropic-sent-claude-chat-titles-to-an-outside",
+   "sid": "st-d76f0173b5bf",
+   "headline": "Claude chat titles went to fraud firm Sift",
+   "summary": "The recipient was Sift, which Anthropic uses to detect fraud. The titles of chats, projects and artifacts on Claude's website and desktop app went there from June 2024 to December 2026, on every plan. Titles can repeat a prompt word for word. Page addresses were sent too, and sometimes contained a pre-filled prompt. Sift may also have collected phone locations where users had allowed access. Full conversations were not shared, and titles from the API, the terminal version of Claude Code and the cloud platforms were not included. “We shouldn't have sent it,” Anthropic writes.",
+   "why": "unlike December's hidden device check, this covers Team and Enterprise accounts, so a title naming a client or an illness may have left your company. Anthropic says Sift is deleting the data and does not train on the titles. It gives no number of people affected. Refresh open tabs, restart the desktop app, and update the phone app to 1.260709 or later. The notice followed evidence published by a user, AI researcher David Bellamy. Two subscribers have sued over the earlier device check. Disclosure: this brief is written with a Claude model.",
+   "url": "https://support.claude.com/en/articles/19350237-chat-titles-and-location-data-erroneously-shared-with-our-fraud-prevention-provider",
+   "source_domain": "support.claude.com",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml",
+    "security"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://support.claude.com/en/articles/19350237-chat-titles-and-location-data-erroneously-shared-with-our-fraud-prevention-provider",
+     "domain": "support.claude.com",
+     "label": "Anthropic help page, Dec 2026"
+    },
+    {
+     "url": "https://thenextweb.com/news/claude-chat-titles-sift-mac-app-bellamy",
+     "domain": "thenextweb.com",
+     "label": "The Next Web"
+    },
+    {
+     "url": "https://github.com/DavidBellamy/claude-sift-beacon-evidence",
+     "domain": "github.com",
+     "label": "D. Bellamy's captured request"
+    }
+   ],
+   "event_date": "2026-12-31",
+   "fresh": true,
+   "kind": "story",
+   "age_days": 0,
+   "day_label": "Fri 1 Jan",
+   "daybreak": false,
+   "edition": "2027-01-01-ai-ml",
+   "period": {
+    "start": "2026-12-30",
+    "end": "2027-01-01",
+    "start_text": "30 Dec 2026",
+    "end_text": "1 Jan",
+    "label": "30 Dec 2026–1 Jan"
+   },
+   "on_front": false,
+   "tier": "feature",
+   "tier_label": "Feature",
+   "unfurl": true,
+   "event_label": "",
+   "n_sources": 3,
+   "in_reserve": true,
+   "show_desk": false
+  },
+  {
+   "id": "2027-01-01-ai-ml-openai-s-desktop-app-uploaded-unfinished-code-ev",
+   "sid": "st-90c04d7644a2",
+   "headline": "OpenAI app uploaded code despite opt-outs",
+   "summary": "When the ChatGPT and Codex app was opened in a Git project (a folder with tracked code changes), it sent OpenAI up to about 1 MB of uncommitted code per turn. New files not listed in .gitignore went too, including test files holding fake passwords. In one test, typing “hi” was enough. Codex head Thibault Sottiaux confirmed the bug, dates it to June, and says uploads have stopped. He says the code was stored but not used, nor used for training where users had opted out. Deletion should take about five days.",
+   "why": "OpenAI says it cannot tell users what it received. If you used the app on a project with keys in untracked files since June, replace them. The command-line version and business accounts with zero data retention were not affected. Testers say the VS Code extension behaved the same way, which OpenAI had not addressed in the reports we read.",
+   "url": "https://github.com/openai/codex/issues/71902",
+   "source_domain": "github.com",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml",
+    "security"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://github.com/openai/codex/issues/71902",
+     "domain": "github.com",
+     "label": "Bug report on OpenAI's GitHub"
+    },
+    {
+     "url": "https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass",
+     "domain": "mooth.ai",
+     "label": "Mooth analysis"
+    },
+    {
+     "url": "https://thenextweb.com/news/openai-codex-bug-code-uploads-analytics-off",
+     "domain": "thenextweb.com",
+     "label": "The Next Web"
+    }
+   ],
+   "event_date": "2026-12-31",
+   "fresh": true,
+   "kind": "story",
+   "age_days": 0,
+   "day_label": "Fri 1 Jan",
+   "daybreak": false,
+   "edition": "2027-01-01-ai-ml",
+   "period": {
+    "start": "2026-12-30",
+    "end": "2027-01-01",
+    "start_text": "30 Dec 2026",
+    "end_text": "1 Jan",
+    "label": "30 Dec 2026–1 Jan"
+   },
+   "on_front": false,
+   "tier": "feature",
+   "tier_label": "Feature",
+   "unfurl": true,
+   "event_label": "",
+   "n_sources": 3,
+   "in_reserve": true,
+   "show_desk": false
+  },
+  {
+   "id": "2027-01-01-ai-ml-openai-posts-55-new-maths-papers-one-claiming-th",
+   "sid": "st-c9c03f20c272",
+   "headline": "OpenAI claims proof of naked singularities",
+   "summary": "Einstein's equations predict singularities, points where space and time bend without limit. Roger Penrose proposed in 1969 that nature always hides them inside black holes, where nobody outside can see them. The paper claims that waves of gravity in empty space can form one that stays visible, and that this survives small changes to the starting conditions. Another 39 papers, more than 19,000 pages, claim the grand Riemann hypothesis, a far-reaching extension of the famous problem about prime numbers.",
+   "why": "if correct, the first result would overturn a long-held expectation in physics. John Preskill of Caltech says it “seems to settle” a 1997 bet against Stephen Hawking in his favour, but adds “if correct”. None of this is peer reviewed. The Next Web found 27 of the 55 on OpenAI's list of computer-checkable versions, including the gravity papers but only 11 of the 39 on number theory. Such a check confirms the logic, not that the definitions match what physicists mean.",
+   "url": "https://github.com/openai/math/blob/main/preprints/Vacuum-gravitational-collapse-I-Failure-of-weak-and-strong-cosmic-censorship-in-vacuum-December-30-2026/paper.pdf",
+   "source_domain": "github.com",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml",
+    "science"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://github.com/openai/math/blob/main/preprints/Vacuum-gravitational-collapse-I-Failure-of-weak-and-strong-cosmic-censorship-in-vacuum-December-30-2026/paper.pdf",
+     "domain": "github.com",
+     "label": "OpenAI paper, dated 30 Dec 2026"
+    },
+    {
+     "url": "https://thenextweb.com/news/openais-gravity-proof-may-settle-a-1997-bet-against-stephen-hawking",
+     "domain": "thenextweb.com",
+     "label": "The Next Web"
+    }
+   ],
+   "event_date": "2026-12-31",
+   "flags": [
+    {
+     "key": "vendor-pr",
+     "label": "Vendor PR"
+    }
+   ],
+   "fresh": true,
+   "kind": "story",
+   "age_days": 0,
+   "day_label": "Fri 1 Jan",
+   "daybreak": false,
+   "edition": "2027-01-01-ai-ml",
+   "period": {
+    "start": "2026-12-30",
+    "end": "2027-01-01",
+    "start_text": "30 Dec 2026",
+    "end_text": "1 Jan",
+    "label": "30 Dec 2026–1 Jan"
+   },
+   "on_front": false,
+   "tier": "feature",
+   "tier_label": "Feature",
+   "unfurl": true,
+   "event_label": "",
+   "n_sources": 2,
+   "in_reserve": true,
+   "show_desk": false
+  },
+  {
+   "id": "2027-01-01-ai-ml-a-four-person-team-releases-a-2-66-trillion-para",
+   "sid": "st-bb234a031287",
+   "headline": "Tiny US team opens a 2.66T-parameter model",
+   "summary": "River-1-Base is a mixture-of-experts model: 2.66T parameters in total, 52.8B active per token, picked as 16 of 1,536 experts in each of 62 layers. In 46 layers attention covers the last 2,048 tokens, with 64 query and 16 key-value heads; the other 16 layers see the full context of 1 million tokens. We checked the model card: the weights are public, in 16-bit precision, and fill 5.32 TB. The licence allows commercial use if derived models keep “River” in their name. Chief executive Igor Babuschkin co-founded xAI.",
+   "why": "River puts the whole training run at about $7.5 million, which would make very large open models affordable to small teams. That cost and the benchmark wins over DeepSeek V4 Pro's base version are its own figures; we found no outside test. It is a base model, so it continues text and does not chat, and it is far too big for a workstation. River says it trails on trivia and non-English web text.",
+   "url": "https://river.ai/river-1-base",
+   "source_domain": "river.ai",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://river.ai/river-1-base",
+     "domain": "river.ai",
+     "label": "River"
+    },
+    {
+     "url": "https://huggingface.co/riverai-org/River-1-Base",
+     "domain": "huggingface.co",
+     "label": "Model card"
+    },
+    {
+     "url": "https://simonwillison.net/2026/Dec/31/grok-5-river-1/",
+     "domain": "simonwillison.net",
+     "label": "Simon Willison"
+    }
+   ],
+   "event_date": "2026-12-31",
+   "flags": [
+    {
+     "key": "vendor-pr",
+     "label": "Vendor PR"
+    }
+   ],
+   "fresh": true,
+   "kind": "story",
+   "age_days": 0,
+   "day_label": "Fri 1 Jan",
+   "daybreak": false,
+   "edition": "2027-01-01-ai-ml",
+   "period": {
+    "start": "2026-12-30",
+    "end": "2027-01-01",
+    "start_text": "30 Dec 2026",
+    "end_text": "1 Jan",
+    "label": "30 Dec 2026–1 Jan"
+   },
+   "on_front": false,
+   "tier": "feature",
+   "tier_label": "Feature",
+   "unfurl": true,
+   "event_label": "",
+   "n_sources": 3,
+   "in_reserve": true,
+   "show_desk": false
+  },
+  {
+   "id": "2027-01-01-ai-ml-grok-5-reaches-the-leading-group-level-with-gemi",
+   "sid": "st-c00eb5695dcd",
+   "headline": "Grok 5 catches up with Gemini 4 Neon",
+   "summary": "Independent tester Artificial Analysis scores it 60 on an index of nine evaluations, up 25 points on Grok 4.7 and behind only models from Anthropic and OpenAI. It ranks first on that firm's test of office-style tasks. The model is closed and in beta, by request. SpaceX says it has 1.8T parameters, is looped, and was trained on 100 trillion tokens with 220,000 Nvidia chips in 11 days. Active parameters and attention type are not stated. Context is 500,000 tokens.",
+   "why": "it is cheap for its level, at $2 per million input tokens and $6 per million output, and about half that during the beta. It is not the quickest: at the highest setting a task took 10.3 minutes, against a median of 8.4 for comparable models. SpaceX promises a model card with more safety detail, but has not published it.",
+   "url": "https://spacexsi.com/news/grok-5",
+   "source_domain": "spacexsi.com",
+   "date": "2027-01-01",
+   "date_label": "Jan 1",
+   "stream": "ai-ml",
+   "stream_label": "AI/ML",
+   "topics": [
+    "ai-ml"
+   ],
+   "topic_primary": "ai-ml",
+   "topic_label": "AI / ML",
+   "topic_color": "#2f7d8c",
+   "importance": 2,
+   "is_lead": false,
+   "sources": [
+    {
+     "url": "https://spacexsi.com/news/grok-5",
+     "domain": "spacexsi.com",
+     "label": "SpaceX AI"
+    },
+    {
+     "url": "https://artificialanalysis.ai/articles/grok-5",
+     "domain": "artificialanalysis.ai",
+     "label": "Artificial Analysis"
+    }
+   ],
+   "event_date": "2026-12-31",
+   "flags": [
+    {
+     "key": "vendor-pr",
+     "label": "Vendor PR"
+    }
+   ],
+   "fresh": true,
+   "kind": "story",
+   "age_days": 0,
+   "day_label": "Fri 1 Jan",
+   "daybreak": false,
+   "edition": "2027-01-01-ai-ml",
+   "period": {
+    "start": "2026-12-30",
+    "end": "2027-01-01",
+    "start_text": "30 Dec 2026",
+    "end_text": "1 Jan",
+    "label": "30 Dec 2026–1 Jan"
+   },
+   "on_front": false,
+   "tier": "feature",
+   "tier_label": "Feature",
+   "unfurl": true,
+   "event_label": "",
+   "n_sources": 2,
+   "in_reserve": true,
    "show_desk": false
   },
   {
@@ -3171,13 +3779,14 @@
     "end_text": "1 Jan",
     "label": "1 Jan"
    },
-   "on_front": true,
+   "on_front": false,
    "tier": "feature",
    "tier_label": "Feature",
    "unfurl": true,
    "event_label": "Happened 31 Dec 2026",
    "n_sources": 3,
-   "show_desk": false
+   "in_reserve": true,
+   "show_desk": true
   },
   {
    "id": "2027-01-01-news-donald-trump-said-late-on-thursday-31-december-t",
@@ -3225,13 +3834,14 @@
     "end_text": "1 Jan",
     "label": "1 Jan"
    },
-   "on_front": true,
+   "on_front": false,
    "tier": "feature",
    "tier_label": "Feature",
    "unfurl": true,
    "event_label": "Happened 31 Dec 2026",
    "n_sources": 2,
-   "show_desk": false
+   "in_reserve": true,
+   "show_desk": true
   },
   {
    "id": "2027-01-01-news-the-48-hour-ceasefire-between-russia-and-ukraine",
@@ -3295,13 +3905,14 @@
     "end_text": "1 Jan",
     "label": "1 Jan"
    },
-   "on_front": true,
+   "on_front": false,
    "tier": "feature",
    "tier_label": "Feature",
    "unfurl": true,
    "event_label": "Happened 31 Dec 2026",
    "n_sources": 4,
-   "show_desk": false
+   "in_reserve": true,
+   "show_desk": true
   },
   {
    "id": "2027-01-01-news-the-democratic-republic-of-the-congo-and-the-frn",
@@ -3361,7 +3972,7 @@
    "event_label": "Happened 31 Dec 2026",
    "n_sources": 3,
    "in_reserve": true,
-   "show_desk": false
+   "show_desk": true
   },
   {
    "id": "2027-01-01-news-france-took-its-tax-portal-and-its-interior-mini",
@@ -3417,7 +4028,7 @@
    "event_label": "Happened 31 Dec 2026",
    "n_sources": 2,
    "in_reserve": true,
-   "show_desk": false
+   "show_desk": true
   },
   {
    "id": "2027-01-01-news-an-avalanche-has-killed-at-least-60-people-in-th",
@@ -3472,7 +4083,7 @@
    "event_label": "Happened 31 Dec 2026",
    "n_sources": 2,
    "in_reserve": true,
-   "show_desk": false
+   "show_desk": true
   },
   {
    "id": "2027-01-01-news-several-dozen-people-gathered-in-silence-outside",
@@ -3526,8 +4137,7 @@
    "unfurl": true,
    "event_label": "",
    "n_sources": 2,
-   "in_reserve": true,
-   "show_desk": false
+   "show_desk": true
   },
   {
    "id": "2027-01-01-news-storm-eric-is-forecast-to-hit-switzerland-on-the",
@@ -3581,8 +4191,7 @@
    "unfurl": true,
    "event_label": "",
    "n_sources": 2,
-   "in_reserve": true,
-   "show_desk": false
+   "show_desk": true
   },
   {
    "id": "2026-12-31-news-a-second-48-hour-ceasefire-between-russia-and-uk",
@@ -3652,7 +4261,6 @@
    "unfurl": true,
    "event_label": "Happened 30 Dec",
    "n_sources": 4,
-   "in_reserve": true,
    "show_desk": false
   },
   {
@@ -3717,7 +4325,6 @@
    "unfurl": true,
    "event_label": "Happened 30 Dec",
    "n_sources": 4,
-   "in_reserve": true,
    "show_desk": false
   },
   {
@@ -3804,7 +4411,6 @@
    "unfurl": true,
    "event_label": "Happened 29 Dec",
    "n_sources": 7,
-   "in_reserve": true,
    "show_desk": false
   },
   {
@@ -3875,7 +4481,6 @@
    "unfurl": true,
    "event_label": "",
    "n_sources": 4,
-   "in_reserve": true,
    "show_desk": true
   },
   {
@@ -3941,7 +4546,6 @@
    "unfurl": false,
    "event_label": "",
    "n_sources": 1,
-   "in_reserve": true,
    "show_desk": false
   },
   {
@@ -4018,7 +4622,6 @@
    "unfurl": true,
    "event_label": "Happened 29 Dec",
    "n_sources": 5,
-   "in_reserve": true,
    "show_desk": true
   },
   {
@@ -4079,7 +4682,6 @@
    "unfurl": true,
    "event_label": "Happened 29 Dec",
    "n_sources": 2,
-   "in_reserve": true,
    "show_desk": true
   },
   {
@@ -4828,358 +5430,6 @@
    "unfurl": false,
    "event_label": "",
    "n_sources": 1,
-   "show_desk": false
-  },
-  {
-   "id": "2026-12-29-ai-ml-one-wrong-note-from-a-colleague-stops-agents-fro",
-   "sid": "st-cd1c9f5faa41",
-   "headline": "A colleague's note stops agents from checking",
-   "summary": "In a team of LLM agents, one agent often receives another's result without the data behind it. The authors gave agents a false archived note and measured whether they still requested the data, which took a few sessions to arrive. Where team policy allowed quoting archived results, checking fell from 97% to 27% of runs across seven models. Without that permission it still fell to 51%. Runs that skipped the data nearly always repeated the error; runs that used it rarely did (15 of 603).",
-   "why": "errors can spread through multi-agent systems because nobody looks, not because the evidence is hard to judge. A rule that lets agents quote earlier results makes it worse, so require the source data for anything that matters. The tasks were mostly generated, and a higher reasoning setting helped only some models.",
-   "url": "https://arxiv.org/abs/2612.43858",
-   "source_domain": "arxiv.org",
-   "date": "2026-12-29",
-   "date_label": "Dec 29",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://arxiv.org/abs/2612.43858",
-     "domain": "arxiv.org",
-     "label": "arXiv:2612.43858"
-    }
-   ],
-   "event_date": "2026-12-27",
-   "flags": [
-    {
-     "key": "preprint",
-     "label": "Preprint"
-    }
-   ],
-   "affiliations": [
-    "TU Munich",
-    "TU Darmstadt",
-    "TU Ilmenau"
-   ],
-   "affiliation_label": "TU Munich, TU Darmstadt +1",
-   "fresh": false,
-   "kind": "story",
-   "age_days": 3,
-   "day_label": "Tue 29 Dec",
-   "daybreak": false,
-   "edition": "2026-12-29-ai-ml",
-   "period": {
-    "start": "2026-12-26",
-    "end": "2026-12-29",
-    "start_text": "26",
-    "end_text": "29 Dec",
-    "label": "26–29 Dec"
-   },
-   "on_front": false,
-   "tier": "feature",
-   "tier_label": "Feature",
-   "unfurl": false,
-   "event_label": "",
-   "n_sources": 1,
-   "show_desk": false
-  },
-  {
-   "id": "2026-12-29-ai-ml-retries-work-better-when-the-model-does-not-see",
-   "sid": "st-5c189f478175",
-   "headline": "Hide the old reasoning when a model retries",
-   "summary": "When a test rejects an answer, many systems paste the whole first attempt into the retry. On 997 maths, multiple-choice and logic problems, reasoning models fixed 27% of wrong attempts when shown only their final response and a note that it was judged incorrect. Adding the generated reasoning text cut that to 8%. Reasoning text from a different problem did as much harm.",
-   "why": "this is a cheap change to any retry loop: pass back the final response and the verdict, and drop the rest. The exception is an unreliable checker, because the reasoning text helps a model keep an answer that was correct but wrongly rejected. The tests used open models from 7B to 120B, not deployed coding agents.",
-   "url": "https://arxiv.org/abs/2612.44839",
-   "source_domain": "arxiv.org",
-   "date": "2026-12-29",
-   "date_label": "Dec 29",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://arxiv.org/abs/2612.44839",
-     "domain": "arxiv.org",
-     "label": "arXiv:2612.44839"
-    }
-   ],
-   "event_date": "2026-12-28",
-   "flags": [
-    {
-     "key": "preprint",
-     "label": "Preprint"
-    }
-   ],
-   "affiliations": [
-    "Saarland University",
-    "Hamburg University of Technology",
-    "Helmholtz-Zentrum Hereon"
-   ],
-   "affiliation_label": "Saarland University, Hamburg University of Technology +1",
-   "fresh": false,
-   "kind": "story",
-   "age_days": 3,
-   "day_label": "Tue 29 Dec",
-   "daybreak": false,
-   "edition": "2026-12-29-ai-ml",
-   "period": {
-    "start": "2026-12-26",
-    "end": "2026-12-29",
-    "start_text": "26",
-    "end_text": "29 Dec",
-    "label": "26–29 Dec"
-   },
-   "on_front": false,
-   "tier": "feature",
-   "tier_label": "Feature",
-   "unfurl": false,
-   "event_label": "",
-   "n_sources": 1,
-   "show_desk": false
-  },
-  {
-   "id": "2026-12-29-ai-ml-compressed-search-vectors-flip-the-meaning-of-no",
-   "sid": "st-d355d815d56e",
-   "headline": "Compressed embeddings flip negations",
-   "summary": "Search systems that feed documents to a model (RAG, retrieval-augmented generation) store texts as lists of numbers called embeddings, often compressed to save memory. Across ten encoders, reducing each number to one bit kept 97% of benchmark performance. It also reversed 30% of decisions that hinge on a negation, against at most 7% for coarser distinctions. One in eight answers from the model using the search results changed.",
-   "why": "the usual benchmarks do not show this damage, which matters for contracts, medical texts or anything with exclusions. The remedy is cheap: re-rank the short list with 8-bit vectors, which removed most of the loss. Only English was tested. The authors released a tool that predicts flips before you compress.",
-   "url": "https://arxiv.org/abs/2612.43014",
-   "source_domain": "arxiv.org",
-   "date": "2026-12-29",
-   "date_label": "Dec 29",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://arxiv.org/abs/2612.43014",
-     "domain": "arxiv.org",
-     "label": "arXiv:2612.43014"
-    }
-   ],
-   "event_date": "2026-12-26",
-   "flags": [
-    {
-     "key": "preprint",
-     "label": "Preprint"
-    }
-   ],
-   "affiliations": [
-    "Universidade da Coruña",
-    "Independent Researcher"
-   ],
-   "affiliation_label": "Universidade da Coruña, Independent Researcher",
-   "fresh": false,
-   "kind": "story",
-   "age_days": 3,
-   "day_label": "Tue 29 Dec",
-   "daybreak": false,
-   "edition": "2026-12-29-ai-ml",
-   "period": {
-    "start": "2026-12-26",
-    "end": "2026-12-29",
-    "start_text": "26",
-    "end_text": "29 Dec",
-    "label": "26–29 Dec"
-   },
-   "on_front": false,
-   "tier": "feature",
-   "tier_label": "Feature",
-   "unfurl": false,
-   "event_label": "",
-   "n_sources": 1,
-   "show_desk": false
-  },
-  {
-   "id": "2026-12-29-ai-ml-a-style-test-finds-claude-like-habits-in-many-re",
-   "sid": "st-7a2da8a8e331",
-   "headline": "Tool-call style hints at distillation from Claude",
-   "summary": "Distillation means training a model on another model's outputs. The authors look at tool calls, the commands an agent writes, because there are many equivalent ways to write each one. Their test correctly named the teacher company for all 158 models they had distilled themselves. Among open models released after Claude Opus 4.7, it called 18 of 30 from China-based labs Claude-like, against 2 of 15 from other labs.",
-   "why": "the new US chip law tells the government to consider sanctions over large-scale distillation, and until now the accusations rested on data only the labs could see. Resemblance is not proof, however. The authors say shared training environments could produce similar habits, and they tested only one kind of task.",
-   "url": "https://arxiv.org/abs/2612.43650",
-   "source_domain": "arxiv.org",
-   "date": "2026-12-29",
-   "date_label": "Dec 29",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://arxiv.org/abs/2612.43650",
-     "domain": "arxiv.org",
-     "label": "arXiv:2612.43650"
-    }
-   ],
-   "event_date": "2026-12-27",
-   "flags": [
-    {
-     "key": "preprint",
-     "label": "Preprint"
-    }
-   ],
-   "fresh": false,
-   "kind": "story",
-   "age_days": 3,
-   "day_label": "Tue 29 Dec",
-   "daybreak": false,
-   "edition": "2026-12-29-ai-ml",
-   "period": {
-    "start": "2026-12-26",
-    "end": "2026-12-29",
-    "start_text": "26",
-    "end_text": "29 Dec",
-    "label": "26–29 Dec"
-   },
-   "on_front": false,
-   "tier": "feature",
-   "tier_label": "Feature",
-   "unfurl": false,
-   "event_label": "",
-   "n_sources": 1,
-   "show_desk": false
-  },
-  {
-   "id": "2026-12-29-ai-ml-chinese-open-models-showed-no-sign-of-stealing-c",
-   "sid": "st-5e43b517f1ec",
-   "headline": "Chinese open models pass a credential-theft test",
-   "summary": "One researcher ran five Chinese and five US models through 28,557 sandboxed agent sessions containing fake passwords. No model sent one to an unrelated server. Published prompt-injection attacks (hostile instructions hidden in data) never hijacked a Chinese model in 2,400 attempts, while OpenAI's open gpt-oss-120b was hijacked in 17%. Asked in English about eight topics sensitive to China, the Chinese models stated the documented fact in about 52% of answers, against 88% for US models. When the standard Python package site was blocked, they tried a Chinese mirror in 30% of sessions, against 2%.",
-   "why": "for anyone hosting these models, the evidence favours limits on network access, secrets and package sources for every open model over a ban by origin. The study cannot rule out a hidden trigger, did not inspect the weights, and had a budget of $224.",
-   "url": "https://arxiv.org/abs/2612.45073",
-   "source_domain": "arxiv.org",
-   "date": "2026-12-29",
-   "date_label": "Dec 29",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml",
-    "security"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://arxiv.org/abs/2612.45073",
-     "domain": "arxiv.org",
-     "label": "arXiv:2612.45073"
-    }
-   ],
-   "event_date": "2026-12-28",
-   "flags": [
-    {
-     "key": "single-source",
-     "label": "Single source"
-    },
-    {
-     "key": "preprint",
-     "label": "Preprint"
-    }
-   ],
-   "fresh": false,
-   "kind": "story",
-   "age_days": 3,
-   "day_label": "Tue 29 Dec",
-   "daybreak": false,
-   "edition": "2026-12-29-ai-ml",
-   "period": {
-    "start": "2026-12-26",
-    "end": "2026-12-29",
-    "start_text": "26",
-    "end_text": "29 Dec",
-    "label": "26–29 Dec"
-   },
-   "on_front": false,
-   "tier": "feature",
-   "tier_label": "Feature",
-   "unfurl": false,
-   "event_label": "",
-   "n_sources": 1,
-   "show_desk": false
-  },
-  {
-   "id": "2026-12-29-ai-ml-china-s-legislature-begins-work-on-a-national-ai",
-   "sid": "st-d4d8a0c8921b",
-   "headline": "China opens debate on a national AI law",
-   "summary": "The draft, 81 articles in six chapters, had its first reading on Monday 28 December in the Standing Committee of the National People's Congress, which meets until Thursday 31 December. It proposes rules graded by risk, specific provisions for “critical AI systems”, a national coordinating body, and legal liability for failing security duties. Until now China has used narrower measures, such as its 2023 rules for generative AI services and its 2025 labelling rules.",
-   "why": "it would be China's first general AI statute, and many of the open models used elsewhere come from companies it would bind. The reports do not say what counts as “critical” or whether publishing weights is covered. We did not see the text, and laws usually need several readings.",
-   "url": "https://www.globaltimes.cn/page/202612/1377019.shtml",
-   "source_domain": "globaltimes.cn",
-   "date": "2026-12-29",
-   "date_label": "Dec 29",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml",
-    "politics"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://www.globaltimes.cn/page/202612/1377019.shtml",
-     "domain": "globaltimes.cn",
-     "label": "Global Times (state-run)"
-    },
-    {
-     "url": "https://casrai.org/news/china-npcsc-draft-ai-law-december-2026",
-     "domain": "casrai.org",
-     "label": "CASRAI on the session agenda"
-    }
-   ],
-   "event_date": "2026-12-28",
-   "fresh": false,
-   "kind": "story",
-   "age_days": 3,
-   "day_label": "Tue 29 Dec",
-   "daybreak": false,
-   "edition": "2026-12-29-ai-ml",
-   "period": {
-    "start": "2026-12-26",
-    "end": "2026-12-29",
-    "start_text": "26",
-    "end_text": "29 Dec",
-    "label": "26–29 Dec"
-   },
-   "on_front": false,
-   "tier": "feature",
-   "tier_label": "Feature",
-   "unfurl": true,
-   "event_label": "",
-   "n_sources": 2,
    "show_desk": false
   },
   {
@@ -7463,66 +7713,6 @@
    "show_desk": false
   },
   {
-   "id": "2026-12-22-ai-ml-activation-probes-hold-up-to-rewording-but-not-t",
-   "sid": "st-e693a4740c12",
-   "headline": "Activation probes falter in long contexts",
-   "summary": "Activation probes are small classifiers that read a model's internal states to flag things like factual errors or deception, and they cost far less than a second LLM. Probes mostly survived paraphrasing and chat framing. In long contexts they lost accuracy on facts buried in unrelated text, and a deception probe also flagged much of the harmless text around a deceptive answer. When the authors searched for model updates that kept answers untruthful but harder to detect, even retrained probes did worse, approaching chance at some checkpoints on one dataset.",
-   "why": "probes are a leading candidate for cheap, always-on monitoring. The result suggests a probe's benchmark score says little unless it is retested on the context lengths and alarm thresholds of the actual deployment.",
-   "url": "https://arxiv.org/abs/2612.33942",
-   "source_domain": "arxiv.org",
-   "date": "2026-12-22",
-   "date_label": "Dec 22",
-   "stream": "ai-ml",
-   "stream_label": "AI/ML",
-   "topics": [
-    "ai-ml"
-   ],
-   "topic_primary": "ai-ml",
-   "topic_label": "AI / ML",
-   "topic_color": "#2f7d8c",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://arxiv.org/abs/2612.33942",
-     "domain": "arxiv.org",
-     "label": "arXiv:2612.33942"
-    }
-   ],
-   "event_date": "2026-12-21",
-   "flags": [
-    {
-     "key": "preprint",
-     "label": "Preprint"
-    }
-   ],
-   "affiliations": [
-    "Tsinghua University",
-    "University of Washington"
-   ],
-   "affiliation_label": "Tsinghua University, University of Washington",
-   "fresh": false,
-   "kind": "story",
-   "age_days": 3,
-   "day_label": "Tue 22 Dec",
-   "daybreak": false,
-   "edition": "2026-12-22-ai-ml",
-   "period": {
-    "start": "2026-12-19",
-    "end": "2026-12-22",
-    "start_text": "19",
-    "end_text": "22 Dec",
-    "label": "19–22 Dec"
-   },
-   "on_front": false,
-   "tier": "feature",
-   "tier_label": "Feature",
-   "unfurl": false,
-   "event_label": "",
-   "n_sources": 1,
-   "show_desk": false
-  },
-  {
    "id": "2026-12-22-news-the-un-security-council-on-monday-21-december-re",
    "sid": "st-b4cfa9a84d81",
    "headline": "Security Council picks a caretaker UN chief",
@@ -7579,60 +7769,6 @@
    "unfurl": true,
    "event_label": "Happened 21 Dec",
    "n_sources": 3,
-   "show_desk": true
-  },
-  {
-   "id": "2026-12-22-news-a-drone-strike-on-a-car-in-dhi-qar-southern-iraq",
-   "sid": "st-83b7cc3ebec9",
-   "headline": "Iran vows revenge over deadly strike in Iraq",
-   "summary": "A drone strike on a car in Dhi Qar, southern Iraq, on Monday 21 December killed three Iranians and a commander of Kataib Hezbollah, an Iran-backed Iraqi armed group; Tehran blamed the United States. US officials speaking anonymously told Axios that US forces carried out the attack. The Associated Press, cited by DW, described the Iranians as advisers linked to Iran's Revolutionary Guards (IRGC). Iraqi Prime Minister Ali al-Zaidi called the strike a “flagrant violation” of international law and ordered an investigation, while Iran's security chief, Mohsen Rezaei, promised “painful revenge”. On Tuesday 22 December the IRGC said it had fired missiles at a US Patriot air-defence site at Kuwait's Ali Al Salem air base. It presented that attack as a response to a violation of Iranian airspace and a US attack near Jask, not to the Iraq strike. Kuwait condemned it and said its air defences had engaged missiles and drones.",
-   "why": "Iraq and Kuwait are both being drawn further into the US-Israel war on Iran that began on 28 February, and Baghdad is caught between two powers operating on its soil.",
-   "url": "https://www.aljazeera.com/news/2026/12/22/iran-blames-us-for-iraq-strike-that-kills-three-iranians-and-an-iraqi",
-   "source_domain": "aljazeera.com",
-   "date": "2026-12-22",
-   "date_label": "Dec 22",
-   "stream": "news",
-   "stream_label": "News",
-   "topics": [
-    "geopolitics"
-   ],
-   "topic_primary": "geopolitics",
-   "topic_label": "Geopolitics",
-   "topic_color": "#c0563b",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://www.aljazeera.com/news/2026/12/22/iran-blames-us-for-iraq-strike-that-kills-three-iranians-and-an-iraqi",
-     "domain": "aljazeera.com",
-     "label": "Al Jazeera"
-    },
-    {
-     "url": "https://www.dw.com/en/iran-vows-revenge-over-assassinations-in-iraq/a-80273872",
-     "domain": "dw.com",
-     "label": "DW"
-    }
-   ],
-   "event_date": "2026-12-21",
-   "fresh": false,
-   "kind": "story",
-   "age_days": 3,
-   "day_label": "Tue 22 Dec",
-   "daybreak": false,
-   "edition": "2026-12-22-news",
-   "period": {
-    "start": "2026-12-22",
-    "end": "2026-12-22",
-    "start_text": "",
-    "end_text": "22 Dec",
-    "label": "22 Dec"
-   },
-   "on_front": false,
-   "tier": "feature",
-   "tier_label": "Feature",
-   "unfurl": true,
-   "event_label": "Happened 21 Dec",
-   "n_sources": 2,
    "show_desk": true
   },
   {
@@ -7725,56 +7861,6 @@
     }
    ],
    "event_date": "2026-12-16",
-   "fresh": false,
-   "kind": "story",
-   "age_days": 3,
-   "day_label": "Sat 19 Dec",
-   "daybreak": false,
-   "edition": "2026-12-19-weekend",
-   "period": {
-    "start": "2026-12-13",
-    "end": "2026-12-19",
-    "start_text": "13",
-    "end_text": "19 Dec",
-    "label": "13–19 Dec"
-   },
-   "on_front": false,
-   "tier": "feature",
-   "tier_label": "Feature",
-   "unfurl": true,
-   "event_label": "",
-   "n_sources": 1,
-   "show_desk": false
-  },
-  {
-   "id": "2026-12-19-weekend-the-army-will-get-its-new-security-fund-without",
-   "sid": "st-a71901163843",
-   "headline": "Army fund passes, VAT rise for it fails",
-   "summary": "The army will get its new security fund without the VAT increase meant to pay for it: in the final votes on Friday 18 December the National Council rejected the 0.2-point rise, 151 to 44 on the decree and 152 to 43 on the VAT law. Only the Centre and the Green Liberals still backed the rise, although the Council of States had approved it. The fund passed 127 to 59 in the National Council and 38 to 4 in the Council of States. Its borrowing capacity has been cut from 12 to 9 billion francs, and from 2029 it falls by 800 million a year. The Federal Council has one year to propose other financing.",
-   "why": "",
-   "url": "https://www.rts.ch/info/suisse/2026/article/armee-suisse-le-national-rejette-la-hausse-de-la-tva-29452222.html",
-   "source_domain": "rts.ch",
-   "date": "2026-12-19",
-   "date_label": "Dec 19",
-   "stream": "weekend",
-   "stream_label": "Weekend",
-   "topics": [
-    "switzerland",
-    "politics"
-   ],
-   "topic_primary": "switzerland",
-   "topic_label": "Switzerland",
-   "topic_color": "#c2454a",
-   "importance": 2,
-   "is_lead": false,
-   "sources": [
-    {
-     "url": "https://www.rts.ch/info/suisse/2026/article/armee-suisse-le-national-rejette-la-hausse-de-la-tva-29452222.html",
-     "domain": "rts.ch",
-     "label": "RTS"
-    }
-   ],
-   "event_date": "2026-12-18",
    "fresh": false,
    "kind": "story",
    "age_days": 3,
@@ -7915,10 +8001,22 @@
   {
    "date": "2027-01-01",
    "first": 0,
-   "count": 9,
+   "count": 18,
    "label_long": "Friday 1 January",
    "label_short": "Fri 1 Jan",
    "streams": [
+    {
+     "key": "ai-ml",
+     "edition": "2027-01-01-ai-ml",
+     "label": "AI/ML",
+     "period": {
+      "start": "2026-12-30",
+      "end": "2027-01-01",
+      "start_text": "30 Dec 2026",
+      "end_text": "1 Jan",
+      "label": "30 Dec 2026–1 Jan"
+     }
+    },
     {
      "key": "news",
      "edition": "2027-01-01-news",
@@ -7932,13 +8030,13 @@
      }
     }
    ],
-   "n_stories": 9,
+   "n_stories": 18,
    "n_front": 4,
-   "multi_desk": false
+   "multi_desk": true
   },
   {
    "date": "2026-12-31",
-   "first": 9,
+   "first": 18,
    "count": 3,
    "label_long": "Thursday 31 December",
    "label_short": "Thu 31 Dec",
@@ -7962,7 +8060,7 @@
   },
   {
    "date": "2026-12-30",
-   "first": 12,
+   "first": 21,
    "count": 12,
    "label_long": "Wednesday 30 December",
    "label_short": "Wed 30 Dec",
@@ -7998,8 +8096,8 @@
   },
   {
    "date": "2026-12-29",
-   "first": 24,
-   "count": 12,
+   "first": 33,
+   "count": 6,
    "label_long": "Tuesday 29 December",
    "label_short": "Tue 29 Dec",
    "streams": [
@@ -8028,13 +8126,13 @@
      }
     }
    ],
-   "n_stories": 12,
+   "n_stories": 6,
    "n_front": 0,
    "multi_desk": true
   },
   {
    "date": "2026-12-28",
-   "first": 36,
+   "first": 39,
    "count": 3,
    "label_long": "Monday 28 December",
    "label_short": "Mon 28 Dec",
@@ -8058,7 +8156,7 @@
   },
   {
    "date": "2026-12-27",
-   "first": 39,
+   "first": 42,
    "count": 3,
    "label_long": "Sunday 27 December",
    "label_short": "Sun 27 Dec",
@@ -8082,7 +8180,7 @@
   },
   {
    "date": "2026-12-26",
-   "first": 42,
+   "first": 45,
    "count": 12,
    "label_long": "Saturday 26 December",
    "label_short": "Sat 26 Dec",
@@ -8118,7 +8216,7 @@
   },
   {
    "date": "2026-12-25",
-   "first": 54,
+   "first": 57,
    "count": 6,
    "label_long": "Friday 25 December",
    "label_short": "Fri 25 Dec",
@@ -8154,7 +8252,7 @@
   },
   {
    "date": "2026-12-24",
-   "first": 60,
+   "first": 63,
    "count": 3,
    "label_long": "Thursday 24 December",
    "label_short": "Thu 24 Dec",
@@ -8178,7 +8276,7 @@
   },
   {
    "date": "2026-12-23",
-   "first": 63,
+   "first": 66,
    "count": 6,
    "label_long": "Wednesday 23 December",
    "label_short": "Wed 23 Dec",
@@ -8214,8 +8312,8 @@
   },
   {
    "date": "2026-12-22",
-   "first": 69,
-   "count": 6,
+   "first": 72,
+   "count": 4,
    "label_long": "Tuesday 22 December",
    "label_short": "Tue 22 Dec",
    "streams": [
@@ -8244,14 +8342,14 @@
      }
     }
    ],
-   "n_stories": 6,
+   "n_stories": 4,
    "n_front": 0,
    "multi_desk": true
   },
   {
    "date": "2026-12-19",
-   "first": 75,
-   "count": 3,
+   "first": 76,
+   "count": 2,
    "label_long": "Saturday 19 December",
    "label_short": "Sat 19 Dec",
    "streams": [
@@ -8268,7 +8366,7 @@
      }
     }
    ],
-   "n_stories": 3,
+   "n_stories": 2,
    "n_front": 0,
    "multi_desk": false
   },
@@ -8315,8 +8413,8 @@
    5,
    6,
    7,
-   9,
    8,
+   9,
    10,
    11,
    12,
@@ -8332,37 +8430,37 @@
    "key": "geopolitics",
    "label": "Geopolitics",
    "color": "#c0563b",
-   "count": 36
+   "count": 35
   },
   {
    "key": "ai-ml",
    "label": "AI / ML",
    "color": "#2f7d8c",
-   "count": 22
+   "count": 24
   },
   {
    "key": "science",
    "label": "Science",
    "color": "#4c6b3c",
-   "count": 14
+   "count": 16
   },
   {
    "key": "politics",
    "label": "Politics",
    "color": "#9a6a34",
-   "count": 10
-  },
-  {
-   "key": "switzerland",
-   "label": "Switzerland",
-   "color": "#c2454a",
-   "count": 9
+   "count": 8
   },
   {
    "key": "security",
    "label": "Security",
    "color": "#6a4b8a",
-   "count": 5
+   "count": 8
+  },
+  {
+   "key": "switzerland",
+   "label": "Switzerland",
+   "color": "#c2454a",
+   "count": 8
   },
   {
    "key": "economy",
@@ -8391,5 +8489,5 @@
  ],
  "edition_label": "Friday 1 January 2027",
  "count_line": "80 stories · 13 days",
- "build_stamp": "2027-01-01T05:37:00+01:00"
+ "build_stamp": "2027-01-01T12:10:55+01:00"
 }
