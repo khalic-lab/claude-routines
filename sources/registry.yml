@@ -191,7 +191,7 @@ artificialanalysis.ai:
   class: outlet
   tier: T2
   status: established
-  reach: direct
+  reach: proxy
   streams:
     - ai-ml
   last_cited: 2026-06-19
@@ -199,6 +199,9 @@ artificialanalysis.ai:
     - date: 2026-07-07
       event: bootstrap
       status: established
+    - date: 2027-01-02
+      event: reach-flip
+      note: direct -> proxy (auto); writer telemetry 0 ok-curl / 3 ok-proxy / 3 fail 2026-12-26..2027-01-01 and 0 ok-curl / 3 ok-proxy / 1 fail 2026-12-19..2026-12-25 -- registry.py sync
 arxiv.org:
   class: hub
   tier: T1
@@ -7069,3 +7072,16 @@ dfs.ny.gov:
       event: candidate
       status: probation
       note: via writer; https://www.dfs.ny.gov/digit
+www4.ti.ch:
+  class: institutional
+  tier: T2
+  status: probation
+  reach: direct
+  streams:
+    - news
+  last_cited: 2027-01-02
+  lifecycle:
+    - date: 2027-01-02
+      event: candidate
+      status: probation
+      note: via writer; https://www4.ti.ch/di/pol-new/comunicazioni/comunicati-stampa-1/dettaglio?user_polizia_pi1%5BnewsId%5D=262010
